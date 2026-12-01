@@ -75,6 +75,10 @@ struct SessionSaveView: View {
             .onAppear {
                 updateDefaultSubject()
                 applyMaterialSubject()
+                // 本番の時間で解いた回は、科目の名前をタイトルに入れておく
+                if title.isEmpty, let drill = ExamDrill.pending {
+                    title = drill.paperName
+                }
             }
             .onChange(of: materialID) {
                 applyMaterialSubject()
@@ -242,6 +246,7 @@ struct SessionSaveView: View {
         )
         modelContext.insert(session)
         didSave = true
+        ExamDrill.markSaved(seconds: duration)
         CloudBackup.markChanged()
         CloudBackup.backupIfNeeded(context: modelContext)
         let updatedSessions = [session] + sessions

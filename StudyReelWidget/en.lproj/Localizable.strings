@@ -34,3 +34,15 @@
 "あと" = "Left";
 "Pro で使えます" = "Available with Pro";
 "アプリで1日の目標を決めてください" = "Set a daily goal in the app";
+
+/* 2.2 試験まであと何日 */
+"日" = "days";
+"%@まで あと %lld 日" = "%2$lld days to %1$@";
+"今日は本番 %@" = "Exam day: %@";
+"今日は本番" = "Exam day";
+"あと %lld 日" = "%lld days left";
+"%lld 日" = "%lld days";
+"ここまでの毎日が味方です" = "Every day so far is on your side";
+"アプリで目標と試験日を決めてください" = "Set a goal and exam date in the app";
+"試験まであと何日" = "Days to Exam";
+"目標の試験日まであと何日かを、ホーム画面やロック画面に出します。" = "Shows how many days are left until your exam on the Home and Lock Screen.";

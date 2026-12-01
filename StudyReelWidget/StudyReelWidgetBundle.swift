@@ -13,6 +13,7 @@ struct StudyReelWidgetBundle: WidgetBundle {
     var body: some Widget {
         StudyReelWidget()
         TodayGoalWidget()
+        ExamCountdownWidget()
         StudyLiveActivity()
         StudyStartControl()
     }

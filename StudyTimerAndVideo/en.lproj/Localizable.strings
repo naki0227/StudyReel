@@ -1020,3 +1020,21 @@
 "もう一度保存する" = "Try Saving Again";
 "保存せずに閉じる" = "Close Without Saving";
 "録画は残っています。空き容量や写真へのアクセスを確認してから、もう一度お試しください。" = "Your recording is still here. Check your free storage and Photos access, then try again.";
+
+/* 2.2 受験期（本番の時間で解く・本番前カード） */
+"英語リーディング" = "English Reading";
+"英語リスニング" = "English Listening";
+"数学Ⅰ・A" = "Math I·A";
+"数学Ⅱ・B・C" = "Math II·B·C";
+"情報Ⅰ" = "Informatics I";
+"理科（1科目）" = "Science (1 subject)";
+"地歴・公民（1科目）" = "Social studies (1 subject)";
+"共通テスト %@" = "Common Test %@";
+"本番の時間で過去問を解く（共通テスト）" = "Solve past papers in real exam time (Common Test)";
+"%@ %d分" = "%@ %d min";
+"時間になったら終わります。保存したあと、点数を記録できます。" = "It ends when time is up. After saving, you can record your score.";
+"本番前" = "Exam eve";
+"これまで %@時間・%d日勉強・過去問%d回" = "So far: %@ hours, %d study days, %d past papers";
+"やってきたことを出してきます！" = "Time to show what I've built!";
+"ここまで積み上げた時間" = "Hours built up so far";
+"あとは、やってきたことを出すだけ。" = "Now just show what you've built.";

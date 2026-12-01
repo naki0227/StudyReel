@@ -23,8 +23,14 @@ struct ScoreRecordSheet: View {
     @State private var showDelete = false
     @State private var loaded = false
 
-    init(result: PastPaperResult?, paperName: String?) {
+    // 本番の時間で解いたあとに開いたときの、かかった時間と満点
+    private let initialSeconds: Int?
+    private let initialMaxScore: Int?
+
+    init(result: PastPaperResult?, paperName: String?, initialSeconds: Int? = nil, initialMaxScore: Int? = nil) {
         self.result = result
+        self.initialSeconds = initialSeconds
+        self.initialMaxScore = initialMaxScore
         _paperName = State(initialValue: paperName ?? "")
     }
 
@@ -317,6 +323,13 @@ struct ScoreRecordSheet: View {
         guard !loaded else { return }
         loaded = true
         guard let result else {
+            if let initialSeconds, initialSeconds > 0 {
+                hasDuration = true
+                duration = TimeInterval(initialSeconds)
+            }
+            if let initialMaxScore, initialMaxScore > 0, maxScore.isEmpty {
+                maxScore = String(initialMaxScore)
+            }
             fillFromPrevious()
             return
         }

@@ -348,6 +348,7 @@ struct GoalEditView: View {
             goal.note = trimmedNote
             try? modelContext.save()
             CloudBackup.markChanged()
+            ExamCountdownData.update(title: trimmedTitle, deadline: deadline)
             dismiss()
         } else {
             // 目標はひとつだけ。前の目標は終えたことにする
@@ -364,6 +365,7 @@ struct GoalEditView: View {
             modelContext.insert(created)
             try? modelContext.save()
             CloudBackup.markChanged()
+            ExamCountdownData.update(title: trimmedTitle, deadline: deadline)
             dismiss()
             onCreated(created)
         }
@@ -381,6 +383,7 @@ struct GoalEditView: View {
     private func archive() {
         goal?.archivedAt = Date()
         try? modelContext.save()
+        ExamCountdownData.update(title: nil, deadline: nil)
         CloudBackup.markChanged()
         dismiss()
     }
@@ -388,6 +391,7 @@ struct GoalEditView: View {
     private func deleteGoal() {
         if let goal { modelContext.delete(goal) }
         try? modelContext.save()
+        ExamCountdownData.update(title: nil, deadline: nil)
         CloudBackup.markChanged()
         dismiss()
     }

@@ -27,6 +27,7 @@ struct StartView: View {
     @State private var editingGoal: StudyGoal?
     @State private var sharingGoal: StudyGoal?
     @State private var showScoreRecord = false
+    @State private var drillScore: ExamDrill.Awaiting?
     @State private var showPapers = false
     @State private var showBuddies = false
     @State private var buddyJoinLink: BuddyJoinLink?
@@ -177,6 +178,11 @@ struct StartView: View {
                     totalSeconds: bootstrap.totalSeconds,
                     onFinish: {
                         sessionBootstrap = nil
+                        // 本番の時間で解いた回は、ホームに戻ったら点数の記録を開く
+                        if let awaiting = ExamDrill.consumeAwaiting() {
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { drillScore = awaiting }
+                            return
+                        }
                         // 記録を保存してホームに戻った、いちばん気分のよいところでレビューを頼む（保存せずに閉じたときは頼まない）
                         // 初めてタイムラプスを保存したときだけは、レビューの代わりに Pro を1回見せる
                         if let latest = sessions.first, let saved = latest.recordedAt, Date().timeIntervalSince(saved) < 10 * 60 {
@@ -195,7 +201,11 @@ struct StartView: View {
             }
             .sheet(isPresented: $showNewSession, onDismiss: {
                 // シートを閉じている途中に別の画面を出すと表示されないので、閉じきってから始める
-                guard startAfterSheetCloses else { return }
+                guard startAfterSheetCloses else {
+                    // 始めずに閉じたら、選んだ科目は忘れる
+                    ExamDrill.pending = nil
+                    return
+                }
                 startAfterSheetCloses = false
                 beginSession()
             }) {
@@ -235,10 +245,13 @@ struct StartView: View {
                 GoalEditView(goal: goal)
             }
             .sheet(item: $sharingGoal) { goal in
-                GoalShareView(goal: goal, initialKind: goal.isAchieved ? .achieved : (goal.dayNumber() <= 1 ? .declaration : .progress))
+                GoalShareView(goal: goal, initialKind: goal.isAchieved ? .achieved : (goal.dayNumber() <= 1 ? .declaration : ((0...14).contains(goal.daysLeft()) ? .eve : .progress)))
             }
             .sheet(isPresented: $showScoreRecord) {
                 ScoreRecordSheet(result: nil, paperName: nil)
+            }
+            .sheet(item: $drillScore) { awaiting in
+                ScoreRecordSheet(result: nil, paperName: awaiting.paperName, initialSeconds: awaiting.seconds, initialMaxScore: awaiting.maxScore)
             }
             .sheet(isPresented: $showPapers) {
                 PastPapersView()
@@ -422,6 +435,10 @@ struct StartView: View {
     // ウィジェット「今日の目標まであと◯分」に今日の数字を渡す
     private func updateTodayWidget() {
         TodayWidgetData.update(todaySeconds: todayStudyTime, goalSeconds: todayGoal?.targetDuration, isPro: storeKit.isProUnlocked)
+        // ウィジェット「試験まであと◯日」に、いまの目標を渡す
+        let descriptor = FetchDescriptor<StudyGoal>(predicate: #Predicate { $0.archivedAt == nil }, sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
+        let goal = (try? modelContext.fetch(descriptor))?.first
+        ExamCountdownData.update(title: goal?.isAchieved == true ? nil : goal?.title, deadline: goal?.isAchieved == true ? nil : goal?.deadline)
     }
 
     private func openQuest(_ action: QuestAction) {

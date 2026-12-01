@@ -29,6 +29,8 @@ struct GoalShareView: View {
         GoalCardKind.allCases.filter { kind in
             switch kind {
             case .declaration, .progress: return goal != nil
+            // 本番前：試験日の2週間前から当日まで
+            case .eve: return goal.map { !$0.isAchieved && (0...14).contains($0.daysLeft()) } ?? false
             case .scoreUp: return !series.isEmpty
             case .achieved: return goal?.isAchieved == true
             }
@@ -156,6 +158,12 @@ struct GoalShareView: View {
             if let series = c.series, let gain = series.gain, let last = series.latest?.score {
                 lines.append(L10n.format("%@、%d回目で %d点（%@）", series.name, series.results.count, last, signed(gain)))
             }
+        case .eve:
+            if let goal = c.goal, let progress = c.progress {
+                lines.append(L10n.format("%@ まで %@", goal.title, goal.dDayText()))
+                lines.append(L10n.format("これまで %@時間・%d日勉強・過去問%d回", hoursText(progress.studiedHours), progress.studyDays, progress.paperCount))
+                lines.append(L10n.string("やってきたことを出してきます！"))
+            }
         case .achieved:
             if let goal = c.goal {
                 lines.append(L10n.format("%@、達成しました！", goal.title))
@@ -184,6 +192,8 @@ enum GoalCardKind: String, CaseIterable, Identifiable {
     case declaration
     case progress
     case scoreUp
+    // 2.2：本番前の積み上げ
+    case eve
     case achieved
 
     var id: String { rawValue }
@@ -193,6 +203,7 @@ enum GoalCardKind: String, CaseIterable, Identifiable {
         case .declaration: return L10n.string("宣言")
         case .progress: return L10n.string("途中経過")
         case .scoreUp: return L10n.string("点数アップ")
+        case .eve: return L10n.string("本番前")
         case .achieved: return L10n.string("達成")
         }
     }
@@ -235,6 +246,7 @@ struct GoalShareCard: View {
                 case .declaration: declaration
                 case .progress: progressCard
                 case .scoreUp: scoreUp
+                case .eve: eveCard
                 case .achieved: achieved
                 }
             }
@@ -262,6 +274,7 @@ struct GoalShareCard: View {
         case .declaration: return "study with me ♡"
         case .progress: return "keep going ✦"
         case .scoreUp: return content.goal.map { "\($0.title) · \($0.dDayText())" } ?? "keep going ✦"
+        case .eve: return "you've got this ✦"
         case .achieved: return "thank you, me ♡"
         }
     }
@@ -398,6 +411,57 @@ struct GoalShareCard: View {
                 HStack {
                     Spacer()
                     Polaroid(image: photo, caption: "today ✦", tape: GoalTheme.tapeYellow, angle: -3)
+                        .frame(width: 108)
+                }
+                .padding(.top, 14)
+            }
+        }
+    }
+
+    // MARK: 本番前
+
+    @ViewBuilder
+    private var eveCard: some View {
+        if let goal = content.goal, let progress = content.progress {
+            header("before the day ✦", "\(goal.title) · \(goal.dDayText())")
+            Text(L10n.string("ここまで積み上げた時間"))
+                .font(ReelTheme.sans(12))
+                .foregroundColor(ReelTheme.secondary)
+                .padding(.top, 22)
+            HStack(alignment: .lastTextBaseline, spacing: 10) {
+                Text(hoursText(progress.studiedHours))
+                    .font(ReelTheme.serif(104))
+                    .kerning(-3)
+                    .foregroundColor(ReelTheme.ink)
+                    .minimumScaleFactor(0.6)
+                    .lineLimit(1)
+                GoalScript(text: "hours", size: 22)
+            }
+            TapedPaper(tape: GoalTheme.tapePink, tapeAngle: -3) {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 6) {
+                        GoalPill(value: L10n.format("%d日", progress.studyDays), label: L10n.string("勉強した日"))
+                        GoalPill(value: L10n.format("%d回解いた", progress.paperCount), label: L10n.string("過去問"))
+                    }
+                    if let best = progress.bestScore {
+                        HStack {
+                            GoalScript(text: "best score", size: 15)
+                            Spacer()
+                            Text("\(best)")
+                                .font(ReelTheme.serif(22))
+                                .foregroundColor(ReelTheme.ink)
+                        }
+                    }
+                    Text(L10n.string("あとは、やってきたことを出すだけ。"))
+                        .font(ReelTheme.serif(17))
+                        .foregroundColor(ReelTheme.ink)
+                }
+            }
+            .padding(.top, 18)
+            if let photo = content.photo {
+                HStack {
+                    Spacer()
+                    Polaroid(image: photo, caption: "the last day ✎", tape: GoalTheme.tapeBlue, angle: 3)
                         .frame(width: 108)
                 }
                 .padding(.top, 14)
