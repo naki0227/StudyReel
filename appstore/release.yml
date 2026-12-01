@@ -6,8 +6,8 @@
 # アプリのプライバシー（データの収集）と年齢区分は API で変えられないので、App Store Connect の画面で設定する。
 
 app: com.ni.StudyTimerAndVideo
-version: "2.0.1"
-build: 234            # "latest" にすると、このバージョンで最後に上げたビルド
+version: "2.1"
+build: 235            # "latest" にすると、このバージョンで最後に上げたビルド
 release: manual       # manual: 承認されたら自分で公開 / after_approval: 承認されたらすぐ公開
 submit_for_review: true    # true にしてマージすると、反映したあと審査に出す
 withdraw_to_update: true   # 審査待ちのときにスクリーンショットかビルドが変わっていたら、取り下げて差し替えてから出し直す
@@ -63,16 +63,17 @@ localizations:
       プライバシーポリシー: https://enludus.com/products/studyreel-privacy
     privacy_policy_url: https://enludus.com/products/studyreel-privacy
     whats_new: |
-      不具合を直しました。
-      ・動画を保存しているときにアプリが終了し、動画が消えてしまうことがある不具合を直しました。特に長い録画で起きやすくなっていました
-      ・保存の途中でアプリが終了しても、次に開いたときに動画ごと保存し直せるようにしました
-      ・保存できなかったときは録画を消さずに残し、もう一度保存できるようにしました
+      ・撮影中は SNS を開けなくできるように：設定 → 集中 で、撮っている間だけ選んだアプリ（Instagram・TikTok など）を開けなくします。撮影を終えると元に戻ります
+      ・SNS用の縦動画：今日・今週の動画を15・30・60秒の縦動画に。勉強時間と続いた日数が入ります
+      ・ほかのアプリの記録を取り込めるように：CSV を読み込んで、これまでの記録を引き継げます
+      ・目標に試験日の候補：共通テスト・国公立の前期・宅建・行政書士は、次の試験日が入ります
+      ・教材を選ぶときに、表紙をカメラに見せるだけで選べるように
   ko:
     whats_new: |
-      버그를 고쳤어요.
-      • 동영상을 저장하는 도중 앱이 종료되어 동영상이 사라지는 문제를 고쳤어요. 특히 긴 녹화에서 일어나기 쉬웠어요
-      • 저장 중에 앱이 종료되어도, 다음에 열었을 때 동영상까지 다시 저장할 수 있어요
-      • 저장하지 못했을 때는 녹화를 지우지 않고 남겨 두어, 다시 저장할 수 있어요
+      • 촬영 중에는 SNS를 열지 못하게 할 수 있어요: 설정 → 집중에서 촬영하는 동안만 고른 앱을 막아요. 촬영을 마치면 원래대로 돌아와요
+      • SNS용 세로 영상: 오늘·이번 주 영상을 15·30·60초 세로 영상으로. 공부 시간과 연속 일수가 들어가요
+      • 다른 앱의 기록 가져오기: CSV를 읽어 지금까지의 기록을 이어갈 수 있어요
+      • 교재를 고를 때 표지를 카메라에 보여 주기만 하면 골라져요
     name: StudyReel - 공부 타임랩스 기록
     subtitle: 얼굴 모자이크 스터디 브이로그
     keywords: 공부,타이머,타임랩스,스터디윗미,공스타그램,수험생,자격증,캠스터디
@@ -105,10 +106,10 @@ localizations:
     privacy_policy_url: https://enludus.com/products/studyreel-privacy
   zh-Hans:
     whats_new: |
-      修复了问题。
-      • 修复了保存视频时应用退出、视频丢失的问题。这在较长的录像中尤其容易发生
-      • 即使保存过程中应用退出，下次打开时也能连同视频重新保存
-      • 无法保存时不会删除录像，可以再次保存
+      • 拍摄时可以屏蔽社交App：在“设置 → 专注”中，仅在拍摄期间无法打开选中的App，结束后恢复
+      • 社交平台竖屏视频：把今天、本周的视频做成15/30/60秒竖屏视频，附带学习时间和连续天数
+      • 可以导入其他App的记录：读取 CSV，延续以前的记录
+      • 选择教材时，只要把封面对着相机就能选中
     name: StudyReel - 学习延时摄影记录
     subtitle: 自动打码的学习打卡Vlog
     keywords: 学习,自习,计时器,延时,打卡,专注,考试,倒计时,番茄钟,备考,考研,陪伴
@@ -141,10 +142,10 @@ localizations:
     privacy_policy_url: https://enludus.com/products/studyreel-privacy
   zh-Hant:
     whats_new: |
-      修正了問題。
-      • 修正了儲存影片時 App 結束、影片遺失的問題。這在較長的錄影中特別容易發生
-      • 即使儲存途中 App 結束，下次開啟時也能連同影片重新儲存
-      • 無法儲存時不會刪除錄影，可以再次儲存
+      • 拍攝時可以封鎖社群App：在「設定 → 專注」中，僅在拍攝期間無法開啟選取的App，結束後恢復
+      • 社群直式影片：把今天、本週的影片做成15/30/60秒直式影片，附上讀書時間和連續天數
+      • 可以匯入其他App的紀錄：讀取 CSV，延續以前的紀錄
+      • 選擇教材時，只要把封面對著相機就能選取
     name: StudyReel - 讀書縮時記錄
     subtitle: 臉部自動馬賽克的讀書Vlog
     keywords: 讀書,自習,計時器,縮時,讀書帳,專注,考試,倒數,番茄鐘,學測,國考,陪讀
@@ -213,10 +214,10 @@ localizations:
       Privacy Policy: https://enludus.com/products/studyreel-privacy
     privacy_policy_url: https://enludus.com/products/studyreel-privacy
     whats_new: |
-      Bug fixes.
-      • Fixed an issue where the app could close while saving a video and the video was lost. It was most likely with long recordings
-      • If the app closes while saving, you can now save the video again the next time you open the app
-      • If a video can't be saved, the recording is kept so you can try again
+      • Block social apps while you record: in Settings → Focus, the apps you choose can't be opened while you film. They come back when you finish
+      • Social-ready vertical videos: turn today's or this week's study into a 15, 30 or 60-second vertical video with your study time and streak
+      • Import records from other apps: bring in a CSV to keep your study history
+      • Choose a book just by showing its cover to the camera
 
 review:
   demo_account_required: false
@@ -224,19 +225,20 @@ review:
     StudyReel records a time-lapse of the user studying at their desk. No account or sign-in is needed.
     - Camera: used only while a study session is recording. Face detection for the optional mosaic runs on the device.
     - Book lookup: when adding a book, only the ISBN is sent to openBD (api.openbd.jp) and the National Diet Library (ndlsearch.ndl.go.jp) to get the title and cover. Cover text recognition runs on the device.
-    - Backup: records are copied to the user's own iCloud Drive (Files app > StudyReel). Nothing is sent to our servers.
+    - Backup: records are copied to the user's own iCloud Drive (Files app > StudyReel); nothing goes to our servers.
     - Pro features are an in-app purchase and can be restored from Settings.
-    - Study Buddies (new): small private groups that share only a nickname, a chosen icon, whether someone is studying now, today's/this week's study time and preset stamps. There is no chat. Data is stored with Apple CloudKit in the group owner's iCloud; we run no servers and cannot read group data. It requires an iCloud sign-in.
+    - Study Buddies: small private groups that share only a nickname, a chosen icon, whether someone is studying now, today's/this week's study time and preset stamps. There is no chat. Data is stored with Apple CloudKit in the group owner's iCloud; we run no servers and cannot read group data. It requires an iCloud sign-in.
       - Joining: the owner shows a QR code / link; the person asks to join and the owner approves them after checking a nickname and 4-digit number. Owners can remove members and reset the invite.
       - Safety (Guideline 1.2): nicknames and group names pass a word filter; any member can be blocked (long-press a member) or reported. Reports, with the photo if any, reach the developer, who reviews them within 24 hours and can bar the sender from sharing photos. Contact: contact@enludus.com.
       - Photos are off by default per group. When the owner turns them on, a member can share one frame they pick from their own time-lapse, with faces pixelated; photos disappear after 24 hours. Frames flagged by Apple's Sensitive Content Analysis are not sent or shown. Photos start off for users under 18 (Declared Age Range).
       - To try it with one device: Home > "勉強仲間と一緒にがんばる" > set a nickname > "グループを作る", then tap the QR icon. Joining needs a second iCloud account.
-    - Share with Parents & Tutors (new in 1.9): the student scans a QR code shown by a parent or teacher and taps Share; only study totals, streak and stamps are shown, and the student can stop anytime. Teachers need a school code we issue. Data stays in the student's iCloud (CloudKit).
-    - 10-second clips (new in 1.9): in buddy groups where the owner allows photos, a member can share a 10-second clip from their own time-lapse instead of a photo. Faces are detected again on the device every 0.2 s and pixelated before sending (if no face is found, the top 60% is hidden); the member must watch the result before sending. Same limits as photos: one a day, gone after 24 hours, reportable (the clip reaches the developer), blockable, off for users under 18.
-    - Siri / Control Center (new in 1.9): "Start studying with StudyReel" opens the app; when a session starts from outside the app, a 3-second countdown with a "don't film" option appears before the camera records.
+    - Share with Parents & Tutors: the student scans a QR code shown by a parent or teacher and taps Share; only study totals, streak and stamps are shown, and the student can stop anytime. Teachers need a school code we issue. Data stays in the student's iCloud (CloudKit).
+    - 10-second clips: instead of a photo, a member can share a 10-second clip of their own time-lapse, re-pixelated on device and previewed before sending. Same limits as photos.
+    - Siri / Control Center: "Start studying with StudyReel" opens the app; when a session starts from outside the app, a 3-second countdown with a "don't film" option appears before the camera records.
     - School codes: teachers' class view is unlocked by a school code that we issue to cram schools (organizations) under a contract billed outside the app (Guideline 3.1.3(c)). Individuals cannot buy it, and students use the free app. Parents' extra insights are sold only as StudyReel Pro (in-app purchase).
+    - New in 2.1 — Block apps while recording (Family Controls, approved for distribution): in Settings → Focus the user turns it on, grants Screen Time access for themselves (.individual) and picks apps in Apple's FamilyActivityPicker. ManagedSettings shields them only while recording; the shield is cleared when recording ends and whenever the app opens. The app never sees which apps were chosen (opaque tokens). Also new: CSV import, vertical 15/30/60-second videos, and picking a book by photographing its cover (on-device OCR).
     - New in 2.0 (all on device, no new data sent): "time at desk" (Pro) counts seconds the user is out of frame for 60 s+ using Vision; only the total is saved. Custom clock digits are drawn with PencilKit or cut from photos with Vision and stay in the app. Gems come only from in-app quests and study days; they cannot be bought, have no cash value, and unlock cosmetic Pro items. Also: Today widget, CSV/PDF export via the share sheet, and a Sunday summary notification that can be turned off in Settings.
-    To try it: tap + on the home screen, choose a timer, then press the round shutter button. Press it again to finish and see the review screen.
+    To try it: tap + on Home, pick a timer, press the round shutter; press it again to finish.
 
 # 動画のプレビュー。IPHONE_67 は App Store Connect の「6.9インチ」の枠（886x1920、30秒以内）
 # プレビュー動画（6.9 インチ用 886×1920、30 秒以内）。素材は preview.yml で録り、tools/appstore/preview.py で仕上げる
@@ -319,7 +321,7 @@ events:
     publish: "2026-12-11T00:00:00+09:00"
     start: "2026-12-18T00:00:00+09:00"
     end: "2027-01-16T23:59:00+09:00"
-    submit: false
+    submit: true
     card: appstore/events/kyotsu-card.jpg
     detail: appstore/events/kyotsu-detail.jpg
     localizations:
