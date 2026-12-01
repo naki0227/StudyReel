@@ -6,8 +6,8 @@
 # アプリのプライバシー（データの収集）と年齢区分は API で変えられないので、App Store Connect の画面で設定する。
 
 app: com.ni.StudyTimerAndVideo
-version: "2.1"
-build: 235            # "latest" にすると、このバージョンで最後に上げたビルド
+version: "2.2"
+build: 236            # "latest" にすると、このバージョンで最後に上げたビルド
 release: manual       # manual: 承認されたら自分で公開 / after_approval: 承認されたらすぐ公開
 submit_for_review: true    # true にしてマージすると、反映したあと審査に出す
 withdraw_to_update: true   # 審査待ちのときにスクリーンショットかビルドが変わっていたら、取り下げて差し替えてから出し直す
@@ -63,17 +63,16 @@ localizations:
       プライバシーポリシー: https://enludus.com/products/studyreel-privacy
     privacy_policy_url: https://enludus.com/products/studyreel-privacy
     whats_new: |
-      ・撮影中は SNS を開けなくできるように：設定 → 集中 で、撮っている間だけ選んだアプリ（Instagram・TikTok など）を開けなくします。撮影を終えると元に戻ります
-      ・SNS用の縦動画：今日・今週の動画を15・30・60秒の縦動画に。勉強時間と続いた日数が入ります
-      ・ほかのアプリの記録を取り込めるように：CSV を読み込んで、これまでの記録を引き継げます
-      ・目標に試験日の候補：共通テスト・国公立の前期・宅建・行政書士は、次の試験日が入ります
-      ・教材を選ぶときに、表紙をカメラに見せるだけで選べるように
+      受験期に向けたアップデートです。
+      ・本番の時間で過去問を解く：新しい記録で共通テストの科目を選ぶと、本番と同じ試験時間のタイマーになります。終わったらそのまま点数を記録できます
+      ・ウィジェット「試験まであと何日」：目標の試験日までの日数を、ホーム画面とロック画面に出せます
+      ・本番前カード：試験日の2週間前から、ここまで積み上げた時間・勉強した日・過去問の回数を1枚のカードにして共有できます
   ko:
     whats_new: |
-      • 촬영 중에는 SNS를 열지 못하게 할 수 있어요: 설정 → 집중에서 촬영하는 동안만 고른 앱을 막아요. 촬영을 마치면 원래대로 돌아와요
-      • SNS용 세로 영상: 오늘·이번 주 영상을 15·30·60초 세로 영상으로. 공부 시간과 연속 일수가 들어가요
-      • 다른 앱의 기록 가져오기: CSV를 읽어 지금까지의 기록을 이어갈 수 있어요
-      • 교재를 고를 때 표지를 카메라에 보여 주기만 하면 골라져요
+      시험 시즌을 위한 업데이트예요.
+      • 실제 시험 시간으로 기출 풀기: 공통테스트 과목을 고르면 실제 시험 시간 타이머가 돼요. 끝나면 바로 점수를 기록할 수 있어요
+      • 위젯 '시험까지 며칠': 목표 시험일까지 남은 날을 홈 화면과 잠금 화면에 보여 줘요
+      • 시험 직전 카드: 시험 2주 전부터 지금까지 쌓은 시간·공부한 날·기출 횟수를 카드로 공유할 수 있어요
     name: StudyReel - 공부 타임랩스 기록
     subtitle: 얼굴 모자이크 스터디 브이로그
     keywords: 공부,타이머,타임랩스,스터디윗미,공스타그램,수험생,자격증,캠스터디
@@ -106,10 +105,10 @@ localizations:
     privacy_policy_url: https://enludus.com/products/studyreel-privacy
   zh-Hans:
     whats_new: |
-      • 拍摄时可以屏蔽社交App：在“设置 → 专注”中，仅在拍摄期间无法打开选中的App，结束后恢复
-      • 社交平台竖屏视频：把今天、本周的视频做成15/30/60秒竖屏视频，附带学习时间和连续天数
-      • 可以导入其他App的记录：读取 CSV，延续以前的记录
-      • 选择教材时，只要把封面对着相机就能选中
+      面向考试季的更新。
+      • 按正式考试时间做真题：选择共通测试科目，计时器会设为正式考试时间，结束后可直接记录分数
+      • 小组件“距考试还有几天”：在主屏幕和锁定屏幕显示距目标考试日的天数
+      • 考前卡片：考试前两周起，可把至今的学习时间、学习天数和真题次数做成一张卡片分享
     name: StudyReel - 学习延时摄影记录
     subtitle: 自动打码的学习打卡Vlog
     keywords: 学习,自习,计时器,延时,打卡,专注,考试,倒计时,番茄钟,备考,考研,陪伴
@@ -142,10 +141,10 @@ localizations:
     privacy_policy_url: https://enludus.com/products/studyreel-privacy
   zh-Hant:
     whats_new: |
-      • 拍攝時可以封鎖社群App：在「設定 → 專注」中，僅在拍攝期間無法開啟選取的App，結束後恢復
-      • 社群直式影片：把今天、本週的影片做成15/30/60秒直式影片，附上讀書時間和連續天數
-      • 可以匯入其他App的紀錄：讀取 CSV，延續以前的紀錄
-      • 選擇教材時，只要把封面對著相機就能選取
+      為考季準備的更新。
+      • 按正式考試時間做考古題：選擇共通測驗科目，計時器會設為正式考試時間，結束後可直接記錄分數
+      • 小工具「距考試還有幾天」：在主畫面和鎖定畫面顯示距目標考試日的天數
+      • 考前卡片：考試前兩週起，可把至今的讀書時間、讀書天數和考古題次數做成一張卡片分享
     name: StudyReel - 讀書縮時記錄
     subtitle: 臉部自動馬賽克的讀書Vlog
     keywords: 讀書,自習,計時器,縮時,讀書帳,專注,考試,倒數,番茄鐘,學測,國考,陪讀
@@ -214,10 +213,10 @@ localizations:
       Privacy Policy: https://enludus.com/products/studyreel-privacy
     privacy_policy_url: https://enludus.com/products/studyreel-privacy
     whats_new: |
-      • Block social apps while you record: in Settings → Focus, the apps you choose can't be opened while you film. They come back when you finish
-      • Social-ready vertical videos: turn today's or this week's study into a 15, 30 or 60-second vertical video with your study time and streak
-      • Import records from other apps: bring in a CSV to keep your study history
-      • Choose a book just by showing its cover to the camera
+      An update for exam season.
+      • Past papers in real exam time: pick a Common Test subject and the timer matches the real exam. Record your score right after
+      • "Days to Exam" widget: show the days left until your exam on the Home and Lock Screen
+      • Exam-eve card: from two weeks before the exam, share your total hours, study days and past papers on one card
 
 review:
   demo_account_required: false
@@ -236,8 +235,9 @@ review:
     - 10-second clips: instead of a photo, a member can share a 10-second clip of their own time-lapse, re-pixelated on device and previewed before sending. Same limits as photos.
     - Siri / Control Center: "Start studying with StudyReel" opens the app; when a session starts from outside the app, a 3-second countdown with a "don't film" option appears before the camera records.
     - School codes: teachers' class view is unlocked by a school code that we issue to cram schools (organizations) under a contract billed outside the app (Guideline 3.1.3(c)). Individuals cannot buy it, and students use the free app. Parents' extra insights are sold only as StudyReel Pro (in-app purchase).
+    - New in 2.2: an exam-time timer for past papers (local only), a "Days to Exam" widget (reads the goal name and date the app writes to its App Group), and a share card for the last two weeks before the exam. No new data leaves the device.
     - New in 2.1 — Block apps while recording (Family Controls, approved for distribution): in Settings → Focus the user turns it on, grants Screen Time access for themselves (.individual) and picks apps in Apple's FamilyActivityPicker. ManagedSettings shields them only while recording; the shield is cleared when recording ends and whenever the app opens. The app never sees which apps were chosen (opaque tokens). Also new: CSV import, vertical 15/30/60-second videos, and picking a book by photographing its cover (on-device OCR).
-    - New in 2.0 (all on device, no new data sent): "time at desk" (Pro) counts seconds the user is out of frame for 60 s+ using Vision; only the total is saved. Custom clock digits are drawn with PencilKit or cut from photos with Vision and stay in the app. Gems come only from in-app quests and study days; they cannot be bought, have no cash value, and unlock cosmetic Pro items. Also: Today widget, CSV/PDF export via the share sheet, and a Sunday summary notification that can be turned off in Settings.
+    - Since 2.0 (on device): "time at desk" (Pro) counts time out of frame via Vision, only the total is saved. Gems come only from in-app quests and study days; they cannot be bought and have no cash value.
     To try it: tap + on Home, pick a timer, press the round shutter; press it again to finish.
 
 # 動画のプレビュー。IPHONE_67 は App Store Connect の「6.9インチ」の枠（886x1920、30秒以内）
