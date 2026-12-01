@@ -1017,3 +1017,6 @@
 /* 2.1 表紙を見せて教材を選ぶ */
 "表紙を見せて選ぶ" = "Show the cover to choose";
 "どの教材か分かりませんでした。表紙の題名が大きく写るように撮るか、一覧から選んでください。" = "Couldn't tell which book this is. Take the photo with the title large in frame, or choose from the list.";
+"もう一度保存する" = "Try Saving Again";
+"保存せずに閉じる" = "Close Without Saving";
+"録画は残っています。空き容量や写真へのアクセスを確認してから、もう一度お試しください。" = "Your recording is still here. Check your free storage and Photos access, then try again.";
