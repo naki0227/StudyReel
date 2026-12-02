@@ -93,7 +93,7 @@ jobs:
             -scheme StudyTimerAndVideo \
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -derivedDataPath build \
-            -only-testing:StudyTimerAndVideoTests/StudyImportTests 2>&1 | grep -E "error|failed|passed|Test|✘|✔" | tail -60
+            -only-testing:StudyTimerAndVideoTests/StudyImportTests -only-testing:StudyTimerAndVideoTests/ExamDrillTests 2>&1 | grep -E "error|failed|passed|Test|✘|✔" | tail -60
 
       - name: Crash report
         if: failure()

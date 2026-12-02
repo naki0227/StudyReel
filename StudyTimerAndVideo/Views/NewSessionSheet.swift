@@ -10,6 +10,8 @@ struct NewSessionSheet: View {
     let onStart: () -> Void
 
     @State private var showsCustom = false
+    // 本番の時間で解く科目（2.2）
+    @State private var drill: ExamDrill? = ExamDrill.pending
 
     private let presets = [25, 50, 90]
 
@@ -24,6 +26,9 @@ struct NewSessionSheet: View {
                 Text(L10n.string("ストップウォッチ")).tag(Mode.stopwatch)
             }
             .pickerStyle(.segmented)
+            .onChange(of: mode) { _, newMode in
+                if newMode != .timer { choose(nil) }
+            }
 
             if mode == .timer {
                 VStack(alignment: .leading, spacing: 12) {
@@ -33,19 +38,23 @@ struct NewSessionSheet: View {
 
                     HStack(spacing: 8) {
                         ForEach(presets, id: \.self) { preset in
-                            chip(L10n.format("%d分", preset), isOn: !showsCustom && isPreset(preset)) {
+                            chip(L10n.format("%d分", preset), isOn: drill == nil && !showsCustom && isPreset(preset)) {
+                                choose(nil)
                                 showsCustom = false
                                 hours = preset / 60
                                 minutes = preset % 60
                                 seconds = 0
                             }
                         }
-                        chip(L10n.string("カスタム"), isOn: showsCustom || !presets.contains(where: isPreset)) {
+                        chip(L10n.string("カスタム"), isOn: drill == nil && (showsCustom || !presets.contains(where: isPreset))) {
+                            choose(nil)
                             showsCustom = true
                         }
                     }
 
-                    if showsCustom || !presets.contains(where: isPreset) {
+                    examDrillRow
+
+                    if drill == nil && (showsCustom || !presets.contains(where: isPreset)) {
                         HStack(spacing: 0) {
                             Picker(L10n.string("時間"), selection: $hours) {
                                 ForEach(0..<13) { Text(L10n.format("%d時間", $0)).tag($0) }
@@ -81,6 +90,40 @@ struct NewSessionSheet: View {
         }
         .padding(24)
         .background(ReelTheme.background.ignoresSafeArea())
+    }
+
+    // 共通テストの科目を選ぶと、本番と同じ時間のタイマーになる。保存したあとに点数を記録できる
+    private var examDrillRow: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L10n.string("本番の時間で過去問を解く（共通テスト）"))
+                .font(ReelTheme.sans(12))
+                .foregroundColor(ReelTheme.secondary)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(ExamDrill.allCases) { item in
+                        chip(L10n.format("%@ %d分", item.title, item.minutes), isOn: drill == item) {
+                            choose(drill == item ? nil : item)
+                        }
+                    }
+                }
+            }
+            if drill != nil {
+                Text(L10n.string("時間になったら終わります。保存したあと、点数を記録できます。"))
+                    .font(ReelTheme.sans(11))
+                    .foregroundColor(ReelTheme.secondary)
+            }
+        }
+        .accessibilityIdentifier("session.examDrill")
+    }
+
+    private func choose(_ item: ExamDrill?) {
+        drill = item
+        ExamDrill.pending = item
+        guard let item else { return }
+        showsCustom = false
+        hours = item.minutes / 60
+        minutes = item.minutes % 60
+        seconds = 0
     }
 
     private func isPreset(_ preset: Int) -> Bool {
