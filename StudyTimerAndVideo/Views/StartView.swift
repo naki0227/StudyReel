@@ -9,7 +9,7 @@ struct StartView: View {
     @EnvironmentObject private var storeKit: StoreKitManager
     @State private var showFirstVideoPaywall = false
     @Query private var goals: [DailyGoal]
-    @Query(sort: \StudySession.date, order: .reverse) private var sessions: [StudySession]
+    @Query(filter: StudySession.studyOnly, sort: \StudySession.date, order: .reverse) private var sessions: [StudySession]
     @Query(filter: #Predicate<StudyMaterial> { $0.finishedAt == nil }, sort: \StudyMaterial.createdAt, order: .reverse)
     private var studyingMaterials: [StudyMaterial]
 

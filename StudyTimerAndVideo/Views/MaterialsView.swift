@@ -27,7 +27,7 @@ struct MaterialsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \StudyMaterial.createdAt, order: .reverse) private var materials: [StudyMaterial]
-    @Query(sort: \StudySession.date) private var sessions: [StudySession]
+    @Query(filter: StudySession.studyOnly, sort: \StudySession.date) private var sessions: [StudySession]
 
     @State private var showAdd = false
 
@@ -171,7 +171,7 @@ struct MaterialsView: View {
 struct MaterialDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
-    @Query(sort: \StudySession.date, order: .reverse) private var allSessions: [StudySession]
+    @Query(filter: StudySession.studyOnly, sort: \StudySession.date, order: .reverse) private var allSessions: [StudySession]
     @StateObject private var subjectManager = SubjectManager()
 
     @Bindable var material: StudyMaterial

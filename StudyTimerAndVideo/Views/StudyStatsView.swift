@@ -7,7 +7,7 @@ struct StudyStatsView: View {
     @Environment(\.dismiss) var dismiss
     @EnvironmentObject private var storeKit: StoreKitManager
 
-    @Query(sort: \StudySession.date, order: .reverse) private var sessions: [StudySession]
+    @Query(filter: StudySession.studyOnly, sort: \StudySession.date, order: .reverse) private var sessions: [StudySession]
     @ObservedObject var subjectManager: SubjectManager
 
     @State private var period: StatsPeriod = .month

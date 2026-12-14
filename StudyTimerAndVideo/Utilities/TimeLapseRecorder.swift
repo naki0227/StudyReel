@@ -47,6 +47,8 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
     // 電話や別アプリの画面分割などでカメラが止められている間 true
     @Published private(set) var isInterrupted = false
     @Published private(set) var notice: RecorderNotice?
+    // 2.3：いま使っているカメラ。撮影前の画面で切り替えられる（設定の奥にしかなく、背面で撮れると気づかれていなかったので）
+    @Published private(set) var cameraPosition: CameraPosition = RecordingSettings.camera
 
     private let session = AVCaptureSession()
     private let output = AVCaptureVideoDataOutput()
@@ -60,6 +62,8 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
     private static let minimumFreeBytes: Int64 = 300_000_000
 
     private var captureDevice: AVCaptureDevice?
+    // 切り替えの途中にもう一度押されても重ねて切り替えない（メインスレッドで触る）
+    private var isSwitchingCamera = false
 
     // ここから下は videoQueue でのみ触る
     private var mode: RecordingMode = .off
@@ -90,6 +94,9 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
     private var isStorageLow = false
     private var lastStorageCheck = Date.distantPast
     private var writeFailed = false
+    // 2.3：休憩の区間。撮影は続けるが、動画の文字の勉強時間は進めない
+    private var isOnBreakSegment = false
+    private var breakSeconds: Double = 0
 
     override init() {
         super.init()
@@ -179,7 +186,7 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
         session.sessionPreset = .high
 
         // 設定で選んだカメラ（既定は前面）
-        let position = RecordingSettings.camera.avPosition
+        let position = cameraPosition.avPosition
         isFrontCamera = position == .front
         guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position),
               let input = try? AVCaptureDeviceInput(device: device),
@@ -218,6 +225,49 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
         }
     }
 
+    // 前面と背面を切り替えて、次からもそのカメラを使う。撮影前も撮影中も切り替えられる
+    // 書き込む動画は決まった大きさに合わせて描くので、途中でカメラが変わっても同じファイルに続けて書ける
+    // 切り替えたカメラが使えないときは、いまのカメラのまま
+    func switchCamera(to position: CameraPosition, isLandscape: Bool) {
+        guard canCaptureVideo, !isSwitchingCamera, position != cameraPosition else { return }
+        isSwitchingCamera = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position.avPosition),
+                  let newInput = try? AVCaptureDeviceInput(device: device) else {
+                DispatchQueue.main.async { self.isSwitchingCamera = false }
+                return
+            }
+            let oldInputs = self.session.inputs
+            self.session.beginConfiguration()
+            oldInputs.forEach { self.session.removeInput($0) }
+            guard self.session.canAddInput(newInput) else {
+                // 新しいカメラをつけられなければ、前のカメラをつけ直す
+                oldInputs.forEach { if self.session.canAddInput($0) { self.session.addInput($0) } }
+                self.session.commitConfiguration()
+                DispatchQueue.main.async { self.isSwitchingCamera = false }
+                return
+            }
+            self.session.addInput(newInput)
+            self.videoQueue.sync {
+                self.isFrontCamera = position == .front
+                self.captureDevice = device
+            }
+            // 入力をつけ替えると向きと鏡写しが既定に戻る。撮影中に横倒しのコマが入らないよう、映像が流れ出す前に合わせる
+            self.applyOutputOrientation(isLandscape: isLandscape, mirrored: position == .front)
+            self.session.commitConfiguration()
+            self.videoQueue.async {
+                self.applyFrameRate()
+            }
+            DispatchQueue.main.async {
+                UserDefaults.standard.set(position.rawValue, forKey: RecordingSettings.cameraKey)
+                self.cameraPosition = position
+                self.isSwitchingCamera = false
+                // プレビューの向きも合わせ直す
+                self.updateOrientation(isLandscape: isLandscape)
+            }
+        }
+    }
+
     // 休憩の後にカメラを戻す（休憩中は stopSession で止めて電池と熱を抑える）
     func wakeSession() {
         guard canCaptureVideo, previewLayer != nil, !session.isRunning else { return }
@@ -236,20 +286,22 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
 
     func updateOrientation(isLandscape: Bool) {
         let orientation: AVCaptureVideoOrientation = isLandscape ? .landscapeRight : .portrait
-
-        if let connection = output.connection(with: .video) {
-            if connection.isVideoOrientationSupported {
-                connection.videoOrientation = orientation
-            }
-            // 前面カメラはプレビューと同じく鏡写しで記録する
-            if connection.isVideoMirroringSupported {
-                connection.automaticallyAdjustsVideoMirroring = false
-                connection.isVideoMirrored = isFrontCamera
-            }
-        }
+        applyOutputOrientation(isLandscape: isLandscape, mirrored: isFrontCamera)
 
         if let connection = previewLayer?.connection, connection.isVideoOrientationSupported {
             connection.videoOrientation = orientation
+        }
+    }
+
+    // 記録する映像の向きと鏡写し。前面カメラはプレビューと同じく鏡写しで記録する
+    private func applyOutputOrientation(isLandscape: Bool, mirrored: Bool) {
+        guard let connection = output.connection(with: .video) else { return }
+        if connection.isVideoOrientationSupported {
+            connection.videoOrientation = isLandscape ? .landscapeRight : .portrait
+        }
+        if connection.isVideoMirroringSupported {
+            connection.automaticallyAdjustsVideoMirroring = false
+            connection.isVideoMirrored = mirrored
         }
     }
 
@@ -275,6 +327,8 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
             self.faceTracker.reset()
             self.isCapturing = mode != .off
             self.writeFailed = false
+            self.isOnBreakSegment = false
+            self.breakSeconds = 0
             self.isHot = ProcessInfo.processInfo.thermalState == .critical
             self.isStorageLow = Self.freeBytes() < Self.minimumFreeBytes
             self.lastStorageCheck = Date()
@@ -294,10 +348,28 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
     func resume(elapsedNow: Int? = nil) {
         videoQueue.async {
             if let elapsedNow {
-                self.elapsedOffset = max(0, Double(elapsedNow) - self.activeSeconds)
+                self.elapsedOffset = max(0, Double(elapsedNow) - self.activeSeconds + self.breakSeconds)
             }
             self.lastFramePTS = nil
             self.isCapturing = self.mode != .off
+        }
+    }
+
+    // 2.3：休憩の区間を始める・終える。撮影は止めずに、動画の文字の勉強時間だけ止める
+    func setBreakSegment(_ isBreak: Bool) {
+        videoQueue.async {
+            self.isOnBreakSegment = isBreak
+        }
+    }
+
+    // 2.3：いま書いている動画の秒（区間の境目に使う）。撮影していなければ nil
+    func currentVideoTime() -> Double? {
+        videoQueue.sync { () -> Double? in
+            switch mode {
+            case .timelapse: return Double(frameIndex) / Double(Self.timelapseFrameRate)
+            case .full: return lastAppendedTime?.seconds ?? 0
+            case .off: return nil
+            }
         }
     }
 
@@ -409,7 +481,12 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
         if isHot || isStorageLow || writeFailed {
             if let lastFramePTS {
                 let gap = max(0, CMTimeSubtract(pts, lastFramePTS).seconds)
-                if mode == .timelapse { activeSeconds += gap } else { elapsedOffset += gap }
+                if mode == .timelapse {
+                    activeSeconds += gap
+                    if isOnBreakSegment { breakSeconds += gap }
+                } else if !isOnBreakSegment {
+                    elapsedOffset += gap
+                }
             }
             lastFramePTS = pts
             return
@@ -420,7 +497,9 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
 
         // 一時停止していた時間は含めずに、勉強した時間だけを積み上げる
         if let lastFramePTS {
-            activeSeconds += max(0, CMTimeSubtract(pts, lastFramePTS).seconds)
+            let gap = max(0, CMTimeSubtract(pts, lastFramePTS).seconds)
+            activeSeconds += gap
+            if isOnBreakSegment { breakSeconds += gap }
         }
         lastFramePTS = pts
 
@@ -547,7 +626,7 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
         )
         track.samples.append(FaceSample(
             time: videoTime,
-            elapsed: elapsedOffset + activeSeconds,
+            elapsed: max(0, elapsedOffset + activeSeconds - breakSeconds),
             rect: rect,
             segment: faceTracker.segment
         ))

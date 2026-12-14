@@ -14,6 +14,8 @@ enum WeeklyVlogWeek: String, CaseIterable, Identifiable {
     case thisYear
 
     var isMonth: Bool { self == .thisMonth || self == .lastMonth }
+    // 休憩の記録を入れるのは1日ぶんだけ（週・月・年は勉強の記録を見せる動画なので）
+    var includesBreaks: Bool { self == .today }
     var isYear: Bool { self == .thisYear }
     var isPro: Bool { isYear }
 
@@ -95,12 +97,22 @@ struct WeeklyVlogClip {
     let videoURL: URL
     let date: Date
     let studySeconds: Int
+    // 2.3 で追加。クリップの左上に出す教科（レビューの要望：動画の中で科目と時間帯が分かるように）
+    let subject: String
+    // 2.3 で追加。休憩の記録（勉強時間の合計には入れない）と、撮影した時間帯
+    let isBreak: Bool
+    let startedAt: Date?
+    let endedAt: Date?
 
     init?(session: StudySession) {
         guard let url = MediaStore.videoURL(named: session.videoFileName) else { return nil }
         videoURL = url
         date = session.date
         studySeconds = session.duration
+        subject = session.subject.trimmingCharacters(in: .whitespacesAndNewlines)
+        isBreak = session.isBreak
+        startedAt = session.startedAt
+        endedAt = session.endedAt
     }
 }
 
@@ -114,6 +126,25 @@ struct WeeklyVlogOptions {
     var length: Double? = nil
     // 2.1：ずっと下に出す一言（「今日 3時間12分 · 12日連続」など）
     var caption: String? = nil
+    // 2.3：1日ぶんの Vlog では、日付の代わりに勉強を終えた時刻を大きく出す（同じ日付が並んでも意味がないので）
+    var showsTimeOfDay = false
+    // 2.3：クリップの左上に出すもの（日時・教科・勉強時間）をそれぞれ選べる
+    var labels = VlogClipLabels()
+}
+
+// Vlog の各クリップの左上に出すもの。選んだものは次回も使う
+struct VlogClipLabels: Equatable {
+    static let whenKey = "vlog_label_when"
+    static let subjectKey = "vlog_label_subject"
+    static let durationKey = "vlog_label_duration"
+    static let breakKey = "vlog_label_break"
+
+    // 日付（1日ぶんの Vlog では時間帯）
+    var showsWhen = true
+    var showsSubject = true
+    var showsDuration = true
+    // 休憩のクリップの「休憩」。教科とは別に選べる（教科は消して、休憩だけ出したいときのため）
+    var showsBreak = true
 }
 
 // SNS に出しやすい長さ
@@ -154,7 +185,7 @@ enum WeeklyVlogMaker {
     static func clips(from sessions: [StudySession], in week: WeeklyVlogWeek) -> [WeeklyVlogClip] {
         guard let interval = week.interval() else { return [] }
         let clips = sessions
-            .filter { interval.contains($0.date) }
+            .filter { interval.contains($0.date) && (week.includesBreaks || !$0.isBreak) }
             .sorted { $0.date < $1.date }
             .compactMap(WeeklyVlogClip.init(session:))
         guard week.isMonth || week.isYear else { return clips }
@@ -308,7 +339,7 @@ enum WeeklyVlogMaker {
 
         do {
             // はじめの1.5秒：1本目の最初のコマをぼかした上にタイトル
-            let totalStudy = clips.reduce(0) { $0 + $1.studySeconds }
+            let totalStudy = clips.filter { !$0.isBreak }.reduce(0) { $0 + $1.studySeconds }
             let titleOverlay = textImage(canvasSize: canvasSize, options: options) { rect in
                 drawTitle(
                     headline: options.headline,
@@ -326,7 +357,7 @@ enum WeeklyVlogMaker {
                 let frames = Int(plan[index] * Double(frameRate))
                 guard frames > 0 else { continue }
                 let overlay = textImage(canvasSize: canvasSize, options: options) { rect in
-                    drawClipLabel(date: clip.date, study: clip.studySeconds, font: options.font, in: rect)
+                    drawClipLabel(clip, showsTimeOfDay: options.showsTimeOfDay, labels: options.labels, font: options.font, in: rect)
                     if let caption = options.caption {
                         drawCaption(caption, font: options.font, in: rect)
                     }
@@ -535,26 +566,63 @@ enum WeeklyVlogMaker {
         return formatter
     }()
 
-    // 左上に「10/14(火)」と、その日の勉強時間
-    private static func drawClipLabel(date: Date, study: Int, font: OverlayFont, in rect: CGRect) {
+    private static let timeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = .autoupdatingCurrent
+        formatter.setLocalizedDateFormatFromTemplate("jmm")
+        return formatter
+    }()
+
+    // 左上の1行目。1日ぶんなら「14:00–15:30」、それ以外は「10/14(火)」
+    // 時間帯は撮影した時刻（2.3 から記録に残す）で出す。勉強時間はポモドーロの休憩や離席を除いた長さなので、そこから始めた時刻を戻すとずれる
+    // 撮影した時刻がない古い記録は、記録の日時だけを出す
+    static func clipHeadline(date: Date, startedAt: Date? = nil, endedAt: Date? = nil, showsTimeOfDay: Bool) -> String {
+        guard showsTimeOfDay else { return dayFormatter.string(from: date) }
+        if let startedAt, let endedAt, endedAt > startedAt {
+            return "\(timeFormatter.string(from: startedAt))–\(timeFormatter.string(from: endedAt))"
+        }
+        if let startedAt {
+            return L10n.format("%@から", timeFormatter.string(from: startedAt))
+        }
+        return timeFormatter.string(from: date)
+    }
+
+    // 左上の2行目。「数学 · 1時間30分」（休憩は「休憩 · 30分」）。教科が空なら勉強時間だけ。どちらも出さないなら nil
+    // 休憩の「休憩」は教科とは別に、showsBreak で出すかを決める
+    static func clipDetail(subject: String, studySeconds: Int, isBreak: Bool = false, labels: VlogClipLabels = VlogClipLabels()) -> String? {
+        var parts: [String] = []
+        let showsName = isBreak ? labels.showsBreak : labels.showsSubject
+        if showsName && !subject.isEmpty { parts.append(subject) }
+        if labels.showsDuration { parts.append(durationText(studySeconds)) }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    // 左上に「10/14(火)」（1日ぶんなら「14:00–15:30」）と、教科・勉強時間（休憩なら「休憩 · 30分」）
+    // 出さないと選んだ行は描かず、残った行を上に詰める
+    private static func drawClipLabel(_ clip: WeeklyVlogClip, showsTimeOfDay: Bool, labels: VlogClipLabels, font: OverlayFont, in rect: CGRect) {
         let base = min(rect.width, rect.height)
         let margin = base * 0.06
         let dateSize = base * 0.05
-        let dateText = NSAttributedString(string: dayFormatter.string(from: date), attributes: [
-            .font: font.uiFont(size: dateSize),
-            .foregroundColor: UIColor.white,
-            .shadow: shadow(base: base),
-            .kern: font == .wide ? dateSize * 0.02 : 0
-        ])
-        let studyText = NSAttributedString(string: durationText(study), attributes: [
-            .font: font.uiFont(size: base * 0.032),
-            .foregroundColor: UIColor.white.withAlphaComponent(0.9),
-            .shadow: shadow(base: base)
-        ])
         // 縦長は上の UI と重ならないよう少し下げる
-        let top = rect.height > rect.width ? rect.height * 0.1 : margin
-        dateText.draw(at: CGPoint(x: margin, y: top))
-        studyText.draw(at: CGPoint(x: margin, y: top + dateText.size().height + base * 0.008))
+        var y = rect.height > rect.width ? rect.height * 0.1 : margin
+        if labels.showsWhen {
+            let dateText = NSAttributedString(string: clipHeadline(date: clip.date, startedAt: clip.startedAt, endedAt: clip.endedAt, showsTimeOfDay: showsTimeOfDay), attributes: [
+                .font: font.uiFont(size: dateSize),
+                .foregroundColor: UIColor.white,
+                .shadow: shadow(base: base),
+                .kern: font == .wide ? dateSize * 0.02 : 0
+            ])
+            dateText.draw(at: CGPoint(x: margin, y: y))
+            y += dateText.size().height + base * 0.008
+        }
+        if let detail = clipDetail(subject: clip.subject, studySeconds: clip.studySeconds, isBreak: clip.isBreak, labels: labels) {
+            let studyText = NSAttributedString(string: detail, attributes: [
+                .font: font.uiFont(size: base * 0.032),
+                .foregroundColor: UIColor.white.withAlphaComponent(0.9),
+                .shadow: shadow(base: base)
+            ])
+            studyText.draw(at: CGPoint(x: margin, y: y))
+        }
     }
 
     // 下のほうの真ん中に、角の丸い帯で一言（SNS のボタンと重ならない高さ）

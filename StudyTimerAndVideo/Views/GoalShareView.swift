@@ -9,7 +9,7 @@ import SwiftUI
 struct GoalShareView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.displayScale) private var displayScale
-    @Query(sort: \StudySession.date) private var sessions: [StudySession]
+    @Query(filter: StudySession.studyOnly, sort: \StudySession.date) private var sessions: [StudySession]
     @Query(sort: \PastPaperResult.date) private var papers: [PastPaperResult]
     @AppStorage(StudyShareView.hashtagKey) private var addsHashtags = true
     @AppStorage(StudyShareView.photoKey) private var includesPhoto = true

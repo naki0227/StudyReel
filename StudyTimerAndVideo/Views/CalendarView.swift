@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 
 // カレンダー。勉強した日ほど濃い色で、日付をタップするとその日の記録が並ぶ
+// 休憩の記録（2.3）も一覧には並べるが、色の濃さと合計には数えない
 struct CalendarView: View {
     @Environment(\.dismiss) var dismiss
     @Query(sort: \StudySession.date, order: .reverse) private var sessions: [StudySession]
@@ -178,6 +179,12 @@ struct CalendarView: View {
                                     .foregroundColor(ReelTheme.secondary)
                             }
                             Spacer()
+                            if session.isBreak {
+                                Image(systemName: "cup.and.saucer")
+                                    .font(.system(size: 12))
+                                    .foregroundColor(ReelTheme.secondary)
+                                    .accessibilityLabel(L10n.string("休憩"))
+                            }
                             Text(compactDuration(session.duration))
                                 .font(ReelTheme.sans(13))
                                 .foregroundColor(ReelTheme.secondary)
@@ -195,7 +202,7 @@ struct CalendarView: View {
     // MARK: - Helpers
 
     private func totalSeconds(on date: Date) -> Int {
-        sessions.filter { calendar.isDate($0.date, inSameDayAs: date) }.map(\.duration).reduce(0, +)
+        sessions.filter { !$0.isBreak && calendar.isDate($0.date, inSameDayAs: date) }.map(\.duration).reduce(0, +)
     }
 
     private func changeMonth(by value: Int) {
@@ -222,6 +229,10 @@ struct CalendarView: View {
         let formatter = DateFormatter()
         formatter.locale = .autoupdatingCurrent
         formatter.setLocalizedDateFormatFromTemplate("HHmm")
+        // 2.3 から撮影した時刻を残している。あればそれを使う（勉強時間からは休憩をはさんだ時間帯を戻せないので）
+        if let startedAt = session.startedAt, let endedAt = session.endedAt, endedAt > startedAt {
+            return "\(formatter.string(from: startedAt)) – \(formatter.string(from: endedAt))"
+        }
         let end = session.date.addingTimeInterval(TimeInterval(session.duration))
         return "\(formatter.string(from: session.date)) – \(formatter.string(from: end))"
     }

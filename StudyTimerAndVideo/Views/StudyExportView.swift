@@ -6,7 +6,7 @@ import UIKit
 struct StudyExportView: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var storeKit: StoreKitManager
-    @Query(sort: \StudySession.date) private var sessions: [StudySession]
+    @Query(filter: StudySession.studyOnly, sort: \StudySession.date) private var sessions: [StudySession]
     @Query private var materials: [StudyMaterial]
 
     @State private var range: ExportRange = .thisMonth

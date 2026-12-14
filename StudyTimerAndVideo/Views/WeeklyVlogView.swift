@@ -9,6 +9,10 @@ struct WeeklyVlogView: View {
     @EnvironmentObject private var storeKit: StoreKitManager
     @AppStorage(OverlayFont.storageKey) private var overlayFontRaw = OverlayFont.defaultFont.rawValue
     @Query(sort: \StudySession.date) private var sessions: [StudySession]
+    @AppStorage(VlogClipLabels.whenKey) private var labelWhen = true
+    @AppStorage(VlogClipLabels.subjectKey) private var labelSubject = true
+    @AppStorage(VlogClipLabels.durationKey) private var labelDuration = true
+    @AppStorage(VlogClipLabels.breakKey) private var labelBreak = true
 
     @State private var week: WeeklyVlogWeek = .thisWeek
     @State private var orientation: WeeklyVlogOrientation = .portrait
@@ -23,16 +27,21 @@ struct WeeklyVlogView: View {
 
     private var weekSessions: [StudySession] {
         guard let interval = week.interval() else { return [] }
-        return sessions.filter { interval.contains($0.date) && MediaStore.videoURL(named: $0.videoFileName) != nil }
+        return sessions.filter {
+            interval.contains($0.date)
+                && (week.includesBreaks || !$0.isBreak)
+                && MediaStore.videoURL(named: $0.videoFileName) != nil
+        }
     }
 
+    // 休憩は Vlog に入っても、勉強時間の合計には数えない
     private var totalStudy: Int {
-        weekSessions.reduce(0) { $0 + $1.duration }
+        weekSessions.filter { !$0.isBreak }.reduce(0) { $0 + $1.duration }
     }
 
     // 動画の下にずっと出す一言。「今日 3時間12分 · 12日連続」
     private var caption: String {
-        let streak = StudyStreak.count(days: Set(sessions.map { Calendar.current.startOfDay(for: $0.date) }))
+        let streak = StudyStreak.count(days: Set(sessions.filter { !$0.isBreak }.map { Calendar.current.startOfDay(for: $0.date) }))
         let total = "\(week.title) \(WeeklyVlogMaker.durationText(totalStudy))"
         return streak >= 2 ? L10n.format("%@ · %d日連続", total, streak) : total
     }
@@ -83,6 +92,10 @@ struct WeeklyVlogView: View {
             .onChange(of: orientation) { resetOutput() }
             .onChange(of: bgm) { resetOutput() }
             .onChange(of: length) { resetOutput() }
+            .onChange(of: labelWhen) { resetOutput() }
+            .onChange(of: labelSubject) { resetOutput() }
+            .onChange(of: labelDuration) { resetOutput() }
+            .onChange(of: labelBreak) { resetOutput() }
             .onDisappear {
                 makeTask?.cancel()
                 resetOutput()
@@ -148,6 +161,21 @@ struct WeeklyVlogView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
+                    Text(L10n.string("動画ごとに出す文字"))
+                        .font(ReelTheme.sans(12))
+                        .foregroundColor(ReelTheme.secondary)
+                    HStack(spacing: 6) {
+                        labelChip(week == .today ? L10n.string("時間帯") : L10n.string("日付"), isOn: $labelWhen)
+                        labelChip(L10n.string("教科"), isOn: $labelSubject)
+                        labelChip(L10n.string("勉強時間"), isOn: $labelDuration)
+                        // 休憩が入るのは今日の Vlog だけなので、休憩の記録があるときだけ出す
+                        if weekSessions.contains(where: \.isBreak) {
+                            labelChip(L10n.string("休憩"), isOn: $labelBreak)
+                        }
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
                     Text(L10n.string("BGM"))
                         .font(ReelTheme.sans(12))
                         .foregroundColor(ReelTheme.secondary)
@@ -162,6 +190,28 @@ struct WeeklyVlogView: View {
             }
             .padding(16)
         }
+    }
+
+    // 押すたびに出す・出さないが切り替わる
+    private func labelChip(_ title: String, isOn: Binding<Bool>) -> some View {
+        Button {
+            isOn.wrappedValue.toggle()
+        } label: {
+            HStack(spacing: 4) {
+                if isOn.wrappedValue {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 10, weight: .bold))
+                }
+                Text(title)
+            }
+            .font(ReelTheme.sans(13, weight: .medium))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .foregroundColor(isOn.wrappedValue ? .white : ReelTheme.ink)
+            .background(Capsule().fill(isOn.wrappedValue ? ReelTheme.accentDeep : ReelTheme.accentSoft))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn.wrappedValue ? .isSelected : [])
     }
 
     private func bgmChip(_ track: BGMTrack) -> some View {
@@ -300,7 +350,9 @@ struct WeeklyVlogView: View {
             showsWatermark: RecordingSettings.showsWatermark(isPro: isPro),
             headline: week.headline,
             length: length.seconds,
-            caption: caption
+            caption: caption,
+            showsTimeOfDay: week == .today,
+            labels: VlogClipLabels(showsWhen: labelWhen, showsSubject: labelSubject, showsDuration: labelDuration, showsBreak: labelBreak)
         )
 
         progress = 0

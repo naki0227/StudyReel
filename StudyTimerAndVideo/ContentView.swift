@@ -9,7 +9,7 @@ struct ContentView: View {
     @EnvironmentObject private var storeKit: StoreKitManager
     @AppStorage(OverlayFont.storageKey) private var overlayFontRaw = OverlayFont.defaultFont.rawValue
     @AppStorage(CaptureOrientation.storageKey) private var captureOrientationRaw = CaptureOrientation.landscape.rawValue
-    @Query(sort: \StudySession.date, order: .reverse) private var sessions: [StudySession]
+    @Query(filter: StudySession.studyOnly, sort: \StudySession.date, order: .reverse) private var sessions: [StudySession]
 
     @StateObject private var recorder = TimeLapseRecorder()
     @StateObject private var timerModel = TimerViewModel()
@@ -32,6 +32,12 @@ struct ContentView: View {
     @State private var isPaused = false
     @State private var didAutoStart = false
     @State private var sessionStartedAt: Date?
+    // 2.3：保存画面に渡す撮影の時間帯（止めたときに控える。sessionStartedAt はすぐ消すので）
+    @State private var pendingStartedAt: Date?
+    @State private var pendingEndedAt: Date?
+    // 2.3：撮影中の区間（教科の切り替え・休憩ボタン）。保存するときに区間ごとの記録に分ける
+    @State private var segmentMarks: [SegmentMark] = []
+    @State private var pendingSegments: [RecordedSegment] = []
     // アプリを離れたり電話が来たりして、録画だけ止まっている
     @State private var stoppedWhileAway = false
     @State private var showResumeCard = false
@@ -197,7 +203,15 @@ struct ContentView: View {
             Text(L10n.string("ここまでの記録は保存されません。"))
         }
         .sheet(isPresented: $showSaveSheet, onDismiss: { finishSession() }) {
-            SessionSaveView(subjectManager: subjectManager, duration: pendingDuration, media: pendingMedia, materialID: bootstrap?.materialID)
+            SessionSaveView(
+                subjectManager: subjectManager,
+                duration: pendingDuration,
+                media: pendingMedia,
+                materialID: bootstrap?.materialID,
+                recordedFrom: pendingStartedAt,
+                recordedUntil: pendingEndedAt,
+                segments: pendingSegments
+            )
         }
         .onChange(of: captureOrientationRaw) {
             OrientationLock.lock(captureOrientation.mask)
@@ -246,6 +260,8 @@ struct ContentView: View {
                 Spacer()
                 if !isRecording {
                     modeChips
+                } else if !isOnBreak {
+                    segmentControls
                 }
             }
             Spacer()
@@ -257,7 +273,7 @@ struct ContentView: View {
                         dimButton
                     }
                     shutterButton
-                    if isRecording && !isOnBreak {
+                    if isRecording && !isOnBreak && !isOnBreakSegment {
                         pauseButton
                     }
                 }
@@ -284,12 +300,14 @@ struct ContentView: View {
                     if recordingMode == .full {
                         storageNote
                     }
+                } else if !isOnBreak {
+                    segmentControls
                 }
                 ZStack {
                     shutterButton
                     if isRecording {
                         HStack {
-                            if isOnBreak {
+                            if isOnBreak || isOnBreakSegment {
                                 Color.clear.frame(width: 44, height: 44)
                             } else {
                                 pauseButton
@@ -321,6 +339,21 @@ struct ContentView: View {
 
             if !isRecording {
                 pomodoroButton
+            }
+
+            // 2.3：前面と背面の切り替え（レビューで「外カメ対応してたら嬉しい」と言われた。設定の奥にしかなかった）
+            // 撮影中も切り替えられる（ノートを映したいときなど）。録画なしのときはカメラを使わないので出さない
+            if recordingMode != .off && recorder.canCaptureVideo && !DemoMode.isActive {
+                Button {
+                    recorder.switchCamera(to: recorder.cameraPosition.toggled, isLandscape: captureOrientation.isLandscape)
+                } label: {
+                    Image(systemName: "arrow.triangle.2.circlepath.camera")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundColor(.white)
+                        .frame(width: 38, height: 38)
+                        .background(Circle().fill(Color.white.opacity(0.22)))
+                }
+                .accessibilityLabel(L10n.format("%@に切り替える", recorder.cameraPosition.toggled.title))
             }
 
             if !isRecording {
@@ -740,14 +773,14 @@ struct ContentView: View {
     }
 
     private var statusColor: Color {
-        if isOnBreak { return .cyan }
+        if isOnBreak || isOnBreakSegment { return .cyan }
         if isPaused { return .orange }
         if isRecording { return isRecordingVideo ? .red : .green }
         return .white.opacity(0.7)
     }
 
     private var statusText: String {
-        if isOnBreak { return L10n.string("休憩中") }
+        if isOnBreak || isOnBreakSegment { return L10n.string("休憩中") }
         if isPaused { return L10n.string("一時停止中") }
         if isRecording { return L10n.string(isRecordingVideo ? "録画中" : "計測中") }
         return L10n.string("開始前")
@@ -824,6 +857,13 @@ struct ContentView: View {
             )
         }
 
+        segmentMarks = [SegmentMark(
+            subject: nil,
+            isBreak: false,
+            startedAt: startedAt,
+            elapsedAtStart: elapsedBeforeLaunch,
+            videoTime: isRecordingVideo && !DemoMode.isActive ? 0 : nil
+        )]
         isRecording = true
         isPaused = false
         stoppedWhileAway = false
@@ -887,6 +927,115 @@ struct ContentView: View {
         }
     }
 
+    // MARK: - 区間（教科の切り替え・休憩ボタン）
+
+    // いまの区間が休憩か。休憩の間はタイマーを止めるが、撮影は続ける（ポモドーロの休憩はカメラも止める）
+    private var isOnBreakSegment: Bool {
+        segmentMarks.last?.isBreak == true
+    }
+
+    private var currentSegmentTitle: String {
+        if isOnBreakSegment { return L10n.string("休憩") }
+        return segmentMarks.last?.subject ?? L10n.string("教科を選ぶ")
+    }
+
+    // 撮影中に教科を切り替える・休憩する。休憩は勉強時間に数えず、保存すると別の記録になる
+    private var segmentControls: some View {
+        HStack(spacing: 8) {
+            Menu {
+                ForEach(subjectManager.subjects, id: \.self) { subject in
+                    Button {
+                        switchSegment(subject: subject, isBreak: false)
+                    } label: {
+                        if !isOnBreakSegment && segmentMarks.last?.subject == subject {
+                            Label(subject, systemImage: "checkmark")
+                        } else {
+                            Text(subject)
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "book.closed")
+                    Text(currentSegmentTitle)
+                        .lineLimit(1)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 9, weight: .semibold))
+                }
+                .font(ReelTheme.sans(13, weight: .medium))
+                .foregroundColor(.white)
+                .padding(.horizontal, 12)
+                .frame(height: 38)
+                .background(Capsule().fill(Color.white.opacity(0.22)))
+            }
+            .accessibilityLabel(L10n.format("教科：%@", currentSegmentTitle))
+
+            if !isPaused {
+                Button {
+                    toggleBreakSegment()
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "cup.and.saucer")
+                        Text(isOnBreakSegment ? L10n.string("休憩おわり") : L10n.string("休憩"))
+                    }
+                    .font(ReelTheme.sans(13, weight: .medium))
+                    .foregroundColor(isOnBreakSegment ? ReelTheme.ink : .white)
+                    .padding(.horizontal, 12)
+                    .frame(height: 38)
+                    .background(Capsule().fill(isOnBreakSegment ? Color.white : Color.white.opacity(0.22)))
+                }
+            }
+        }
+    }
+
+    private func toggleBreakSegment() {
+        if isOnBreakSegment {
+            // 休憩の前の教科に戻る
+            let previous = segmentMarks.last { !$0.isBreak }?.subject
+            switchSegment(subject: previous, isBreak: false)
+        } else {
+            switchSegment(subject: nil, isBreak: true)
+        }
+    }
+
+    private func switchSegment(subject: String?, isBreak: Bool) {
+        guard isRecording, !isOnBreak else { return }
+        let wasBreak = isOnBreakSegment
+        let mark = SegmentMark(
+            subject: subject,
+            isBreak: isBreak,
+            startedAt: Date(),
+            elapsedAtStart: currentElapsed,
+            videoTime: isRecordingVideo && !DemoMode.isActive ? recorder.currentVideoTime() : nil
+        )
+        segmentMarks = RecordingSegments.appending(mark, to: segmentMarks)
+        let nowBreak = isOnBreakSegment
+        guard nowBreak != wasBreak else { return }
+        if nowBreak {
+            // タイマーだけ止める。撮影は続けて、動画の文字の勉強時間は止める
+            if mode == .timer { timerModel.pause() } else { stopwatchModel.pause() }
+            if isRecordingVideo { recorder.setBreakSegment(true) }
+            StudyNotificationManager.shared.clearPomodoro()
+            // 勉強仲間・見守りには、休憩の間は「勉強中」と見せない
+            BuddyCloud.shared.studyEnded()
+        } else {
+            if mode == .timer {
+                timerModel.resume { stopAndSave() }
+                syncWidgetTimerStateIfNeeded(remainingSeconds: timerModel.remaining)
+            } else {
+                stopwatchModel.resume()
+            }
+            if isRecordingVideo { recorder.setBreakSegment(false) }
+            scheduleFocusEnd()
+            // 始めた時刻は同じにして戻す（仲間に「勉強を始めました」がもう一度届かないように）
+            if let start = sessionStartedAt {
+                let planned = mode == .timer ? Int(Date().timeIntervalSince(start)) + timerModel.remaining : nil
+                BuddyCloud.shared.studyStarted(at: start, plannedSeconds: planned)
+            }
+        }
+        updateLiveActivity()
+    }
+
     // MARK: - ポモドーロ
 
     // 1秒ごと。集中の時間が来たら休憩に、休憩の時間が来たら集中に戻す（アプリを離れていた分は戻ったときに追いつく）
@@ -948,8 +1097,13 @@ struct ContentView: View {
     private func stopAndSave() {
         let completedDuration = mode == .timer ? max(totalSeconds - timerModel.remaining, 0) : stopwatchModel.elapsed
         pendingDuration = completedDuration
-        // 確認画面の途中でアプリが終わっても、勉強時間だけは残せるよう最後の時間で控えておく
+        pendingStartedAt = sessionStartedAt
+        pendingEndedAt = Date()
+        pendingSegments = RecordingSegments.segments(from: segmentMarks, endedAt: Date(), finalElapsed: completedDuration)
+        let boundaries = RecordingSegments.videoBoundaries(from: segmentMarks)
+        // 確認画面の途中でアプリが終わっても、勉強時間だけは残せるよう最後の時間で控えておく（区間も一緒に）
         saveRecoveryIfNeeded(force: true, elapsed: completedDuration)
+        segmentMarks = []
 
         if isRecordingVideo && DemoMode.isActive {
             recorder.cancel()
@@ -960,7 +1114,8 @@ struct ContentView: View {
             }
         } else if isRecordingVideo {
             recorder.finish { result in
-                if let result {
+                if var result {
+                    result.segmentBoundaries = boundaries
                     reviewResult = result
                 } else {
                     showSaveSheet = true
@@ -996,6 +1151,7 @@ struct ContentView: View {
         music.stop()
         isRecording = false
         isPaused = false
+        segmentMarks = []
         breakEndsAt = nil
         StudyNotificationManager.shared.clearPomodoro()
         sessionStartedAt = nil
@@ -1068,7 +1224,7 @@ struct ContentView: View {
         StudyLiveActivityController.shared.update(
             isTimer: mode == .timer,
             seconds: mode == .timer ? timerModel.remaining : stopwatchModel.elapsed,
-            isPaused: isPaused || isOnBreak,
+            isPaused: isPaused || isOnBreak || isOnBreakSegment,
             isRecording: isRecordingVideo
         )
     }
@@ -1081,7 +1237,8 @@ struct ContentView: View {
             startedAt: sessionStartedAt ?? bootstrap?.startedAt ?? Date(),
             elapsedSeconds: elapsed ?? currentElapsed,
             isTimer: mode == .timer,
-            updatedAt: Date()
+            updatedAt: Date(),
+            segments: segmentMarks.isEmpty ? nil : segmentMarks
         ))
     }
 

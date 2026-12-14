@@ -821,14 +821,27 @@ struct VideoReviewView: View {
     }
 
     // サムネイルを作ってから素の録画を消し、呼び出し元に返す
+    // 2.3：撮影中に区切っていたら、アプリ内の動画を区間ごとに切り分ける（素の録画を消す前に、区間ごとのサムネイルも作る）
     private func finish(outcome: Bool?) {
         player.stopAll()
         MediaStore.makeThumbnail(from: result) { thumbnail in
-            try? FileManager.default.removeItem(at: result.url)
-            // 保存し終えたので、落ちたとき用の控えも片付ける
-            SessionRecovery.clearRecording()
-            exportProgress = nil
-            onFinish(outcome, SessionMedia(thumbnailFileName: thumbnail, videoFileName: storedVideoName, awaySeconds: result.awaySeconds))
+            Task { @MainActor in
+                let speed = result.track.isRealTime && !speedPlan.isIdentity ? speedPlan : nil
+                let timeMap = VideoTimeMap(trim: player.trimStart...max(player.trimEnd, player.trimStart), speed: speed)
+                let segments = await MediaStore.makeSegmentMedia(result: result, storedVideoName: storedVideoName, timeMap: timeMap)
+                try? FileManager.default.removeItem(at: result.url)
+                // 保存し終えたので、落ちたとき用の控えも片付ける
+                SessionRecovery.clearRecording()
+                exportProgress = nil
+                // 切り分けたときは、元の1本は消えている
+                let videoName = segments.contains { $0.videoFileName != nil } ? nil : storedVideoName
+                onFinish(outcome, SessionMedia(
+                    thumbnailFileName: thumbnail,
+                    videoFileName: videoName,
+                    awaySeconds: result.awaySeconds,
+                    segments: segments
+                ))
+            }
         }
     }
 

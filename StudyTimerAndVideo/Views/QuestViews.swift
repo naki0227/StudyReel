@@ -4,7 +4,7 @@ import SwiftData
 // ホームのクエスト。いまの段のクエストを並べ、「やってみる」でその画面を開く
 struct HomeQuestCard: View {
     @Query private var goals: [DailyGoal]
-    @Query(sort: \StudySession.date, order: .reverse) private var sessions: [StudySession]
+    @Query(filter: StudySession.studyOnly, sort: \StudySession.date, order: .reverse) private var sessions: [StudySession]
     @Query private var materials: [StudyMaterial]
     @ObservedObject private var backup = CloudBackup.shared
     @ObservedObject private var buddies = BuddyCloud.shared
@@ -152,7 +152,7 @@ private struct QuestRow: View {
 struct RewardShopView: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var storeKit: StoreKitManager
-    @Query(sort: \StudySession.date, order: .reverse) private var sessions: [StudySession]
+    @Query(filter: StudySession.studyOnly, sort: \StudySession.date, order: .reverse) private var sessions: [StudySession]
     @Query private var goals: [DailyGoal]
     @Query private var materials: [StudyMaterial]
     @ObservedObject private var backup = CloudBackup.shared

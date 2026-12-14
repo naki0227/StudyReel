@@ -1038,3 +1038,15 @@
 "やってきたことを出してきます！" = "Time to show what I've built!";
 "ここまで積み上げた時間" = "Hours built up so far";
 "あとは、やってきたことを出すだけ。" = "Now just show what you've built.";
+"%@から" = "from %@";
+"休憩として保存" = "Save as a break";
+"勉強時間には数えず、今日の Vlog にだけ入ります。ご飯中などに。" = "Not counted as study time. Only goes into today's Vlog — for meals and such.";
+"動画ごとに出す文字" = "Text on each clip";
+"時間帯" = "Time";
+"教科：%@" = "Subject: %@";
+"%d つの区間に分けて保存" = "Save as %d sections";
+"休憩は勉強時間に数えず、今日の Vlog にだけ入ります。" = "Breaks aren't counted as study time and only go into today's Vlog.";
+"この区間はこれで合っていますか？違うところは、教科を選び直してください。" = "Is each section right? If not, pick the subject again.";
+"区間の確認" = "Check sections";
+"これで合っている" = "Looks right";
+"直す" = "Edit";
