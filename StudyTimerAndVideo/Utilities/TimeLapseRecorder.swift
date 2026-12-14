@@ -47,6 +47,8 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
     // 電話や別アプリの画面分割などでカメラが止められている間 true
     @Published private(set) var isInterrupted = false
     @Published private(set) var notice: RecorderNotice?
+    // 2.3：いま使っているカメラ。撮影前の画面で切り替えられる（設定の奥にしかなく、背面で撮れると気づかれていなかったので）
+    @Published private(set) var cameraPosition: CameraPosition = RecordingSettings.camera
 
     private let session = AVCaptureSession()
     private let output = AVCaptureVideoDataOutput()
@@ -60,6 +62,8 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
     private static let minimumFreeBytes: Int64 = 300_000_000
 
     private var captureDevice: AVCaptureDevice?
+    // 切り替えの途中にもう一度押されても重ねて切り替えない（メインスレッドで触る）
+    private var isSwitchingCamera = false
 
     // ここから下は videoQueue でのみ触る
     private var mode: RecordingMode = .off
@@ -179,7 +183,7 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
         session.sessionPreset = .high
 
         // 設定で選んだカメラ（既定は前面）
-        let position = RecordingSettings.camera.avPosition
+        let position = cameraPosition.avPosition
         isFrontCamera = position == .front
         guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position),
               let input = try? AVCaptureDeviceInput(device: device),
@@ -214,6 +218,46 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
         if !session.isRunning {
             DispatchQueue.global(qos: .userInitiated).async {
                 self.session.startRunning()
+            }
+        }
+    }
+
+    // 前面と背面を切り替えて、次からもそのカメラを使う。撮影中は切り替えない（途中で画角と鏡写しが変わると動画が乱れるので）
+    // 切り替えたカメラが使えないときは、いまのカメラのまま
+    func switchCamera(to position: CameraPosition, isLandscape: Bool) {
+        guard canCaptureVideo, !isSwitchingCamera, position != cameraPosition else { return }
+        isSwitchingCamera = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            let finish = { DispatchQueue.main.async { self.isSwitchingCamera = false } }
+            guard !self.videoQueue.sync(execute: { self.isCapturing }),
+                  let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position.avPosition),
+                  let newInput = try? AVCaptureDeviceInput(device: device) else {
+                finish()
+                return
+            }
+            let oldInputs = self.session.inputs
+            self.session.beginConfiguration()
+            oldInputs.forEach { self.session.removeInput($0) }
+            guard self.session.canAddInput(newInput) else {
+                // 新しいカメラをつけられなければ、前のカメラをつけ直す
+                oldInputs.forEach { if self.session.canAddInput($0) { self.session.addInput($0) } }
+                self.session.commitConfiguration()
+                finish()
+                return
+            }
+            self.session.addInput(newInput)
+            self.session.commitConfiguration()
+            self.videoQueue.sync {
+                self.isFrontCamera = position == .front
+                self.captureDevice = device
+                self.applyFrameRate()
+            }
+            DispatchQueue.main.async {
+                UserDefaults.standard.set(position.rawValue, forKey: RecordingSettings.cameraKey)
+                self.cameraPosition = position
+                self.isSwitchingCamera = false
+                // 入力をつけ替えると向きと鏡写しが既定に戻るので、もう一度合わせる
+                self.updateOrientation(isLandscape: isLandscape)
             }
         }
     }

@@ -300,7 +300,8 @@ struct WeeklyVlogView: View {
             showsWatermark: RecordingSettings.showsWatermark(isPro: isPro),
             headline: week.headline,
             length: length.seconds,
-            caption: caption
+            caption: caption,
+            showsTimeOfDay: week == .today
         )
 
         progress = 0

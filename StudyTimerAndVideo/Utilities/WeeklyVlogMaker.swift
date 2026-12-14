@@ -95,12 +95,15 @@ struct WeeklyVlogClip {
     let videoURL: URL
     let date: Date
     let studySeconds: Int
+    // 2.3 で追加。クリップの左上に出す教科（レビューの要望：動画の中で科目と時間帯が分かるように）
+    let subject: String
 
     init?(session: StudySession) {
         guard let url = MediaStore.videoURL(named: session.videoFileName) else { return nil }
         videoURL = url
         date = session.date
         studySeconds = session.duration
+        subject = session.subject.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 
@@ -114,6 +117,8 @@ struct WeeklyVlogOptions {
     var length: Double? = nil
     // 2.1：ずっと下に出す一言（「今日 3時間12分 · 12日連続」など）
     var caption: String? = nil
+    // 2.3：1日ぶんの Vlog では、日付の代わりに勉強を終えた時刻を大きく出す（同じ日付が並んでも意味がないので）
+    var showsTimeOfDay = false
 }
 
 // SNS に出しやすい長さ
@@ -326,7 +331,7 @@ enum WeeklyVlogMaker {
                 let frames = Int(plan[index] * Double(frameRate))
                 guard frames > 0 else { continue }
                 let overlay = textImage(canvasSize: canvasSize, options: options) { rect in
-                    drawClipLabel(date: clip.date, study: clip.studySeconds, font: options.font, in: rect)
+                    drawClipLabel(clip, showsTimeOfDay: options.showsTimeOfDay, font: options.font, in: rect)
                     if let caption = options.caption {
                         drawCaption(caption, font: options.font, in: rect)
                     }
@@ -535,18 +540,39 @@ enum WeeklyVlogMaker {
         return formatter
     }()
 
-    // 左上に「10/14(火)」と、その日の勉強時間
-    private static func drawClipLabel(date: Date, study: Int, font: OverlayFont, in rect: CGRect) {
+    private static let timeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = .autoupdatingCurrent
+        formatter.setLocalizedDateFormatFromTemplate("jmm")
+        return formatter
+    }()
+
+    // 左上の1行目。1日ぶんなら「15:30まで」、それ以外は「10/14(火)」
+    // 記録の日時は保存した時刻（終わった時刻）で、休憩や離席を除いた勉強時間からは始めた時刻を正しく戻せないので、終わった時刻だけを出す
+    static func clipHeadline(date: Date, showsTimeOfDay: Bool) -> String {
+        showsTimeOfDay
+            ? L10n.format("%@まで", timeFormatter.string(from: date))
+            : dayFormatter.string(from: date)
+    }
+
+    // 左上の2行目。「数学 · 1時間30分」。教科が空なら勉強時間だけ
+    static func clipDetail(subject: String, studySeconds: Int) -> String {
+        let duration = durationText(studySeconds)
+        return subject.isEmpty ? duration : "\(subject) · \(duration)"
+    }
+
+    // 左上に「10/14(火)」（1日ぶんなら「15:30まで」）と、教科・勉強時間
+    private static func drawClipLabel(_ clip: WeeklyVlogClip, showsTimeOfDay: Bool, font: OverlayFont, in rect: CGRect) {
         let base = min(rect.width, rect.height)
         let margin = base * 0.06
         let dateSize = base * 0.05
-        let dateText = NSAttributedString(string: dayFormatter.string(from: date), attributes: [
+        let dateText = NSAttributedString(string: clipHeadline(date: clip.date, showsTimeOfDay: showsTimeOfDay), attributes: [
             .font: font.uiFont(size: dateSize),
             .foregroundColor: UIColor.white,
             .shadow: shadow(base: base),
             .kern: font == .wide ? dateSize * 0.02 : 0
         ])
-        let studyText = NSAttributedString(string: durationText(study), attributes: [
+        let studyText = NSAttributedString(string: clipDetail(subject: clip.subject, studySeconds: clip.studySeconds), attributes: [
             .font: font.uiFont(size: base * 0.032),
             .foregroundColor: UIColor.white.withAlphaComponent(0.9),
             .shadow: shadow(base: base)

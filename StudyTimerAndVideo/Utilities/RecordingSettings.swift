@@ -76,6 +76,10 @@ enum CameraPosition: String, CaseIterable, Identifiable {
     var avPosition: AVCaptureDevice.Position {
         self == .front ? .front : .back
     }
+
+    var toggled: CameraPosition {
+        self == .front ? .back : .front
+    }
 }
 
 enum VideoQuality: String, CaseIterable, Identifiable {

@@ -323,6 +323,20 @@ struct ContentView: View {
                 pomodoroButton
             }
 
+            // 2.3：前面と背面の切り替え（レビューで「外カメ対応してたら嬉しい」と言われた。設定の奥にしかなかった）
+            if !isRecording && recordingMode != .off && recorder.canCaptureVideo && !DemoMode.isActive {
+                Button {
+                    recorder.switchCamera(to: recorder.cameraPosition.toggled, isLandscape: captureOrientation.isLandscape)
+                } label: {
+                    Image(systemName: "arrow.triangle.2.circlepath.camera")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundColor(.white)
+                        .frame(width: 38, height: 38)
+                        .background(Circle().fill(Color.white.opacity(0.22)))
+                }
+                .accessibilityLabel(L10n.format("%@に切り替える", recorder.cameraPosition.toggled.title))
+            }
+
             if !isRecording {
                 Button {
                     captureOrientationRaw = captureOrientation.toggled.rawValue
