@@ -12,6 +12,7 @@ struct WeeklyVlogView: View {
     @AppStorage(VlogClipLabels.whenKey) private var labelWhen = true
     @AppStorage(VlogClipLabels.subjectKey) private var labelSubject = true
     @AppStorage(VlogClipLabels.durationKey) private var labelDuration = true
+    @AppStorage(VlogClipLabels.breakKey) private var labelBreak = true
 
     @State private var week: WeeklyVlogWeek = .thisWeek
     @State private var orientation: WeeklyVlogOrientation = .portrait
@@ -94,6 +95,7 @@ struct WeeklyVlogView: View {
             .onChange(of: labelWhen) { resetOutput() }
             .onChange(of: labelSubject) { resetOutput() }
             .onChange(of: labelDuration) { resetOutput() }
+            .onChange(of: labelBreak) { resetOutput() }
             .onDisappear {
                 makeTask?.cancel()
                 resetOutput()
@@ -166,6 +168,10 @@ struct WeeklyVlogView: View {
                         labelChip(week == .today ? L10n.string("時間帯") : L10n.string("日付"), isOn: $labelWhen)
                         labelChip(L10n.string("教科"), isOn: $labelSubject)
                         labelChip(L10n.string("勉強時間"), isOn: $labelDuration)
+                        // 休憩が入るのは今日の Vlog だけなので、休憩の記録があるときだけ出す
+                        if weekSessions.contains(where: \.isBreak) {
+                            labelChip(L10n.string("休憩"), isOn: $labelBreak)
+                        }
                     }
                 }
 
@@ -346,7 +352,7 @@ struct WeeklyVlogView: View {
             length: length.seconds,
             caption: caption,
             showsTimeOfDay: week == .today,
-            labels: VlogClipLabels(showsWhen: labelWhen, showsSubject: labelSubject, showsDuration: labelDuration)
+            labels: VlogClipLabels(showsWhen: labelWhen, showsSubject: labelSubject, showsDuration: labelDuration, showsBreak: labelBreak)
         )
 
         progress = 0

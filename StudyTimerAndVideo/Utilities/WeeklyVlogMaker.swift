@@ -137,11 +137,14 @@ struct VlogClipLabels: Equatable {
     static let whenKey = "vlog_label_when"
     static let subjectKey = "vlog_label_subject"
     static let durationKey = "vlog_label_duration"
+    static let breakKey = "vlog_label_break"
 
     // 日付（1日ぶんの Vlog では時間帯）
     var showsWhen = true
     var showsSubject = true
     var showsDuration = true
+    // 休憩のクリップの「休憩」。教科とは別に選べる（教科は消して、休憩だけ出したいときのため）
+    var showsBreak = true
 }
 
 // SNS に出しやすい長さ
@@ -585,10 +588,11 @@ enum WeeklyVlogMaker {
     }
 
     // 左上の2行目。「数学 · 1時間30分」（休憩は「休憩 · 30分」）。教科が空なら勉強時間だけ。どちらも出さないなら nil
-    // 休憩の「休憩」も教科と同じ扱いで、教科を出さない設定なら出さない
-    static func clipDetail(subject: String, studySeconds: Int, labels: VlogClipLabels = VlogClipLabels()) -> String? {
+    // 休憩の「休憩」は教科とは別に、showsBreak で出すかを決める
+    static func clipDetail(subject: String, studySeconds: Int, isBreak: Bool = false, labels: VlogClipLabels = VlogClipLabels()) -> String? {
         var parts: [String] = []
-        if labels.showsSubject && !subject.isEmpty { parts.append(subject) }
+        let showsName = isBreak ? labels.showsBreak : labels.showsSubject
+        if showsName && !subject.isEmpty { parts.append(subject) }
         if labels.showsDuration { parts.append(durationText(studySeconds)) }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
@@ -611,7 +615,7 @@ enum WeeklyVlogMaker {
             dateText.draw(at: CGPoint(x: margin, y: y))
             y += dateText.size().height + base * 0.008
         }
-        if let detail = clipDetail(subject: clip.subject, studySeconds: clip.studySeconds, labels: labels) {
+        if let detail = clipDetail(subject: clip.subject, studySeconds: clip.studySeconds, isBreak: clip.isBreak, labels: labels) {
             let studyText = NSAttributedString(string: detail, attributes: [
                 .font: font.uiFont(size: base * 0.032),
                 .foregroundColor: UIColor.white.withAlphaComponent(0.9),

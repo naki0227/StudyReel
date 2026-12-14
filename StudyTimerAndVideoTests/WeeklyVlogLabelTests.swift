@@ -51,12 +51,17 @@ struct WeeklyVlogLabelTests {
         #expect(WeeklyVlogMaker.clipDetail(subject: "数学", studySeconds: 600, labels: labels) == "数学")
     }
 
-    // 休憩の「休憩」も、教科を出さない設定なら出さない
-    @Test func breakNameFollowsSubjectChoice() {
+    // 「休憩」は教科とは別に選べる。教科を消して休憩だけ出すこともできる
+    @Test func breakNameIsSeparateChoice() {
         var labels = VlogClipLabels()
-        #expect(WeeklyVlogMaker.clipDetail(subject: "休憩", studySeconds: 1800, labels: labels) == "休憩 · \(WeeklyVlogMaker.durationText(1800))")
         labels.showsSubject = false
-        #expect(WeeklyVlogMaker.clipDetail(subject: "休憩", studySeconds: 1800, labels: labels) == WeeklyVlogMaker.durationText(1800))
+        labels.showsDuration = false
+        #expect(WeeklyVlogMaker.clipDetail(subject: "休憩", studySeconds: 1800, isBreak: true, labels: labels) == "休憩")
+        #expect(WeeklyVlogMaker.clipDetail(subject: "数学", studySeconds: 1800, labels: labels) == nil)
+        labels.showsBreak = false
+        labels.showsSubject = true
+        #expect(WeeklyVlogMaker.clipDetail(subject: "休憩", studySeconds: 1800, isBreak: true, labels: labels) == nil)
+        #expect(WeeklyVlogMaker.clipDetail(subject: "数学", studySeconds: 1800, labels: labels) == "数学")
     }
 
     @Test func cameraToggles() {
