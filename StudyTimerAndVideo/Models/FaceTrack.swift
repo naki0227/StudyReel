@@ -155,6 +155,8 @@ struct RecordingResult: Identifiable {
     var track: FaceTrack
     // 机を離れていた時間（秒）。カメラで見ていなければ nil
     var awaySeconds: Int?
+    // 2.3：区間の境目（素の録画の秒、2つ目以降の区間の始まり）。区切らなければ空
+    var segmentBoundaries: [Double] = []
 }
 
 // 全部録画を書き出すときの速さ。区間を選ばなかったところは base の速さになる（Pro）

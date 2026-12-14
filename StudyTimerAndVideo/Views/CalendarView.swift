@@ -229,6 +229,10 @@ struct CalendarView: View {
         let formatter = DateFormatter()
         formatter.locale = .autoupdatingCurrent
         formatter.setLocalizedDateFormatFromTemplate("HHmm")
+        // 2.3 から撮影した時刻を残している。あればそれを使う（勉強時間からは休憩をはさんだ時間帯を戻せないので）
+        if let startedAt = session.startedAt, let endedAt = session.endedAt, endedAt > startedAt {
+            return "\(formatter.string(from: startedAt)) – \(formatter.string(from: endedAt))"
+        }
         let end = session.date.addingTimeInterval(TimeInterval(session.duration))
         return "\(formatter.string(from: session.date)) – \(formatter.string(from: end))"
     }

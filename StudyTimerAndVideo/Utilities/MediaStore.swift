@@ -77,12 +77,62 @@ enum MediaStore {
         }
     }
 
-    private static func renderThumbnail(from result: RecordingResult) -> String? {
+    // 2.3：区間ごとの動画を作る。書き出した動画（アプリ内）を区間ごとに切り分け、サムネイルは素の録画の区間の真ん中から作る
+    // 切り分けられなかった区間は nil のまま。ひとつも切り分けられなければ空を返し、呼び出し元は元の1本を使う
+    static func makeSegmentMedia(
+        result: RecordingResult,
+        storedVideoName: String?,
+        timeMap: VideoTimeMap
+    ) async -> [SegmentMediaFiles] {
+        let boundaries = result.segmentBoundaries
+        guard !boundaries.isEmpty else { return [] }
+        let count = boundaries.count + 1
+        let sourceDuration = (try? await AVURLAsset(url: result.url).load(.duration).seconds) ?? 0
+        var files = Array(repeating: SegmentMediaFiles(), count: count)
+
+        for index in 0..<count {
+            if let mid = timeMap.sourceMidpoint(boundaries: boundaries, index: index, sourceDuration: sourceDuration) {
+                files[index].thumbnailFileName = renderThumbnail(from: result, at: mid)
+            }
+        }
+
+        guard let storedVideoName, let source = videoURL(named: storedVideoName) else { return files }
+        let asset = AVURLAsset(url: source)
+        guard let outputDuration = try? await asset.load(.duration).seconds, outputDuration > 0 else { return files }
+        let ranges = timeMap.outputRanges(boundaries: boundaries, outputDuration: outputDuration)
+        var splitAny = false
+        for (index, range) in ranges.enumerated() {
+            guard let range,
+                  let session = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetPassthrough) else { continue }
+            session.timeRange = CMTimeRange(
+                start: CMTime(seconds: range.lowerBound, preferredTimescale: 600),
+                end: CMTime(seconds: range.upperBound, preferredTimescale: 600)
+            )
+            let name = "\(UUID().uuidString).mov"
+            do {
+                try await session.export(to: url(for: name), as: .mov)
+                files[index].videoFileName = name
+                splitAny = true
+            } catch {
+                print("❌ split error: \(error)")
+            }
+        }
+        if splitAny {
+            // 切り分けられた区間がひとつでもあれば元の1本は消す（同じ映像を二重に持たない）
+            delete(storedVideoName)
+        } else {
+            for file in files { delete(file.thumbnailFileName) }
+            return []
+        }
+        return files
+    }
+
+    private static func renderThumbnail(from result: RecordingResult, at requestedTime: Double? = nil) -> String? {
         let asset = AVURLAsset(url: result.url)
         let duration = asset.duration.seconds
         guard duration.isFinite, duration > 0 else { return nil }
 
-        let time = duration * 0.5
+        let time = min(max(requestedTime ?? duration * 0.5, 0), duration)
         let generator = AVAssetImageGenerator(asset: asset)
         generator.requestedTimeToleranceBefore = .zero
         generator.requestedTimeToleranceAfter = .zero
@@ -122,8 +172,13 @@ struct SessionMedia {
     var videoFileName: String?
     // 撮影中に机を離れていた時間（秒）。記録に残す
     var awaySeconds: Int?
+    // 2.3：区間ごとに切り分けた動画とサムネイル。区切らなかった、または切り分けられなかったときは空
+    var segments: [SegmentMediaFiles] = []
 
     func discard() {
         MediaStore.delete(thumbnailFileName, videoFileName)
+        for segment in segments {
+            MediaStore.delete(segment.thumbnailFileName, segment.videoFileName)
+        }
     }
 }

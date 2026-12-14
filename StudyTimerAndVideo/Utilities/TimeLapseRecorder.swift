@@ -94,6 +94,9 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
     private var isStorageLow = false
     private var lastStorageCheck = Date.distantPast
     private var writeFailed = false
+    // 2.3：休憩の区間。撮影は続けるが、動画の文字の勉強時間は進めない
+    private var isOnBreakSegment = false
+    private var breakSeconds: Double = 0
 
     override init() {
         super.init()
@@ -324,6 +327,8 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
             self.faceTracker.reset()
             self.isCapturing = mode != .off
             self.writeFailed = false
+            self.isOnBreakSegment = false
+            self.breakSeconds = 0
             self.isHot = ProcessInfo.processInfo.thermalState == .critical
             self.isStorageLow = Self.freeBytes() < Self.minimumFreeBytes
             self.lastStorageCheck = Date()
@@ -343,10 +348,28 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
     func resume(elapsedNow: Int? = nil) {
         videoQueue.async {
             if let elapsedNow {
-                self.elapsedOffset = max(0, Double(elapsedNow) - self.activeSeconds)
+                self.elapsedOffset = max(0, Double(elapsedNow) - self.activeSeconds + self.breakSeconds)
             }
             self.lastFramePTS = nil
             self.isCapturing = self.mode != .off
+        }
+    }
+
+    // 2.3：休憩の区間を始める・終える。撮影は止めずに、動画の文字の勉強時間だけ止める
+    func setBreakSegment(_ isBreak: Bool) {
+        videoQueue.async {
+            self.isOnBreakSegment = isBreak
+        }
+    }
+
+    // 2.3：いま書いている動画の秒（区間の境目に使う）。撮影していなければ nil
+    func currentVideoTime() -> Double? {
+        videoQueue.sync { () -> Double? in
+            switch mode {
+            case .timelapse: return Double(frameIndex) / Double(Self.timelapseFrameRate)
+            case .full: return lastAppendedTime?.seconds ?? 0
+            case .off: return nil
+            }
         }
     }
 
@@ -458,7 +481,12 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
         if isHot || isStorageLow || writeFailed {
             if let lastFramePTS {
                 let gap = max(0, CMTimeSubtract(pts, lastFramePTS).seconds)
-                if mode == .timelapse { activeSeconds += gap } else { elapsedOffset += gap }
+                if mode == .timelapse {
+                    activeSeconds += gap
+                    if isOnBreakSegment { breakSeconds += gap }
+                } else if !isOnBreakSegment {
+                    elapsedOffset += gap
+                }
             }
             lastFramePTS = pts
             return
@@ -469,7 +497,9 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
 
         // 一時停止していた時間は含めずに、勉強した時間だけを積み上げる
         if let lastFramePTS {
-            activeSeconds += max(0, CMTimeSubtract(pts, lastFramePTS).seconds)
+            let gap = max(0, CMTimeSubtract(pts, lastFramePTS).seconds)
+            activeSeconds += gap
+            if isOnBreakSegment { breakSeconds += gap }
         }
         lastFramePTS = pts
 
@@ -596,7 +626,7 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
         )
         track.samples.append(FaceSample(
             time: videoTime,
-            elapsed: elapsedOffset + activeSeconds,
+            elapsed: max(0, elapsedOffset + activeSeconds - breakSeconds),
             rect: rect,
             segment: faceTracker.segment
         ))
