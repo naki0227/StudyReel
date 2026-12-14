@@ -14,7 +14,7 @@ struct WeeklyVlogLabelTests {
         #expect(WeeklyVlogMaker.clipDetail(subject: "", studySeconds: 600) == WeeklyVlogMaker.durationText(600))
     }
 
-    // 1日ぶんは日付ではなく時刻を出す
+    // 1日ぶんは日付ではなく時刻を出す（撮影した時刻がない古い記録）
     @Test func headlineForTodayIsTime() {
         let date = Date(timeIntervalSince1970: 1_765_000_000)
         let day = WeeklyVlogMaker.clipHeadline(date: date, showsTimeOfDay: false)
@@ -24,6 +24,20 @@ struct WeeklyVlogLabelTests {
         formatter.locale = .autoupdatingCurrent
         formatter.setLocalizedDateFormatFromTemplate("jmm")
         #expect(time.contains(formatter.string(from: date)))
+    }
+
+    // 撮影した時刻があれば「14:00–15:30」
+    @Test func headlineShowsRecordedRange() {
+        let start = Date(timeIntervalSince1970: 1_765_000_000)
+        let end = start.addingTimeInterval(5400)
+        let formatter = DateFormatter()
+        formatter.locale = .autoupdatingCurrent
+        formatter.setLocalizedDateFormatFromTemplate("jmm")
+        let headline = WeeklyVlogMaker.clipHeadline(date: end, startedAt: start, endedAt: end, showsTimeOfDay: true)
+        #expect(headline == "\(formatter.string(from: start))–\(formatter.string(from: end))")
+        // 週・月の Vlog では日付のまま
+        #expect(WeeklyVlogMaker.clipHeadline(date: end, startedAt: start, endedAt: end, showsTimeOfDay: false)
+            == WeeklyVlogMaker.clipHeadline(date: end, showsTimeOfDay: false))
     }
 
     @Test func cameraToggles() {

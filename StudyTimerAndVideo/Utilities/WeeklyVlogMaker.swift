@@ -14,6 +14,8 @@ enum WeeklyVlogWeek: String, CaseIterable, Identifiable {
     case thisYear
 
     var isMonth: Bool { self == .thisMonth || self == .lastMonth }
+    // 休憩の記録を入れるのは1日ぶんだけ（週・月・年は勉強の記録を見せる動画なので）
+    var includesBreaks: Bool { self == .today }
     var isYear: Bool { self == .thisYear }
     var isPro: Bool { isYear }
 
@@ -97,6 +99,10 @@ struct WeeklyVlogClip {
     let studySeconds: Int
     // 2.3 で追加。クリップの左上に出す教科（レビューの要望：動画の中で科目と時間帯が分かるように）
     let subject: String
+    // 2.3 で追加。休憩の記録（勉強時間の合計には入れない）と、撮影した時間帯
+    let isBreak: Bool
+    let startedAt: Date?
+    let endedAt: Date?
 
     init?(session: StudySession) {
         guard let url = MediaStore.videoURL(named: session.videoFileName) else { return nil }
@@ -104,6 +110,9 @@ struct WeeklyVlogClip {
         date = session.date
         studySeconds = session.duration
         subject = session.subject.trimmingCharacters(in: .whitespacesAndNewlines)
+        isBreak = session.isBreak
+        startedAt = session.startedAt
+        endedAt = session.endedAt
     }
 }
 
@@ -159,7 +168,7 @@ enum WeeklyVlogMaker {
     static func clips(from sessions: [StudySession], in week: WeeklyVlogWeek) -> [WeeklyVlogClip] {
         guard let interval = week.interval() else { return [] }
         let clips = sessions
-            .filter { interval.contains($0.date) }
+            .filter { interval.contains($0.date) && (week.includesBreaks || !$0.isBreak) }
             .sorted { $0.date < $1.date }
             .compactMap(WeeklyVlogClip.init(session:))
         guard week.isMonth || week.isYear else { return clips }
@@ -313,7 +322,7 @@ enum WeeklyVlogMaker {
 
         do {
             // はじめの1.5秒：1本目の最初のコマをぼかした上にタイトル
-            let totalStudy = clips.reduce(0) { $0 + $1.studySeconds }
+            let totalStudy = clips.filter { !$0.isBreak }.reduce(0) { $0 + $1.studySeconds }
             let titleOverlay = textImage(canvasSize: canvasSize, options: options) { rect in
                 drawTitle(
                     headline: options.headline,
@@ -547,12 +556,18 @@ enum WeeklyVlogMaker {
         return formatter
     }()
 
-    // 左上の1行目。1日ぶんなら「15:30まで」、それ以外は「10/14(火)」
-    // 記録の日時は保存した時刻（終わった時刻）で、休憩や離席を除いた勉強時間からは始めた時刻を正しく戻せないので、終わった時刻だけを出す
-    static func clipHeadline(date: Date, showsTimeOfDay: Bool) -> String {
-        showsTimeOfDay
-            ? L10n.format("%@まで", timeFormatter.string(from: date))
-            : dayFormatter.string(from: date)
+    // 左上の1行目。1日ぶんなら「14:00–15:30」、それ以外は「10/14(火)」
+    // 時間帯は撮影した時刻（2.3 から記録に残す）で出す。勉強時間はポモドーロの休憩や離席を除いた長さなので、そこから始めた時刻を戻すとずれる
+    // 撮影した時刻がない古い記録は、記録の日時だけを出す
+    static func clipHeadline(date: Date, startedAt: Date? = nil, endedAt: Date? = nil, showsTimeOfDay: Bool) -> String {
+        guard showsTimeOfDay else { return dayFormatter.string(from: date) }
+        if let startedAt, let endedAt, endedAt > startedAt {
+            return "\(timeFormatter.string(from: startedAt))–\(timeFormatter.string(from: endedAt))"
+        }
+        if let startedAt {
+            return L10n.format("%@から", timeFormatter.string(from: startedAt))
+        }
+        return timeFormatter.string(from: date)
     }
 
     // 左上の2行目。「数学 · 1時間30分」。教科が空なら勉強時間だけ
@@ -561,12 +576,12 @@ enum WeeklyVlogMaker {
         return subject.isEmpty ? duration : "\(subject) · \(duration)"
     }
 
-    // 左上に「10/14(火)」（1日ぶんなら「15:30まで」）と、教科・勉強時間
+    // 左上に「10/14(火)」（1日ぶんなら「14:00–15:30」）と、教科・勉強時間（休憩なら「休憩 · 30分」）
     private static func drawClipLabel(_ clip: WeeklyVlogClip, showsTimeOfDay: Bool, font: OverlayFont, in rect: CGRect) {
         let base = min(rect.width, rect.height)
         let margin = base * 0.06
         let dateSize = base * 0.05
-        let dateText = NSAttributedString(string: clipHeadline(date: clip.date, showsTimeOfDay: showsTimeOfDay), attributes: [
+        let dateText = NSAttributedString(string: clipHeadline(date: clip.date, startedAt: clip.startedAt, endedAt: clip.endedAt, showsTimeOfDay: showsTimeOfDay), attributes: [
             .font: font.uiFont(size: dateSize),
             .foregroundColor: UIColor.white,
             .shadow: shadow(base: base),

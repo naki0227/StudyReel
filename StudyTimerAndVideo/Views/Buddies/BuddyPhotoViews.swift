@@ -232,7 +232,7 @@ struct BuddyPhotoViewer: View {
 struct BuddyPhotoComposer: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var cloud = BuddyCloud.shared
-    @Query(filter: #Predicate<StudySession> { $0.videoFileName != nil }, sort: \StudySession.date, order: .reverse)
+    @Query(filter: #Predicate<StudySession> { $0.videoFileName != nil && !$0.isBreak }, sort: \StudySession.date, order: .reverse)
     private var sessions: [StudySession]
 
     private let group: BuddyCloud.Group

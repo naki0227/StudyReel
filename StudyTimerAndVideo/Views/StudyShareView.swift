@@ -11,7 +11,7 @@ struct StudyShareView: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.displayScale) private var displayScale
-    @Query(sort: \StudySession.date) private var sessions: [StudySession]
+    @Query(filter: StudySession.studyOnly, sort: \StudySession.date) private var sessions: [StudySession]
     @Query(sort: \StudyMaterial.createdAt, order: .reverse) private var materials: [StudyMaterial]
     @AppStorage(hashtagKey) private var addsHashtags = true
     @AppStorage(photoKey) private var includesPhoto = true

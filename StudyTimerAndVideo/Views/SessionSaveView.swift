@@ -7,7 +7,7 @@ struct SessionSaveView: View {
     @Environment(\.modelContext) private var modelContext
     @EnvironmentObject private var storeKit: StoreKitManager
 
-    @Query(sort: \StudySession.date, order: .reverse) private var sessions: [StudySession]
+    @Query(filter: StudySession.studyOnly, sort: \StudySession.date, order: .reverse) private var sessions: [StudySession]
     @ObservedObject var subjectManager: SubjectManager
 
     @Query private var tags: [Tag]
@@ -24,12 +24,29 @@ struct SessionSaveView: View {
     @State private var duration: Int
     @State private var date: Date = Date()
     @State private var didSave = false
+    // 2.3：勉強時間に数えない「休憩」として保存する（ご飯中なども撮って、今日の Vlog にだけ入れる）
+    @State private var isBreak = false
 
     private let media: SessionMedia
+    private let initialDate: Date
+    // 撮影した時間帯。日時を直したときは使わない（直した日時と食い違うので）
+    private let recordedFrom: Date?
+    private let recordedUntil: Date?
 
-    init(subjectManager: SubjectManager, duration: Int, media: SessionMedia = SessionMedia(), date: Date = Date(), materialID: UUID? = nil) {
+    init(
+        subjectManager: SubjectManager,
+        duration: Int,
+        media: SessionMedia = SessionMedia(),
+        date: Date = Date(),
+        materialID: UUID? = nil,
+        recordedFrom: Date? = nil,
+        recordedUntil: Date? = nil
+    ) {
         self.subjectManager = subjectManager
         self.media = media
+        initialDate = date
+        self.recordedFrom = recordedFrom
+        self.recordedUntil = recordedUntil
         _duration = State(initialValue: duration)
         _date = State(initialValue: date)
         _materialID = State(initialValue: materialID)
@@ -40,9 +57,14 @@ struct SessionSaveView: View {
             ScrollView {
                 VStack(spacing: 14) {
                     titleCard
-                    MaterialChooserRow(selection: $materialID)
+                    breakCard
+                    if !isBreak {
+                        MaterialChooserRow(selection: $materialID)
+                    }
                     detailCard
-                    tagCard
+                    if !isBreak {
+                        tagCard
+                    }
                     memoCard
                 }
                 .padding(16)
@@ -61,7 +83,7 @@ struct SessionSaveView: View {
                     }
                     .font(ReelTheme.sans(15, weight: .semibold))
                     .foregroundColor(ReelTheme.accentDeep)
-                    .disabled(selectedSubject.isEmpty)
+                    .disabled(selectedSubject.isEmpty && !isBreak)
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
@@ -152,25 +174,50 @@ struct SessionSaveView: View {
                 Divider().padding(.leading, 50)
                 FocusTimeRow(duration: duration, awaySeconds: away, isPro: storeKit.isProUnlocked)
             }
-            Divider().padding(.leading, 50)
-            ReelRow(systemImage: "book.closed", title: L10n.string("教科")) {
-                Menu {
-                    ForEach(subjectManager.subjects, id: \.self) { subject in
-                        Button(subject) { selectedSubject = subject }
+            if !isBreak {
+                Divider().padding(.leading, 50)
+                ReelRow(systemImage: "book.closed", title: L10n.string("教科")) {
+                    Menu {
+                        ForEach(subjectManager.subjects, id: \.self) { subject in
+                            Button(subject) { selectedSubject = subject }
+                        }
+                        Divider()
+                        Button(L10n.string("教科を編集")) { showSubjectManager = true }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(selectedSubject.isEmpty ? L10n.string("選択") : selectedSubject)
+                            Image(systemName: "chevron.up.chevron.down")
+                                .font(.caption2)
+                        }
+                        .font(ReelTheme.sans(14))
+                        .foregroundColor(ReelTheme.secondary)
                     }
-                    Divider()
-                    Button(L10n.string("教科を編集")) { showSubjectManager = true }
-                } label: {
-                    HStack(spacing: 4) {
-                        Text(selectedSubject.isEmpty ? L10n.string("選択") : selectedSubject)
-                        Image(systemName: "chevron.up.chevron.down")
-                            .font(.caption2)
-                    }
-                    .font(ReelTheme.sans(14))
-                    .foregroundColor(ReelTheme.secondary)
                 }
             }
         }
+        .background(RoundedRectangle(cornerRadius: ReelTheme.cornerRadius, style: .continuous).fill(ReelTheme.card))
+    }
+
+    // 休憩として保存する。勉強時間・目標・連続日数には数えず、今日の Vlog にだけ入る
+    private var breakCard: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle(isOn: $isBreak) {
+                HStack(spacing: 10) {
+                    Image(systemName: "cup.and.saucer")
+                        .foregroundColor(ReelTheme.secondary)
+                        .frame(width: 22)
+                    Text(L10n.string("休憩として保存"))
+                        .font(ReelTheme.sans(15))
+                        .foregroundColor(ReelTheme.ink)
+                }
+            }
+            .tint(ReelTheme.accent)
+            Text(L10n.string("勉強時間には数えず、今日の Vlog にだけ入ります。ご飯中などに。"))
+                .font(ReelTheme.sans(12))
+                .foregroundColor(ReelTheme.secondary)
+                .padding(.leading, 32)
+        }
+        .padding(16)
         .background(RoundedRectangle(cornerRadius: ReelTheme.cornerRadius, style: .continuous).fill(ReelTheme.card))
     }
 
@@ -231,24 +278,33 @@ struct SessionSaveView: View {
 
     private func save() {
         let trimmedMemo = memo.trimmingCharacters(in: .whitespacesAndNewlines)
+        let keepsRecordedTimes = date == initialDate
         let session = StudySession(
             date: date,
             duration: duration,
-            subject: selectedSubject,
-            tags: Array(selectedTags),
+            subject: isBreak ? L10n.string("休憩") : selectedSubject,
+            tags: isBreak ? [] : Array(selectedTags),
             recordedAt: Date(),
             title: title.trimmingCharacters(in: .whitespacesAndNewlines),
             memo: trimmedMemo.isEmpty ? nil : trimmedMemo,
             thumbnailFileName: media.thumbnailFileName,
             videoFileName: media.videoFileName,
-            materialID: materialID,
-            awaySeconds: media.awaySeconds
+            materialID: isBreak ? nil : materialID,
+            awaySeconds: media.awaySeconds,
+            isBreak: isBreak,
+            startedAt: keepsRecordedTimes ? recordedFrom : nil,
+            endedAt: keepsRecordedTimes ? recordedUntil : nil
         )
         modelContext.insert(session)
         didSave = true
-        ExamDrill.markSaved(seconds: duration)
         CloudBackup.markChanged()
         CloudBackup.backupIfNeeded(context: modelContext)
+        // 休憩は勉強ではないので、過去問の点数の記録も、勉強のリマインドも動かさない
+        guard !isBreak else {
+            dismiss()
+            return
+        }
+        ExamDrill.markSaved(seconds: duration)
         let updatedSessions = [session] + sessions
         Task {
             await StudyNotificationManager.shared.scheduleQuietReminderIfNeeded(with: updatedSessions)

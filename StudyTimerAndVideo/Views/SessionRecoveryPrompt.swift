@@ -44,7 +44,8 @@ struct SessionRecoveryPrompt: ViewModifier {
                     subjectManager: subjectManager,
                     duration: pending?.elapsedSeconds ?? 0,
                     media: media,
-                    date: pending?.startedAt ?? Date()
+                    date: pending?.startedAt ?? Date(),
+                    recordedFrom: pending?.startedAt
                 )
             }
     }

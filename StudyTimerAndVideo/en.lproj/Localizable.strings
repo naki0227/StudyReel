@@ -1038,4 +1038,6 @@
 "やってきたことを出してきます！" = "Time to show what I've built!";
 "ここまで積み上げた時間" = "Hours built up so far";
 "あとは、やってきたことを出すだけ。" = "Now just show what you've built.";
-"%@まで" = "until %@";
+"%@から" = "from %@";
+"休憩として保存" = "Save as a break";
+"勉強時間には数えず、今日の Vlog にだけ入ります。ご飯中などに。" = "Not counted as study time. Only goes into today's Vlog — for meals and such.";

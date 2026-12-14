@@ -19,7 +19,7 @@ struct WatchView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var watch = WatchCloud.shared
     @ObservedObject private var cloud = BuddyCloud.shared
-    @Query(sort: \StudySession.date, order: .reverse) private var sessions: [StudySession]
+    @Query(filter: StudySession.studyOnly, sort: \StudySession.date, order: .reverse) private var sessions: [StudySession]
 
     @State private var joinLink: WatchJoinLink?
     @State private var stopping: WatchCloud.Sharing?

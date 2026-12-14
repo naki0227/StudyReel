@@ -23,16 +23,21 @@ struct WeeklyVlogView: View {
 
     private var weekSessions: [StudySession] {
         guard let interval = week.interval() else { return [] }
-        return sessions.filter { interval.contains($0.date) && MediaStore.videoURL(named: $0.videoFileName) != nil }
+        return sessions.filter {
+            interval.contains($0.date)
+                && (week.includesBreaks || !$0.isBreak)
+                && MediaStore.videoURL(named: $0.videoFileName) != nil
+        }
     }
 
+    // 休憩は Vlog に入っても、勉強時間の合計には数えない
     private var totalStudy: Int {
-        weekSessions.reduce(0) { $0 + $1.duration }
+        weekSessions.filter { !$0.isBreak }.reduce(0) { $0 + $1.duration }
     }
 
     // 動画の下にずっと出す一言。「今日 3時間12分 · 12日連続」
     private var caption: String {
-        let streak = StudyStreak.count(days: Set(sessions.map { Calendar.current.startOfDay(for: $0.date) }))
+        let streak = StudyStreak.count(days: Set(sessions.filter { !$0.isBreak }.map { Calendar.current.startOfDay(for: $0.date) }))
         let total = "\(week.title) \(WeeklyVlogMaker.durationText(totalStudy))"
         return streak >= 2 ? L10n.format("%@ · %d日連続", total, streak) : total
     }

@@ -5,7 +5,7 @@ import SwiftData
 struct ManualAddView: View {
     @Environment(\.dismiss) var dismiss
     @Environment(\.modelContext) private var modelContext
-    @Query(sort: \StudySession.date, order: .reverse) private var sessions: [StudySession]
+    @Query(filter: StudySession.studyOnly, sort: \StudySession.date, order: .reverse) private var sessions: [StudySession]
 
     @ObservedObject var subjectManager: SubjectManager
 

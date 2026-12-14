@@ -18,6 +18,12 @@ class StudySession {
     var materialID: UUID?
     // 1.11 で追加。撮影中に机を離れていた時間（秒）。カメラなしの記録や古い記録は nil
     var awaySeconds: Int?
+    // 2.3 で追加。勉強時間に数えない「休憩」の記録（ご飯中なども撮って、今日の Vlog にだけ入れる）
+    // 勉強時間を足す画面は @Query で休憩を除く（StudySession.studyOnly）。既定値があるので既存の記録は false になる
+    var isBreak: Bool = false
+    // 2.3 で追加。撮影した時刻（始めた・終えた）。Vlog に時間帯を出すのに使う。手で足した記録や古い記録は nil
+    var startedAt: Date?
+    var endedAt: Date?
     
     @Relationship(inverse: \Tag.sessions)
     var tags: [Tag]? = []
@@ -34,7 +40,10 @@ class StudySession {
         thumbnailFileName: String? = nil,
         videoFileName: String? = nil,
         materialID: UUID? = nil,
-        awaySeconds: Int? = nil
+        awaySeconds: Int? = nil,
+        isBreak: Bool = false,
+        startedAt: Date? = nil,
+        endedAt: Date? = nil
     ) {
         self.id = id
         self.date = date
@@ -48,12 +57,24 @@ class StudySession {
         self.videoFileName = videoFileName
         self.materialID = materialID
         self.awaySeconds = awaySeconds
+        self.isBreak = isBreak
+        self.startedAt = startedAt
+        self.endedAt = endedAt
     }
 
     // タイトルが空なら教科名を見出しにする
     var displayTitle: String {
         let trimmed = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return trimmed.isEmpty ? subject : trimmed
+    }
+}
+
+extension StudySession {
+    // 勉強の記録だけ（休憩を除く）。勉強時間・連続日数・目標などを数える @Query はこれを使う
+    static var studyOnly: Predicate<StudySession> {
+        #Predicate<StudySession> { session in
+            !session.isBreak
+        }
     }
 }
 

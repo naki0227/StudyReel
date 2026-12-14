@@ -21,7 +21,7 @@ struct BuddiesView: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var storeKit: StoreKitManager
     @ObservedObject private var cloud = BuddyCloud.shared
-    @Query(sort: \StudySession.date, order: .reverse) private var sessions: [StudySession]
+    @Query(filter: StudySession.studyOnly, sort: \StudySession.date, order: .reverse) private var sessions: [StudySession]
 
     @State private var joinLink: BuddyJoinLink?
     @State private var showProfile = false

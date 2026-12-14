@@ -110,6 +110,10 @@ struct BackupSnapshot: Codable {
         let materialID: UUID?
         // 1.11 で追加
         var awaySeconds: Int?
+        // 2.3 で追加。古いバックアップにはない（nil は勉強の記録）
+        var isBreak: Bool?
+        var startedAt: Date?
+        var endedAt: Date?
     }
 
     struct MaterialRecord: Codable {
@@ -200,7 +204,10 @@ struct BackupSnapshot: Codable {
                 videoFileName: $0.videoFileName,
                 tagNames: ($0.tags ?? []).map(\.name),
                 materialID: $0.materialID,
-                awaySeconds: $0.awaySeconds
+                awaySeconds: $0.awaySeconds,
+                isBreak: $0.isBreak ? true : nil,
+                startedAt: $0.startedAt,
+                endedAt: $0.endedAt
             )
         }
         self.tags = tags.map { TagRecord(name: $0.name, colorHex: $0.colorHex) }
@@ -304,7 +311,10 @@ struct BackupSnapshot: Codable {
                 thumbnailFileName: MediaStore.videoURL(named: record.thumbnailFileName) == nil ? nil : record.thumbnailFileName,
                 videoFileName: MediaStore.videoURL(named: record.videoFileName) == nil ? nil : record.videoFileName,
                 materialID: record.materialID,
-                awaySeconds: record.awaySeconds
+                awaySeconds: record.awaySeconds,
+                isBreak: record.isBreak ?? false,
+                startedAt: record.startedAt,
+                endedAt: record.endedAt
             )
             context.insert(session)
             session.tags = record.tagNames.compactMap { tagsByName[$0] }

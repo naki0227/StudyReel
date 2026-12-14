@@ -9,7 +9,7 @@ struct ContentView: View {
     @EnvironmentObject private var storeKit: StoreKitManager
     @AppStorage(OverlayFont.storageKey) private var overlayFontRaw = OverlayFont.defaultFont.rawValue
     @AppStorage(CaptureOrientation.storageKey) private var captureOrientationRaw = CaptureOrientation.landscape.rawValue
-    @Query(sort: \StudySession.date, order: .reverse) private var sessions: [StudySession]
+    @Query(filter: StudySession.studyOnly, sort: \StudySession.date, order: .reverse) private var sessions: [StudySession]
 
     @StateObject private var recorder = TimeLapseRecorder()
     @StateObject private var timerModel = TimerViewModel()
@@ -32,6 +32,9 @@ struct ContentView: View {
     @State private var isPaused = false
     @State private var didAutoStart = false
     @State private var sessionStartedAt: Date?
+    // 2.3：保存画面に渡す撮影の時間帯（止めたときに控える。sessionStartedAt はすぐ消すので）
+    @State private var pendingStartedAt: Date?
+    @State private var pendingEndedAt: Date?
     // アプリを離れたり電話が来たりして、録画だけ止まっている
     @State private var stoppedWhileAway = false
     @State private var showResumeCard = false
@@ -197,7 +200,14 @@ struct ContentView: View {
             Text(L10n.string("ここまでの記録は保存されません。"))
         }
         .sheet(isPresented: $showSaveSheet, onDismiss: { finishSession() }) {
-            SessionSaveView(subjectManager: subjectManager, duration: pendingDuration, media: pendingMedia, materialID: bootstrap?.materialID)
+            SessionSaveView(
+                subjectManager: subjectManager,
+                duration: pendingDuration,
+                media: pendingMedia,
+                materialID: bootstrap?.materialID,
+                recordedFrom: pendingStartedAt,
+                recordedUntil: pendingEndedAt
+            )
         }
         .onChange(of: captureOrientationRaw) {
             OrientationLock.lock(captureOrientation.mask)
@@ -962,6 +972,8 @@ struct ContentView: View {
     private func stopAndSave() {
         let completedDuration = mode == .timer ? max(totalSeconds - timerModel.remaining, 0) : stopwatchModel.elapsed
         pendingDuration = completedDuration
+        pendingStartedAt = sessionStartedAt
+        pendingEndedAt = Date()
         // 確認画面の途中でアプリが終わっても、勉強時間だけは残せるよう最後の時間で控えておく
         saveRecoveryIfNeeded(force: true, elapsed: completedDuration)
 
