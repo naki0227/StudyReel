@@ -584,11 +584,11 @@ enum WeeklyVlogMaker {
         return timeFormatter.string(from: date)
     }
 
-    // 左上の2行目。「数学 · 1時間30分」。教科が空なら勉強時間だけ。どちらも出さないなら nil
-    // 休憩は教科を出さない設定でも「休憩」と出す（勉強のクリップと見分けがつかなくなるので）
-    static func clipDetail(subject: String, studySeconds: Int, isBreak: Bool = false, labels: VlogClipLabels = VlogClipLabels()) -> String? {
+    // 左上の2行目。「数学 · 1時間30分」（休憩は「休憩 · 30分」）。教科が空なら勉強時間だけ。どちらも出さないなら nil
+    // 休憩の「休憩」も教科と同じ扱いで、教科を出さない設定なら出さない
+    static func clipDetail(subject: String, studySeconds: Int, labels: VlogClipLabels = VlogClipLabels()) -> String? {
         var parts: [String] = []
-        if (labels.showsSubject || isBreak) && !subject.isEmpty { parts.append(subject) }
+        if labels.showsSubject && !subject.isEmpty { parts.append(subject) }
         if labels.showsDuration { parts.append(durationText(studySeconds)) }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
@@ -611,7 +611,7 @@ enum WeeklyVlogMaker {
             dateText.draw(at: CGPoint(x: margin, y: y))
             y += dateText.size().height + base * 0.008
         }
-        if let detail = clipDetail(subject: clip.subject, studySeconds: clip.studySeconds, isBreak: clip.isBreak, labels: labels) {
+        if let detail = clipDetail(subject: clip.subject, studySeconds: clip.studySeconds, labels: labels) {
             let studyText = NSAttributedString(string: detail, attributes: [
                 .font: font.uiFont(size: base * 0.032),
                 .foregroundColor: UIColor.white.withAlphaComponent(0.9),

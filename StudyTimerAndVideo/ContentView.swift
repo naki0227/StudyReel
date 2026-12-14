@@ -334,7 +334,8 @@ struct ContentView: View {
             }
 
             // 2.3：前面と背面の切り替え（レビューで「外カメ対応してたら嬉しい」と言われた。設定の奥にしかなかった）
-            if !isRecording && recordingMode != .off && recorder.canCaptureVideo && !DemoMode.isActive {
+            // 撮影中も切り替えられる（ノートを映したいときなど）。録画なしのときはカメラを使わないので出さない
+            if recordingMode != .off && recorder.canCaptureVideo && !DemoMode.isActive {
                 Button {
                     recorder.switchCamera(to: recorder.cameraPosition.toggled, isLandscape: captureOrientation.isLandscape)
                 } label: {

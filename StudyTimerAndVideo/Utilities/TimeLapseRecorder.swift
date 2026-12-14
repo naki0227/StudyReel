@@ -222,17 +222,16 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
         }
     }
 
-    // 前面と背面を切り替えて、次からもそのカメラを使う。撮影中は切り替えない（途中で画角と鏡写しが変わると動画が乱れるので）
+    // 前面と背面を切り替えて、次からもそのカメラを使う。撮影前も撮影中も切り替えられる
+    // 書き込む動画は決まった大きさに合わせて描くので、途中でカメラが変わっても同じファイルに続けて書ける
     // 切り替えたカメラが使えないときは、いまのカメラのまま
     func switchCamera(to position: CameraPosition, isLandscape: Bool) {
         guard canCaptureVideo, !isSwitchingCamera, position != cameraPosition else { return }
         isSwitchingCamera = true
         DispatchQueue.global(qos: .userInitiated).async {
-            let finish = { DispatchQueue.main.async { self.isSwitchingCamera = false } }
-            guard !self.videoQueue.sync(execute: { self.isCapturing }),
-                  let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position.avPosition),
+            guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position.avPosition),
                   let newInput = try? AVCaptureDeviceInput(device: device) else {
-                finish()
+                DispatchQueue.main.async { self.isSwitchingCamera = false }
                 return
             }
             let oldInputs = self.session.inputs
@@ -242,21 +241,25 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
                 // 新しいカメラをつけられなければ、前のカメラをつけ直す
                 oldInputs.forEach { if self.session.canAddInput($0) { self.session.addInput($0) } }
                 self.session.commitConfiguration()
-                finish()
+                DispatchQueue.main.async { self.isSwitchingCamera = false }
                 return
             }
             self.session.addInput(newInput)
-            self.session.commitConfiguration()
             self.videoQueue.sync {
                 self.isFrontCamera = position == .front
                 self.captureDevice = device
+            }
+            // 入力をつけ替えると向きと鏡写しが既定に戻る。撮影中に横倒しのコマが入らないよう、映像が流れ出す前に合わせる
+            self.applyOutputOrientation(isLandscape: isLandscape, mirrored: position == .front)
+            self.session.commitConfiguration()
+            self.videoQueue.async {
                 self.applyFrameRate()
             }
             DispatchQueue.main.async {
                 UserDefaults.standard.set(position.rawValue, forKey: RecordingSettings.cameraKey)
                 self.cameraPosition = position
                 self.isSwitchingCamera = false
-                // 入力をつけ替えると向きと鏡写しが既定に戻るので、もう一度合わせる
+                // プレビューの向きも合わせ直す
                 self.updateOrientation(isLandscape: isLandscape)
             }
         }
@@ -280,20 +283,22 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
 
     func updateOrientation(isLandscape: Bool) {
         let orientation: AVCaptureVideoOrientation = isLandscape ? .landscapeRight : .portrait
-
-        if let connection = output.connection(with: .video) {
-            if connection.isVideoOrientationSupported {
-                connection.videoOrientation = orientation
-            }
-            // 前面カメラはプレビューと同じく鏡写しで記録する
-            if connection.isVideoMirroringSupported {
-                connection.automaticallyAdjustsVideoMirroring = false
-                connection.isVideoMirrored = isFrontCamera
-            }
-        }
+        applyOutputOrientation(isLandscape: isLandscape, mirrored: isFrontCamera)
 
         if let connection = previewLayer?.connection, connection.isVideoOrientationSupported {
             connection.videoOrientation = orientation
+        }
+    }
+
+    // 記録する映像の向きと鏡写し。前面カメラはプレビューと同じく鏡写しで記録する
+    private func applyOutputOrientation(isLandscape: Bool, mirrored: Bool) {
+        guard let connection = output.connection(with: .video) else { return }
+        if connection.isVideoOrientationSupported {
+            connection.videoOrientation = isLandscape ? .landscapeRight : .portrait
+        }
+        if connection.isVideoMirroringSupported {
+            connection.automaticallyAdjustsVideoMirroring = false
+            connection.isVideoMirrored = mirrored
         }
     }
 
