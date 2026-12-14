@@ -36,6 +36,10 @@ struct SessionSaveView: View {
     private let segments: [RecordedSegment]
     // 区間ごとの教科。空は「上で選んだ教科」（撮影中に選ばなかった区間）
     @State private var segmentSubjects: [String]
+    // 区間ごとの休憩かどうか。確認画面で勉強・休憩を入れ替えられる
+    @State private var segmentIsBreak: [Bool]
+    @State private var showSegmentReview = false
+    @State private var didReviewSegments = false
 
     init(
         subjectManager: SubjectManager,
@@ -54,6 +58,7 @@ struct SessionSaveView: View {
         self.recordedUntil = recordedUntil
         self.segments = segments
         _segmentSubjects = State(initialValue: segments.map { $0.subject ?? "" })
+        _segmentIsBreak = State(initialValue: segments.map(\.isBreak))
         _duration = State(initialValue: duration)
         _date = State(initialValue: date)
         _materialID = State(initialValue: materialID)
@@ -127,6 +132,22 @@ struct SessionSaveView: View {
             }
             .onChange(of: materialID) {
                 applyMaterialSubject()
+            }
+            .task {
+                // 区切って撮ったときは、まず区間を確かめてもらう
+                if isSegmented && !didReviewSegments {
+                    showSegmentReview = true
+                }
+            }
+            .sheet(isPresented: $showSegmentReview) {
+                SegmentReviewSheet(
+                    subjectManager: subjectManager,
+                    segments: segments,
+                    subjects: $segmentSubjects,
+                    isBreak: $segmentIsBreak,
+                    defaultSubject: selectedSubject,
+                    onConfirm: { didReviewSegments = true }
+                )
             }
             .onDisappear {
                 if !didSave {
@@ -225,7 +246,7 @@ struct SessionSaveView: View {
 
     private var canSave: Bool {
         if isSegmented {
-            return segments.indices.allSatisfy { segments[$0].isBreak || !effectiveSubject(at: $0).isEmpty }
+            return segments.indices.allSatisfy { segmentIsBreakNow($0) || !effectiveSubject(at: $0).isEmpty }
         }
         return !selectedSubject.isEmpty || isBreak
     }
@@ -236,72 +257,51 @@ struct SessionSaveView: View {
         return chosen.isEmpty ? selectedSubject : chosen
     }
 
+    private func segmentIsBreakNow(_ index: Int) -> Bool {
+        index < segmentIsBreak.count ? segmentIsBreak[index] : segments[index].isBreak
+    }
+
+    private func segmentSeconds(_ index: Int) -> Int {
+        SegmentText.seconds(segments[index], isBreak: segmentIsBreakNow(index))
+    }
+
+    // 区間の一覧。直すときは確認画面を開き直す
     private var segmentsCard: some View {
         VStack(alignment: .leading, spacing: 0) {
             ReelRow(systemImage: "rectangle.split.3x1", title: L10n.format("%d つの区間に分けて保存", segments.count)) {
-                EmptyView()
+                Button(L10n.string("直す")) { showSegmentReview = true }
+                    .font(ReelTheme.sans(13))
+                    .foregroundColor(ReelTheme.accentDeep)
             }
             ForEach(Array(segments.enumerated()), id: \.element.id) { index, segment in
                 Divider().padding(.leading, 50)
                 HStack(spacing: 10) {
-                    Image(systemName: segment.isBreak ? "cup.and.saucer" : "book.closed")
+                    Image(systemName: segmentIsBreakNow(index) ? "cup.and.saucer" : "book.closed")
                         .foregroundColor(ReelTheme.secondary)
                         .frame(width: 22)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(segmentTimeText(segment))
+                        Text(SegmentText.timeRange(segment))
                             .font(ReelTheme.sans(14))
                             .foregroundColor(ReelTheme.ink)
                             .monospacedDigit()
-                        Text(formattedDuration(segment.seconds))
+                        Text(SegmentText.duration(segmentSeconds(index)))
                             .font(ReelTheme.sans(12))
                             .foregroundColor(ReelTheme.secondary)
                     }
                     Spacer()
-                    if segment.isBreak {
-                        Text(L10n.string("休憩"))
-                            .font(ReelTheme.sans(14))
-                            .foregroundColor(ReelTheme.secondary)
-                    } else {
-                        Menu {
-                            ForEach(subjectManager.subjects, id: \.self) { subject in
-                                Button(subject) { setSegmentSubject(subject, at: index) }
-                            }
-                            Divider()
-                            Button(L10n.string("教科を編集")) { showSubjectManager = true }
-                        } label: {
-                            HStack(spacing: 4) {
-                                let subject = effectiveSubject(at: index)
-                                Text(subject.isEmpty ? L10n.string("選択") : subject)
-                                Image(systemName: "chevron.up.chevron.down")
-                                    .font(.caption2)
-                            }
-                            .font(ReelTheme.sans(14))
-                            .foregroundColor(ReelTheme.secondary)
-                        }
-                    }
+                    let subject = segmentIsBreakNow(index) ? L10n.string("休憩") : effectiveSubject(at: index)
+                    Text(subject.isEmpty ? L10n.string("選択") : subject)
+                        .font(ReelTheme.sans(14))
+                        .foregroundColor(ReelTheme.secondary)
+                        .lineLimit(1)
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
+                .contentShape(Rectangle())
+                .onTapGesture { showSegmentReview = true }
             }
-            Text(L10n.string("休憩は勉強時間に数えず、今日の Vlog にだけ入ります。"))
-                .font(ReelTheme.sans(12))
-                .foregroundColor(ReelTheme.secondary)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 12)
         }
         .background(RoundedRectangle(cornerRadius: ReelTheme.cornerRadius, style: .continuous).fill(ReelTheme.card))
-    }
-
-    private func setSegmentSubject(_ subject: String, at index: Int) {
-        guard index < segmentSubjects.count else { return }
-        segmentSubjects[index] = subject
-    }
-
-    private func segmentTimeText(_ segment: RecordedSegment) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = .autoupdatingCurrent
-        formatter.setLocalizedDateFormatFromTemplate("jmm")
-        return "\(formatter.string(from: segment.startedAt))–\(formatter.string(from: segment.endedAt))"
     }
 
     // 区間ごとに記録を作る。動画とサムネイルは区間ごとに切り分けたものを使う
@@ -309,16 +309,18 @@ struct SessionSaveView: View {
         let trimmedMemo = memo.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let files = media.segments
-        let firstStudy = segments.firstIndex { !$0.isBreak }
+        let firstStudy = segments.indices.first { !segmentIsBreakNow($0) }
         let material = materialID.flatMap { id in materials.first { $0.id == id } }
         // 教材は、その教材の教科の区間につける。なければ最初の勉強の区間
         let materialIndex = material.flatMap { material in
-            segments.indices.first { !segments[$0].isBreak && effectiveSubject(at: $0) == material.subject }
+            segments.indices.first { !segmentIsBreakNow($0) && effectiveSubject(at: $0) == material.subject }
         } ?? firstStudy
         var studySeconds = 0
         var inserted: [StudySession] = []
 
         for (index, segment) in segments.enumerated() {
+            let breakNow = segmentIsBreakNow(index)
+            let seconds = segmentSeconds(index)
             var thumbnail = index < files.count ? files[index].thumbnailFileName : nil
             var video = index < files.count ? files[index].videoFileName : nil
             // 切り分けられなかったときは、元の1本を最初の区間（勉強の区間があればそこ）につける
@@ -327,15 +329,15 @@ struct SessionSaveView: View {
                 video = media.videoFileName
             }
             // 時間も動画もない区間は残さない
-            guard segment.seconds > 0 || video != nil else {
+            guard seconds > 0 || video != nil else {
                 MediaStore.delete(thumbnail)
                 continue
             }
             let session = StudySession(
                 date: segment.endedAt,
-                duration: segment.seconds,
-                subject: segment.isBreak ? L10n.string("休憩") : effectiveSubject(at: index),
-                tags: segment.isBreak ? [] : Array(selectedTags),
+                duration: seconds,
+                subject: breakNow ? L10n.string("休憩") : effectiveSubject(at: index),
+                tags: breakNow ? [] : Array(selectedTags),
                 recordedAt: Date(),
                 title: trimmedTitle,
                 memo: trimmedMemo.isEmpty ? nil : trimmedMemo,
@@ -343,13 +345,13 @@ struct SessionSaveView: View {
                 videoFileName: video,
                 materialID: index == materialIndex ? materialID : nil,
                 awaySeconds: index == firstStudy ? media.awaySeconds : nil,
-                isBreak: segment.isBreak,
+                isBreak: breakNow,
                 startedAt: segment.startedAt,
                 endedAt: segment.endedAt
             )
             modelContext.insert(session)
             inserted.append(session)
-            if !segment.isBreak { studySeconds += segment.seconds }
+            if !breakNow { studySeconds += seconds }
         }
         // 区間ごとのサムネイルを使ったときは、全体のサムネイルは要らない
         if !files.isEmpty {

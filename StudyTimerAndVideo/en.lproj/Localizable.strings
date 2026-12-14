@@ -1046,3 +1046,7 @@
 "教科：%@" = "Subject: %@";
 "%d つの区間に分けて保存" = "Save as %d sections";
 "休憩は勉強時間に数えず、今日の Vlog にだけ入ります。" = "Breaks aren't counted as study time and only go into today's Vlog.";
+"この区間はこれで合っていますか？違うところは、教科を選び直してください。" = "Is each section right? If not, pick the subject again.";
+"区間の確認" = "Check sections";
+"これで合っている" = "Looks right";
+"直す" = "Edit";

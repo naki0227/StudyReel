@@ -4,7 +4,7 @@ import Foundation
 // 保存するときは区間ごとに記録を分け、アプリ内の動画も区間ごとに切り分ける（教科ごとの統計と、今日の Vlog に並べるため）
 
 // 区間の始まりの印。撮影中に積んでいく
-struct SegmentMark: Equatable {
+struct SegmentMark: Equatable, Codable {
     // 教科。nil は「保存するときに選ぶ」
     var subject: String?
     var isBreak: Bool

@@ -45,7 +45,8 @@ struct SessionRecoveryPrompt: ViewModifier {
                     duration: pending?.elapsedSeconds ?? 0,
                     media: media,
                     date: pending?.startedAt ?? Date(),
-                    recordedFrom: pending?.startedAt
+                    recordedFrom: pending?.startedAt,
+                    segments: recoveredSegments
                 )
             }
     }
@@ -68,8 +69,15 @@ struct SessionRecoveryPrompt: ViewModifier {
         showAlert = true
     }
 
+    // 2.3：撮影中に区切っていたら、控えておいた区間で分けて保存する。最後の区間は、最後に控えた時刻までとする
+    private var recoveredSegments: [RecordedSegment] {
+        guard let pending, let marks = pending.segments, !marks.isEmpty else { return [] }
+        return RecordingSegments.segments(from: marks, endedAt: pending.updatedAt, finalElapsed: pending.elapsedSeconds)
+    }
+
     private func openSaveFlow() {
-        if let recording = SessionRecovery.pendingRecording {
+        if var recording = SessionRecovery.pendingRecording {
+            recording.segmentBoundaries = RecordingSegments.videoBoundaries(from: pending?.segments ?? [])
             reviewResult = recording
         } else {
             showSaveSheet = true

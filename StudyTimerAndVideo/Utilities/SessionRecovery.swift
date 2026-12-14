@@ -9,6 +9,8 @@ struct SessionRecoveryInfo: Codable {
     var elapsedSeconds: Int
     var isTimer: Bool
     var updatedAt: Date
+    // 2.3：撮影中に区切った区間。落ちたあとに戻すときも区間ごとに保存できるように。古い控えには無い
+    var segments: [SegmentMark]? = nil
 }
 
 struct RecordingRecoveryInfo: Codable {

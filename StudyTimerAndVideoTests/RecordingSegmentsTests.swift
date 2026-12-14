@@ -66,6 +66,27 @@ struct RecordingSegmentsTests {
         #expect(cut[2] == 20...50)
     }
 
+    // 確認画面で勉強と休憩を入れ替えたときは、時計の時間にする（休憩の間はタイマーが止まっていたので）
+    @Test func switchingKindUsesClockTime() {
+        let segment = RecordedSegment(subject: nil, isBreak: true, startedAt: start, endedAt: start.addingTimeInterval(1200), seconds: 1200)
+        #expect(SegmentText.seconds(segment, isBreak: true) == 1200)
+        #expect(SegmentText.seconds(segment, isBreak: false) == 1200)
+        let study = RecordedSegment(subject: "数学", isBreak: false, startedAt: start, endedAt: start.addingTimeInterval(1800), seconds: 1500)
+        #expect(SegmentText.seconds(study, isBreak: false) == 1500)
+        #expect(SegmentText.seconds(study, isBreak: true) == 1800)
+    }
+
+    // 落ちたあとの控えから区間を戻せる（古い控えには区間がない）
+    @Test func recoveryInfoKeepsSegments() throws {
+        let marks = [mark("数学", at: 0, elapsed: 0, video: 0), mark(nil, isBreak: true, at: 600, elapsed: 600, video: 12)]
+        let info = SessionRecoveryInfo(startedAt: start, elapsedSeconds: 600, isTimer: false, updatedAt: start.addingTimeInterval(900), segments: marks)
+        let decoded = try JSONDecoder().decode(SessionRecoveryInfo.self, from: JSONEncoder().encode(info))
+        #expect(decoded.segments == marks)
+        let old = #"{"startedAt":0,"elapsedSeconds":60,"isTimer":false,"updatedAt":0}"#
+        let legacy = try JSONDecoder().decode(SessionRecoveryInfo.self, from: Data(old.utf8))
+        #expect(legacy.segments == nil)
+    }
+
     // 速さを変えたときは、書き出した長さに合わせる
     @Test func outputTimeFollowsSpeed() {
         var plan = SpeedPlan()

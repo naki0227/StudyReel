@@ -1016,6 +1016,8 @@ struct ContentView: View {
             if mode == .timer { timerModel.pause() } else { stopwatchModel.pause() }
             if isRecordingVideo { recorder.setBreakSegment(true) }
             StudyNotificationManager.shared.clearPomodoro()
+            // 勉強仲間・見守りには、休憩の間は「勉強中」と見せない
+            BuddyCloud.shared.studyEnded()
         } else {
             if mode == .timer {
                 timerModel.resume { stopAndSave() }
@@ -1025,6 +1027,11 @@ struct ContentView: View {
             }
             if isRecordingVideo { recorder.setBreakSegment(false) }
             scheduleFocusEnd()
+            // 始めた時刻は同じにして戻す（仲間に「勉強を始めました」がもう一度届かないように）
+            if let start = sessionStartedAt {
+                let planned = mode == .timer ? Int(Date().timeIntervalSince(start)) + timerModel.remaining : nil
+                BuddyCloud.shared.studyStarted(at: start, plannedSeconds: planned)
+            }
         }
         updateLiveActivity()
     }
@@ -1094,9 +1101,9 @@ struct ContentView: View {
         pendingEndedAt = Date()
         pendingSegments = RecordingSegments.segments(from: segmentMarks, endedAt: Date(), finalElapsed: completedDuration)
         let boundaries = RecordingSegments.videoBoundaries(from: segmentMarks)
-        segmentMarks = []
-        // 確認画面の途中でアプリが終わっても、勉強時間だけは残せるよう最後の時間で控えておく
+        // 確認画面の途中でアプリが終わっても、勉強時間だけは残せるよう最後の時間で控えておく（区間も一緒に）
         saveRecoveryIfNeeded(force: true, elapsed: completedDuration)
+        segmentMarks = []
 
         if isRecordingVideo && DemoMode.isActive {
             recorder.cancel()
@@ -1230,7 +1237,8 @@ struct ContentView: View {
             startedAt: sessionStartedAt ?? bootstrap?.startedAt ?? Date(),
             elapsedSeconds: elapsed ?? currentElapsed,
             isTimer: mode == .timer,
-            updatedAt: Date()
+            updatedAt: Date(),
+            segments: segmentMarks.isEmpty ? nil : segmentMarks
         ))
     }
 
