@@ -1041,3 +1041,5 @@
 "%@から" = "from %@";
 "休憩として保存" = "Save as a break";
 "勉強時間には数えず、今日の Vlog にだけ入ります。ご飯中などに。" = "Not counted as study time. Only goes into today's Vlog — for meals and such.";
+"動画ごとに出す文字" = "Text on each clip";
+"時間帯" = "Time";

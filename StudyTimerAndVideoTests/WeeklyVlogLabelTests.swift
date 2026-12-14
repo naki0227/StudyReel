@@ -40,6 +40,25 @@ struct WeeklyVlogLabelTests {
             == WeeklyVlogMaker.clipHeadline(date: end, showsTimeOfDay: false))
     }
 
+    // 出すものを選べる。どちらも出さないなら2行目は描かない
+    @Test func detailFollowsChoices() {
+        var labels = VlogClipLabels()
+        labels.showsSubject = false
+        #expect(WeeklyVlogMaker.clipDetail(subject: "数学", studySeconds: 600, labels: labels) == WeeklyVlogMaker.durationText(600))
+        labels.showsDuration = false
+        #expect(WeeklyVlogMaker.clipDetail(subject: "数学", studySeconds: 600, labels: labels) == nil)
+        labels.showsSubject = true
+        #expect(WeeklyVlogMaker.clipDetail(subject: "数学", studySeconds: 600, labels: labels) == "数学")
+    }
+
+    // 休憩は教科を出さない設定でも「休憩」と出す（勉強のクリップと見分けるため）
+    @Test func breakAlwaysNamed() {
+        var labels = VlogClipLabels()
+        labels.showsSubject = false
+        labels.showsDuration = false
+        #expect(WeeklyVlogMaker.clipDetail(subject: "休憩", studySeconds: 1800, isBreak: true, labels: labels) == "休憩")
+    }
+
     @Test func cameraToggles() {
         #expect(CameraPosition.front.toggled == .back)
         #expect(CameraPosition.back.toggled == .front)

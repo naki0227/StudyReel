@@ -9,6 +9,9 @@ struct WeeklyVlogView: View {
     @EnvironmentObject private var storeKit: StoreKitManager
     @AppStorage(OverlayFont.storageKey) private var overlayFontRaw = OverlayFont.defaultFont.rawValue
     @Query(sort: \StudySession.date) private var sessions: [StudySession]
+    @AppStorage(VlogClipLabels.whenKey) private var labelWhen = true
+    @AppStorage(VlogClipLabels.subjectKey) private var labelSubject = true
+    @AppStorage(VlogClipLabels.durationKey) private var labelDuration = true
 
     @State private var week: WeeklyVlogWeek = .thisWeek
     @State private var orientation: WeeklyVlogOrientation = .portrait
@@ -88,6 +91,9 @@ struct WeeklyVlogView: View {
             .onChange(of: orientation) { resetOutput() }
             .onChange(of: bgm) { resetOutput() }
             .onChange(of: length) { resetOutput() }
+            .onChange(of: labelWhen) { resetOutput() }
+            .onChange(of: labelSubject) { resetOutput() }
+            .onChange(of: labelDuration) { resetOutput() }
             .onDisappear {
                 makeTask?.cancel()
                 resetOutput()
@@ -153,6 +159,17 @@ struct WeeklyVlogView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
+                    Text(L10n.string("動画ごとに出す文字"))
+                        .font(ReelTheme.sans(12))
+                        .foregroundColor(ReelTheme.secondary)
+                    HStack(spacing: 6) {
+                        labelChip(week == .today ? L10n.string("時間帯") : L10n.string("日付"), isOn: $labelWhen)
+                        labelChip(L10n.string("教科"), isOn: $labelSubject)
+                        labelChip(L10n.string("勉強時間"), isOn: $labelDuration)
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
                     Text(L10n.string("BGM"))
                         .font(ReelTheme.sans(12))
                         .foregroundColor(ReelTheme.secondary)
@@ -167,6 +184,28 @@ struct WeeklyVlogView: View {
             }
             .padding(16)
         }
+    }
+
+    // 押すたびに出す・出さないが切り替わる
+    private func labelChip(_ title: String, isOn: Binding<Bool>) -> some View {
+        Button {
+            isOn.wrappedValue.toggle()
+        } label: {
+            HStack(spacing: 4) {
+                if isOn.wrappedValue {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 10, weight: .bold))
+                }
+                Text(title)
+            }
+            .font(ReelTheme.sans(13, weight: .medium))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .foregroundColor(isOn.wrappedValue ? .white : ReelTheme.ink)
+            .background(Capsule().fill(isOn.wrappedValue ? ReelTheme.accentDeep : ReelTheme.accentSoft))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn.wrappedValue ? .isSelected : [])
     }
 
     private func bgmChip(_ track: BGMTrack) -> some View {
@@ -306,7 +345,8 @@ struct WeeklyVlogView: View {
             headline: week.headline,
             length: length.seconds,
             caption: caption,
-            showsTimeOfDay: week == .today
+            showsTimeOfDay: week == .today,
+            labels: VlogClipLabels(showsWhen: labelWhen, showsSubject: labelSubject, showsDuration: labelDuration)
         )
 
         progress = 0

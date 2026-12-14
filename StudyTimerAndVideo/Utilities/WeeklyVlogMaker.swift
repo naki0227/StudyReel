@@ -128,6 +128,20 @@ struct WeeklyVlogOptions {
     var caption: String? = nil
     // 2.3：1日ぶんの Vlog では、日付の代わりに勉強を終えた時刻を大きく出す（同じ日付が並んでも意味がないので）
     var showsTimeOfDay = false
+    // 2.3：クリップの左上に出すもの（日時・教科・勉強時間）をそれぞれ選べる
+    var labels = VlogClipLabels()
+}
+
+// Vlog の各クリップの左上に出すもの。選んだものは次回も使う
+struct VlogClipLabels: Equatable {
+    static let whenKey = "vlog_label_when"
+    static let subjectKey = "vlog_label_subject"
+    static let durationKey = "vlog_label_duration"
+
+    // 日付（1日ぶんの Vlog では時間帯）
+    var showsWhen = true
+    var showsSubject = true
+    var showsDuration = true
 }
 
 // SNS に出しやすい長さ
@@ -340,7 +354,7 @@ enum WeeklyVlogMaker {
                 let frames = Int(plan[index] * Double(frameRate))
                 guard frames > 0 else { continue }
                 let overlay = textImage(canvasSize: canvasSize, options: options) { rect in
-                    drawClipLabel(clip, showsTimeOfDay: options.showsTimeOfDay, font: options.font, in: rect)
+                    drawClipLabel(clip, showsTimeOfDay: options.showsTimeOfDay, labels: options.labels, font: options.font, in: rect)
                     if let caption = options.caption {
                         drawCaption(caption, font: options.font, in: rect)
                     }
@@ -570,32 +584,41 @@ enum WeeklyVlogMaker {
         return timeFormatter.string(from: date)
     }
 
-    // 左上の2行目。「数学 · 1時間30分」。教科が空なら勉強時間だけ
-    static func clipDetail(subject: String, studySeconds: Int) -> String {
-        let duration = durationText(studySeconds)
-        return subject.isEmpty ? duration : "\(subject) · \(duration)"
+    // 左上の2行目。「数学 · 1時間30分」。教科が空なら勉強時間だけ。どちらも出さないなら nil
+    // 休憩は教科を出さない設定でも「休憩」と出す（勉強のクリップと見分けがつかなくなるので）
+    static func clipDetail(subject: String, studySeconds: Int, isBreak: Bool = false, labels: VlogClipLabels = VlogClipLabels()) -> String? {
+        var parts: [String] = []
+        if (labels.showsSubject || isBreak) && !subject.isEmpty { parts.append(subject) }
+        if labels.showsDuration { parts.append(durationText(studySeconds)) }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     // 左上に「10/14(火)」（1日ぶんなら「14:00–15:30」）と、教科・勉強時間（休憩なら「休憩 · 30分」）
-    private static func drawClipLabel(_ clip: WeeklyVlogClip, showsTimeOfDay: Bool, font: OverlayFont, in rect: CGRect) {
+    // 出さないと選んだ行は描かず、残った行を上に詰める
+    private static func drawClipLabel(_ clip: WeeklyVlogClip, showsTimeOfDay: Bool, labels: VlogClipLabels, font: OverlayFont, in rect: CGRect) {
         let base = min(rect.width, rect.height)
         let margin = base * 0.06
         let dateSize = base * 0.05
-        let dateText = NSAttributedString(string: clipHeadline(date: clip.date, startedAt: clip.startedAt, endedAt: clip.endedAt, showsTimeOfDay: showsTimeOfDay), attributes: [
-            .font: font.uiFont(size: dateSize),
-            .foregroundColor: UIColor.white,
-            .shadow: shadow(base: base),
-            .kern: font == .wide ? dateSize * 0.02 : 0
-        ])
-        let studyText = NSAttributedString(string: clipDetail(subject: clip.subject, studySeconds: clip.studySeconds), attributes: [
-            .font: font.uiFont(size: base * 0.032),
-            .foregroundColor: UIColor.white.withAlphaComponent(0.9),
-            .shadow: shadow(base: base)
-        ])
         // 縦長は上の UI と重ならないよう少し下げる
-        let top = rect.height > rect.width ? rect.height * 0.1 : margin
-        dateText.draw(at: CGPoint(x: margin, y: top))
-        studyText.draw(at: CGPoint(x: margin, y: top + dateText.size().height + base * 0.008))
+        var y = rect.height > rect.width ? rect.height * 0.1 : margin
+        if labels.showsWhen {
+            let dateText = NSAttributedString(string: clipHeadline(date: clip.date, startedAt: clip.startedAt, endedAt: clip.endedAt, showsTimeOfDay: showsTimeOfDay), attributes: [
+                .font: font.uiFont(size: dateSize),
+                .foregroundColor: UIColor.white,
+                .shadow: shadow(base: base),
+                .kern: font == .wide ? dateSize * 0.02 : 0
+            ])
+            dateText.draw(at: CGPoint(x: margin, y: y))
+            y += dateText.size().height + base * 0.008
+        }
+        if let detail = clipDetail(subject: clip.subject, studySeconds: clip.studySeconds, isBreak: clip.isBreak, labels: labels) {
+            let studyText = NSAttributedString(string: detail, attributes: [
+                .font: font.uiFont(size: base * 0.032),
+                .foregroundColor: UIColor.white.withAlphaComponent(0.9),
+                .shadow: shadow(base: base)
+            ])
+            studyText.draw(at: CGPoint(x: margin, y: y))
+        }
     }
 
     // 下のほうの真ん中に、角の丸い帯で一言（SNS のボタンと重ならない高さ）
