@@ -261,7 +261,8 @@ def show_testflight(app_id, cfg):
               f"上げた日時={a.get('uploadedDate')} 期限={a.get('expirationDate')}")
         print(f"  内部テスト={detail.get('internalBuildState')} 外部テスト={detail.get('externalBuildState')} "
               f"自動で配る={detail.get('autoNotifyEnabled')}")
-        in_groups = (api("GET", "/v1/betaGroups", params={"filter[app]": app_id, "filter[builds]": b["id"], "limit": 50},
+        # 絞り込みは1つしか付けられない（filter[app] と一緒には使えない）
+        in_groups = (api("GET", "/v1/betaGroups", params={"filter[builds]": b["id"], "limit": 50},
                          allow=(400, 404)) or {}).get("data", [])
         print(f"  配っているグループ: {', '.join(g['attributes'].get('name') or '?' for g in in_groups) or 'なし'}")
     print("::endgroup::")
