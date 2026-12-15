@@ -6,8 +6,8 @@
 # アプリのプライバシー（データの収集）と年齢区分は API で変えられないので、App Store Connect の画面で設定する。
 
 app: com.ni.StudyTimerAndVideo
-version: "2.2"
-build: 236            # "latest" にすると、このバージョンで最後に上げたビルド
+version: "2.3"
+build: 237            # "latest" にすると、このバージョンで最後に上げたビルド
 release: manual       # manual: 承認されたら自分で公開 / after_approval: 承認されたらすぐ公開
 submit_for_review: true    # true にしてマージすると、反映したあと審査に出す
 withdraw_to_update: true   # 審査待ちのときにスクリーンショットかビルドが変わっていたら、取り下げて差し替えてから出し直す
@@ -63,16 +63,18 @@ localizations:
       プライバシーポリシー: https://enludus.com/products/studyreel-privacy
     privacy_policy_url: https://enludus.com/products/studyreel-privacy
     whats_new: |
-      受験期に向けたアップデートです。
-      ・本番の時間で過去問を解く：新しい記録で共通テストの科目を選ぶと、本番と同じ試験時間のタイマーになります。終わったらそのまま点数を記録できます
-      ・ウィジェット「試験まであと何日」：目標の試験日までの日数を、ホーム画面とロック画面に出せます
-      ・本番前カード：試験日の2週間前から、ここまで積み上げた時間・勉強した日・過去問の回数を1枚のカードにして共有できます
+      レビューでいただいたご要望に応えたアップデートです。
+      ・撮影中の休憩ボタン：ご飯中などは「休憩」を押すと、撮影はそのままでタイマーだけ止まります。休憩は勉強時間に数えず、今日の Vlog にだけ入ります
+      ・撮影中に教科を切り替え：教科ごとに記録が分かれます。撮り終わったら「この区間はこれで合っていますか？」と確かめて直せます
+      ・前と後ろのカメラの切り替え：撮影画面の左上のボタンで、撮影の途中でも切り替えられます
+      ・Vlog に教科と時間帯：動画ごとに教科・時間帯・勉強時間が出ます。出す・出さないも選べます
   ko:
     whats_new: |
-      시험 시즌을 위한 업데이트예요.
-      • 실제 시험 시간으로 기출 풀기: 공통테스트 과목을 고르면 실제 시험 시간 타이머가 돼요. 끝나면 바로 점수를 기록할 수 있어요
-      • 위젯 '시험까지 며칠': 목표 시험일까지 남은 날을 홈 화면과 잠금 화면에 보여 줘요
-      • 시험 직전 카드: 시험 2주 전부터 지금까지 쌓은 시간·공부한 날·기출 횟수를 카드로 공유할 수 있어요
+      리뷰에서 받은 요청을 반영한 업데이트예요.
+      • 촬영 중 휴식 버튼: 식사 중 등에 '휴식'을 누르면 촬영은 그대로, 타이머만 멈춰요. 휴식은 공부 시간에 포함되지 않고 오늘의 Vlog에만 들어가요
+      • 촬영 중 과목 전환: 과목별로 기록이 나뉘어요. 촬영이 끝나면 구간마다 과목을 확인하고 고칠 수 있어요
+      • 전면·후면 카메라 전환: 촬영 화면 왼쪽 위 버튼으로 촬영 중에도 바꿀 수 있어요
+      • Vlog에 과목과 시간대: 영상마다 과목·시간대·공부 시간이 나와요. 표시 여부도 고를 수 있어요
     name: StudyReel - 공부 타임랩스 기록
     subtitle: 얼굴 모자이크 스터디 브이로그
     keywords: 공부,타이머,타임랩스,스터디윗미,공스타그램,수험생,자격증,캠스터디
@@ -105,10 +107,11 @@ localizations:
     privacy_policy_url: https://enludus.com/products/studyreel-privacy
   zh-Hans:
     whats_new: |
-      面向考试季的更新。
-      • 按正式考试时间做真题：选择共通测试科目，计时器会设为正式考试时间，结束后可直接记录分数
-      • 小组件“距考试还有几天”：在主屏幕和锁定屏幕显示距目标考试日的天数
-      • 考前卡片：考试前两周起，可把至今的学习时间、学习天数和真题次数做成一张卡片分享
+      根据评论中的建议做的更新。
+      • 拍摄中的休息按钮：吃饭等时候按下“休息”，拍摄继续，只有计时器暂停。休息不计入学习时间，只放进今天的 Vlog
+      • 拍摄中切换科目：记录会按科目分开。拍完后可以逐段确认并修改科目
+      • 前后摄像头切换：用拍摄画面左上角的按钮，拍摄中也能切换
+      • Vlog 显示科目和时间段：每段视频显示科目、时间段和学习时间，也可以选择是否显示
     name: StudyReel - 学习延时摄影记录
     subtitle: 自动打码的学习打卡Vlog
     keywords: 学习,自习,计时器,延时,打卡,专注,考试,倒计时,番茄钟,备考,考研,陪伴
@@ -141,10 +144,11 @@ localizations:
     privacy_policy_url: https://enludus.com/products/studyreel-privacy
   zh-Hant:
     whats_new: |
-      為考季準備的更新。
-      • 按正式考試時間做考古題：選擇共通測驗科目，計時器會設為正式考試時間，結束後可直接記錄分數
-      • 小工具「距考試還有幾天」：在主畫面和鎖定畫面顯示距目標考試日的天數
-      • 考前卡片：考試前兩週起，可把至今的讀書時間、讀書天數和考古題次數做成一張卡片分享
+      依照評論中的建議所做的更新。
+      • 拍攝中的休息按鈕：吃飯等時候按下「休息」，拍攝繼續，只有計時器暫停。休息不計入讀書時間，只會放進今天的 Vlog
+      • 拍攝中切換科目：紀錄會依科目分開。拍完後可以逐段確認並修改科目
+      • 前後鏡頭切換：用拍攝畫面左上角的按鈕，拍攝中也能切換
+      • Vlog 顯示科目和時段：每支影片顯示科目、時段和讀書時間，也可以選擇是否顯示
     name: StudyReel - 讀書縮時記錄
     subtitle: 臉部自動馬賽克的讀書Vlog
     keywords: 讀書,自習,計時器,縮時,讀書帳,專注,考試,倒數,番茄鐘,學測,國考,陪讀
@@ -213,10 +217,11 @@ localizations:
       Privacy Policy: https://enludus.com/products/studyreel-privacy
     privacy_policy_url: https://enludus.com/products/studyreel-privacy
     whats_new: |
-      An update for exam season.
-      • Past papers in real exam time: pick a Common Test subject and the timer matches the real exam. Record your score right after
-      • "Days to Exam" widget: show the days left until your exam on the Home and Lock Screen
-      • Exam-eve card: from two weeks before the exam, share your total hours, study days and past papers on one card
+      An update based on your reviews.
+      • Break button while filming: tap Break during meals and the timer pauses while the camera keeps rolling. Breaks don't count as study time and only go into today's vlog
+      • Switch subjects while filming: each subject is saved as its own record. When you finish, check each section and fix the subject if needed
+      • Front/back camera switch: use the button at the top left of the filming screen, even mid-session
+      • Subjects and times in your vlog: each clip can show the subject, time range and study time, and you choose which to show
 
 review:
   demo_account_required: false
@@ -235,8 +240,9 @@ review:
     - 10-second clips: instead of a photo, a member can share a 10-second clip of their own time-lapse, re-pixelated on device and previewed before sending. Same limits as photos.
     - Siri / Control Center: "Start studying with StudyReel" opens the app; when a session starts from outside the app, a 3-second countdown with a "don't film" option appears before the camera records.
     - School codes: teachers' class view is unlocked by a school code that we issue to cram schools (organizations) under a contract billed outside the app (Guideline 3.1.3(c)). Individuals cannot buy it, and students use the free app. Parents' extra insights are sold only as StudyReel Pro (in-app purchase).
-    - New in 2.2: an exam-time timer for past papers (local only), a "Days to Exam" widget (reads the goal name and date the app writes to its App Group), and a share card for the last two weeks before the exam. No new data leaves the device.
-    - New in 2.1 — Block apps while recording (Family Controls, approved for distribution): in Settings → Focus the user turns it on, grants Screen Time access for themselves (.individual) and picks apps in Apple's FamilyActivityPicker. ManagedSettings shields them only while recording; the shield is cleared when recording ends and whenever the app opens. The app never sees which apps were chosen (opaque tokens). Also new: CSV import, vertical 15/30/60-second videos, and picking a book by photographing its cover (on-device OCR).
+    - New in 2.3 (on device only): a Break button while recording pauses the timer but keeps filming, and a subject menu splits the session; each section is saved as its own record and the in-app video is split. During a break, Study Buddies stops showing "studying now". The front/back camera can be switched during recording.
+    - New in 2.2 (local only): an exam-time timer for past papers, a "Days to Exam" widget (reads the goal the app writes to its App Group) and a pre-exam share card.
+    - New in 2.1 — Block apps while recording (Family Controls, approved for distribution): the user opts in under Settings → Focus, grants Screen Time access for themselves (.individual) and picks apps in FamilyActivityPicker. ManagedSettings shields them only while recording. The app never sees which apps were chosen (opaque tokens).
     - Since 2.0 (on device): "time at desk" (Pro) counts time out of frame via Vision, only the total is saved. Gems come only from in-app quests and study days; they cannot be bought and have no cash value.
     To try it: tap + on Home, pick a timer, press the round shutter; press it again to finish.
 
