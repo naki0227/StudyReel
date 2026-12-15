@@ -238,6 +238,35 @@ def find_build(app_id, cfg, wait_minutes):
         time.sleep(60)
 
 
+def show_testflight(app_id, cfg):
+    """dry run のとき、TestFlight でのビルドの状態を出す（読むだけ）。
+    「インストールを押すと存在しません」になるときの切り分け用：処理中か、期限切れか、どのグループに配られているか"""
+    print("::group::TestFlight のビルド")
+    builds = api("GET", "/v1/builds", params={
+        "filter[app]": app_id, "sort": "-uploadedDate", "limit": 3,
+        "include": "preReleaseVersion,buildBetaDetail"}, allow=(400, 404)) or {}
+    versions = {i["id"]: i["attributes"].get("version") for i in builds.get("included", []) if i["type"] == "preReleaseVersions"}
+    details = {i["id"]: i["attributes"] for i in builds.get("included", []) if i["type"] == "buildBetaDetails"}
+    groups = (api("GET", "/v1/betaGroups", params={"filter[app]": app_id, "limit": 50}, allow=(400, 404)) or {}).get("data", [])
+    for g in groups:
+        a = g["attributes"]
+        print(f"グループ「{a.get('name')}」: 内部={a.get('isInternalGroup')} 全ビルドを配る={a.get('hasAccessToAllBuilds')}")
+    for b in builds.get("data", []):
+        a = b["attributes"]
+        rel = b.get("relationships", {})
+        version = versions.get(((rel.get("preReleaseVersion") or {}).get("data") or {}).get("id"), "?")
+        detail = details.get(((rel.get("buildBetaDetail") or {}).get("data") or {}).get("id"), {})
+        print(f"ビルド {a.get('version')}（{version}）: 処理={a.get('processingState')} 期限切れ={a.get('expired')} "
+              f"暗号化={a.get('usesNonExemptEncryption')} 最低iOS={a.get('minOsVersion')} "
+              f"上げた日時={a.get('uploadedDate')} 期限={a.get('expirationDate')}")
+        print(f"  内部テスト={detail.get('internalBuildState')} 外部テスト={detail.get('externalBuildState')} "
+              f"自動で配る={detail.get('autoNotifyEnabled')}")
+        in_groups = (api("GET", "/v1/betaGroups", params={"filter[app]": app_id, "filter[builds]": b["id"], "limit": 50},
+                         allow=(400, 404)) or {}).get("data", [])
+        print(f"  配っているグループ: {', '.join(g['attributes'].get('name') or '?' for g in in_groups) or 'なし'}")
+    print("::endgroup::")
+
+
 def attach_build(version_id, build):
     current = api("GET", f"/v1/appStoreVersions/{version_id}/relationships/build")
     if (current.get("data") or {}).get("id") == build["id"]:
@@ -851,6 +880,8 @@ def main():
     purchases = check_purchases(app_id, cfg.get("purchases") or [])
     if cfg.get("family_sharing"):
         ensure_family_sharing(app_id, cfg.get("purchases") or [])
+    if DRY:
+        show_testflight(app_id, cfg)
     version, versions = find_or_create_version(app_id, str(cfg["version"]))
     state = state_of(version)
     print(f"バージョン {version['attributes']['versionString']}: {state}")
