@@ -78,7 +78,9 @@ struct OnboardingView: View {
                     requestAndFinish()
                 }
             } label: {
-                Text(page < pages.count - 1 ? L10n.string("次へ") : L10n.string("カメラを許可してはじめる"))
+                // 最後のページも「次へ」。押すとカメラの許可のダイアログが出る
+                // 「許可」の言葉をボタンに使うと、許可へ誘導しているとして審査で断られる（2.3、Guideline 5.1.1(iv)）
+                Text(L10n.string("次へ"))
                     .font(ReelTheme.sans(16, weight: .semibold))
                     .foregroundColor(.white)
                     .frame(maxWidth: .infinity, minHeight: 52)
