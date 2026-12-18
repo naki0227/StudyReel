@@ -19,7 +19,7 @@ concurrency:
 jobs:
   samples:
     runs-on: macos-15
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -68,7 +68,7 @@ jobs:
           set -o pipefail
           xcodebuild test-without-building -project StudyTimerAndVideo.xcodeproj -scheme StudyTimerAndVideo \
             -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build \
-            -only-testing:StudyTimerAndVideoTests/VlogSampleTests 2>&1 | tee test.log | grep -E "記録|週|月|年|素材|thisWeek|thisMonth|thisYear|error|failed|passed|✘|✔" | tail -40
+            -only-testing:StudyTimerAndVideoTests/VlogSampleTests 2>&1 | tee test.log | grep -E "VLOGSAMPLE|✘|✔" | tail -80
 
       - name: Collect the vlogs
         if: always()

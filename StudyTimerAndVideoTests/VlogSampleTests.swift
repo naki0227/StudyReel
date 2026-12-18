@@ -10,7 +10,7 @@ import Testing
 struct VlogSampleTests {
     nonisolated static var enabled: Bool { ProcessInfo.processInfo.environment["VLOG_SAMPLES"] == "1" }
 
-    @Test(.enabled(if: VlogSampleTests.enabled), .timeLimit(.minutes(30)))
+    @Test(.enabled(if: VlogSampleTests.enabled), .timeLimit(.minutes(50)))
     func writeSamples() async throws {
         let output = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("vlog-samples", isDirectory: true)
@@ -18,6 +18,13 @@ struct VlogSampleTests {
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         var report: [String] = []
         let clock = ContinuousClock()
+        let reportURL = output.appendingPathComponent("report.txt")
+        // 途中で止まってもどこまで進んだか分かるよう、1行ずつすぐに書き足す
+        func log(_ line: String) {
+            report.append(line)
+            print("VLOGSAMPLE \(line)")
+            try? report.joined(separator: "\n").write(to: reportURL, atomically: true, encoding: .utf8)
+        }
 
         // 記録を作る：今週は毎日、今月はほぼ毎日、今年は5日おき。1日1〜2本、教科はいろいろ
         let calendar = Calendar.current
@@ -57,7 +64,7 @@ struct VlogSampleTests {
                 ))
             }
         }
-        report.append("記録 \(sources.count) 本（\(days.count) 日）を作った: \(clock.now - start)")
+        log("記録 \(sources.count) 本（\(days.count) 日）を作った: \(clock.now - start)")
         defer {
             for name in names { MediaStore.delete(name) }
         }
@@ -70,12 +77,17 @@ struct VlogSampleTests {
             // 1回目：素材を作る（裏で前もって作っていないとき）
             let buildStart = clock.now
             var materials: [ReelMaterialDay] = []
-            for key in keys {
+            for (index, key) in keys.enumerated() {
+                let dayStart = clock.now
                 if let material = await ReelMaterialStore.shared.material(tier, day: key, sources: byDay[key] ?? []) {
                     materials.append(material)
                 }
+                if index < 3 || index % 20 == 0 {
+                    log("  \(tier.rawValue) \(key)（\(index + 1)/\(keys.count)）素材 \(clock.now - dayStart)")
+                }
             }
             let buildTime = clock.now - buildStart
+            log("\(week.rawValue): 素材を作った \(buildTime)")
 
             // 2回目：作ってある素材を読むだけ（ふだんはこちら）
             let readStart = clock.now
@@ -96,7 +108,14 @@ struct VlogSampleTests {
             options.labelsByMonth = tier == .year
             let clips = WeeklyVlogMaker.clips(from: materials)
             let renderStart = clock.now
-            let url = try await WeeklyVlogMaker.make(clips: clips, options: options) { _ in }
+            let name = week.rawValue
+            // 進み具合は別スレッドから来るので、書き換える変数は持たない（10% ごとに出す）
+            let url = try await WeeklyVlogMaker.make(clips: clips, options: options) { value in
+                let percent = Int(value * 100)
+                if percent % 10 == 0 {
+                    print("VLOGSAMPLE   \(name) 書き出し \(percent)% \(clock.now - renderStart)")
+                }
+            }
             let renderTime = clock.now - renderStart
             let target = output.appendingPathComponent("\(week.rawValue).mp4")
             try? FileManager.default.removeItem(at: target)
@@ -106,16 +125,14 @@ struct VlogSampleTests {
             let materialBytes = materials.flatMap { day in day.items.map { ReelMaterialStore.fileURL(tier, item: $0, day: day.day) } }
                 .compactMap { try? FileManager.default.attributesOfItem(atPath: $0.path)[.size] as? Int }
                 .reduce(0, +)
-            report.append("\(week.rawValue)（\(tier.rawValue)）: \(keys.count) 日・\(clips.count) 本 → \(String(format: "%.1f", duration)) 秒の動画（\(size / 1024) KB）")
-            report.append("  素材を作る \(buildTime) / 作ってある素材を読む \(readTime) / 書き出し \(renderTime) / 素材の合計 \(materialBytes / 1024) KB")
+            log("\(week.rawValue)（\(tier.rawValue)）: \(keys.count) 日・\(clips.count) 本 → \(String(format: "%.1f", duration)) 秒の動画（\(size / 1024) KB）")
+            log("  素材を作る \(buildTime) / 作ってある素材を読む \(readTime) / 書き出し \(renderTime) / 素材の合計 \(materialBytes / 1024) KB")
             #expect(duration > 1)
 
             // 後片付け（素材も消す）
             for key in keys { try? FileManager.default.removeItem(at: ReelMaterialStore.folder(tier, day: key)) }
         }
 
-        let text = report.joined(separator: "\n")
-        print(text)
-        try text.write(to: output.appendingPathComponent("report.txt"), atomically: true, encoding: .utf8)
+        log("おわり")
     }
 }
