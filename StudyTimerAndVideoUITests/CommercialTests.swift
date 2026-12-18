@@ -52,7 +52,8 @@ final class CommercialTests: XCTestCase {
             tap(app.buttons["次へ"])
         }
         pause(2.2)
-        tap(app.buttons["カメラを許可してはじめる"])
+        // 最後のページのボタンも「次へ」（2.3 の審査で「許可」の言葉を使わないよう言われた）
+        tap(app.buttons["次へ"])
         // スポットライトの案内を数枚見せる
         pause(3)
         for _ in 0..<3 {
