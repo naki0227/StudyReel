@@ -9,6 +9,7 @@ struct HomeYearReelRow: View {
     @State private var collectedOnDisk = 0
 
     private var calendar: Calendar { .current }
+    // 年は数字として整形しない（地域の書式だと「2,026」になる）
     private var year: Int { calendar.component(.year, from: Date()) }
 
     // 今年、動画のある勉強の記録がある日（素材にまだしていない日も含む）
@@ -38,7 +39,7 @@ struct HomeYearReelRow: View {
                     .background(Circle().fill(ReelTheme.accentSoft))
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(L10n.format("%d年の Reel", year))
+                        Text(L10n.format("%@年の Reel", String(year)))
                             .font(ReelTheme.sans(13, weight: .medium))
                             .foregroundColor(ReelTheme.ink)
                         Spacer(minLength: 4)
@@ -63,7 +64,7 @@ struct HomeYearReelRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(L10n.format("%d年の Reel", year))
+        .accessibilityLabel(L10n.format("%@年の Reel", String(year)))
         .accessibilityValue(L10n.format("%d日分", days))
         .task(id: sessions.count) {
             let year = year
