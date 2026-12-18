@@ -95,6 +95,10 @@ struct SessionDetailView: View {
             Button(L10n.string("戻る"), role: .cancel) {}
             Button(L10n.string("削除"), role: .destructive) {
                 player?.pause()
+                let sessionID = session.id
+                let sessionDate = session.date
+                // 3.0：Reel の素材からも消す（顔が映っているかもしれない映像を残さない）
+                Task { await ReelMaterialStore.shared.forget(sessionID: sessionID, date: sessionDate) }
                 MediaStore.delete(session.thumbnailFileName, session.videoFileName)
                 modelContext.delete(session)
                 dismiss()

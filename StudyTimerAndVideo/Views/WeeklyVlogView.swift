@@ -14,7 +14,12 @@ struct WeeklyVlogView: View {
     @AppStorage(VlogClipLabels.durationKey) private var labelDuration = true
     @AppStorage(VlogClipLabels.breakKey) private var labelBreak = true
 
-    @State private var week: WeeklyVlogWeek = .thisWeek
+    @State private var week: WeeklyVlogWeek
+
+    // 3.0：ホームの「今年の Reel」から開いたときは、今年を選んだ状態で開く
+    init(initialWeek: WeeklyVlogWeek = .thisWeek) {
+        _week = State(initialValue: initialWeek)
+    }
     @State private var orientation: WeeklyVlogOrientation = .portrait
     @State private var bgm: BGMTrack = .lofiStudy
     @State private var length: VlogLength = .auto
@@ -336,14 +341,16 @@ struct WeeklyVlogView: View {
 
     private func make() {
         let isPro = storeKit.isProUnlocked
-        // 1年分の Vlog は Pro
-        if week.isPro && !isPro {
-            showPaywall = true
-            return
-        }
-        let clips = WeeklyVlogMaker.clips(from: sessions, in: week)
-        guard !clips.isEmpty else { return }
-        let options = WeeklyVlogOptions(
+        let tier = week.materialTier
+        // 今日は元の動画から。それ以外は日ごとの素材から（素材は日の記録が変わったときだけ作り直す）
+        let todayClips = tier == nil ? WeeklyVlogMaker.clips(from: sessions, in: week) : []
+        if tier == nil && todayClips.isEmpty { return }
+        let sourcesByDay: [String: [ReelSource]] = {
+            guard tier != nil, let interval = week.interval() else { return [:] }
+            let sources = sessions.filter { interval.contains($0.date) }.compactMap(ReelSource.init(session:))
+            return Dictionary(grouping: sources) { ReelMaterialPlan.dayKey($0.date) }
+        }()
+        var options = WeeklyVlogOptions(
             orientation: orientation,
             bgm: bgm.isPro && !isPro ? .none : bgm,
             font: OverlayFont.resolved(rawValue: overlayFontRaw, isPro: isPro),
@@ -354,14 +361,36 @@ struct WeeklyVlogView: View {
             showsTimeOfDay: week == .today,
             labels: VlogClipLabels(showsWhen: labelWhen, showsSubject: labelSubject, showsDuration: labelDuration, showsBreak: labelBreak)
         )
+        options.usesWholeClips = tier != nil
+        options.labelsByMonth = tier == .year
+        // ユーザーが待っているので、裏で作っている素材づくりより先にする
+        ReelMaterialPreparer.cancel()
+        let finalOptions = options
 
         progress = 0
         UIApplication.shared.isIdleTimerDisabled = true
         makeTask = Task.detached(priority: .userInitiated) {
             do {
-                let url = try await WeeklyVlogMaker.make(clips: clips, options: options) { value in
+                var clips = todayClips
+                // 素材を集める（作ってある日はすぐ。足りない日だけ作る）。進み具合の前半に数える
+                let share = tier == nil ? 0.0 : 0.35
+                if let tier {
+                    let days = sourcesByDay.keys.sorted()
+                    var materials: [ReelMaterialDay] = []
+                    for (index, day) in days.enumerated() {
+                        try Task.checkCancellation()
+                        if let material = await ReelMaterialStore.shared.material(tier, day: day, sources: sourcesByDay[day] ?? []) {
+                            materials.append(material)
+                        }
+                        let value = share * Double(index + 1) / Double(max(days.count, 1))
+                        await MainActor.run { if progress != nil { progress = value } }
+                    }
+                    clips = WeeklyVlogMaker.clips(from: materials)
+                }
+                guard !clips.isEmpty else { throw WeeklyVlogError.noClips }
+                let url = try await WeeklyVlogMaker.make(clips: clips, options: finalOptions) { value in
                     Task { @MainActor in
-                        if progress != nil { progress = value }
+                        if progress != nil { progress = share + (1 - share) * value }
                     }
                 }
                 await MainActor.run {

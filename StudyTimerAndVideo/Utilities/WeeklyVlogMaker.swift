@@ -10,14 +10,25 @@ enum WeeklyVlogWeek: String, CaseIterable, Identifiable {
     case lastWeek
     case thisMonth
     case lastMonth
-    // 1年分（Pro）。週ごとに1本ずつ選んで、1分くらいにまとめる
+    // 1年分。3.0 から無料（Vlog は価値を感じてもらうための入口なので、全部開ける）
     case thisYear
 
     var isMonth: Bool { self == .thisMonth || self == .lastMonth }
     // 休憩の記録を入れるのは1日ぶんだけ（週・月・年は勉強の記録を見せる動画なので）
     var includesBreaks: Bool { self == .today }
     var isYear: Bool { self == .thisYear }
-    var isPro: Bool { isYear }
+    // 3.0 から Vlog はすべて無料
+    var isPro: Bool { false }
+
+    // 3.0：今日以外は、日ごとに作っておいた素材（ReelMaterials）から作る。今日は記録が少なく、休憩も入るので元の動画から
+    var materialTier: ReelTier? {
+        switch self {
+        case .today: return nil
+        case .thisWeek, .lastWeek: return .week
+        case .thisMonth, .lastMonth: return .month
+        case .thisYear: return .year
+        }
+    }
 
     var id: String { rawValue }
 
@@ -104,6 +115,16 @@ struct WeeklyVlogClip {
     let startedAt: Date?
     let endedAt: Date?
 
+    init(videoURL: URL, date: Date, studySeconds: Int, subject: String, isBreak: Bool = false, startedAt: Date? = nil, endedAt: Date? = nil) {
+        self.videoURL = videoURL
+        self.date = date
+        self.studySeconds = studySeconds
+        self.subject = subject
+        self.isBreak = isBreak
+        self.startedAt = startedAt
+        self.endedAt = endedAt
+    }
+
     init?(session: StudySession) {
         guard let url = MediaStore.videoURL(named: session.videoFileName) else { return nil }
         videoURL = url
@@ -130,6 +151,10 @@ struct WeeklyVlogOptions {
     var showsTimeOfDay = false
     // 2.3：クリップの左上に出すもの（日時・教科・勉強時間）をそれぞれ選べる
     var labels = VlogClipLabels()
+    // 3.0：素材から作るときは、素材をそのまま全部使う（勉強時間で長さを配り直さない。長さを選んだときだけ縮める）
+    var usesWholeClips = false
+    // 3.0：1年の Vlog は1日が数コマしかないので、左上には記録ごとではなく月と月の合計を出す（文字がちらつかないように）
+    var labelsByMonth = false
 }
 
 // Vlog の各クリップの左上に出すもの。選んだものは次回も使う
@@ -224,7 +249,9 @@ enum WeeklyVlogMaker {
             let seconds = (try? await asset.load(.duration))?.seconds ?? 0
             durations.append(seconds.isFinite ? seconds : 0)
         }
-        let plan = allocate(clips: clips, sourceDurations: durations, length: options.length)
+        let plan = options.usesWholeClips
+            ? wholeClipPlan(sourceDurations: durations, length: options.length)
+            : allocate(clips: clips, sourceDurations: durations, length: options.length)
         let total = titleSeconds + plan.reduce(0, +)
 
         let silentURL = FileManager.default.temporaryDirectory.appendingPathComponent("studyreel-week-\(UUID().uuidString).mp4")
@@ -249,6 +276,30 @@ enum WeeklyVlogMaker {
         let outputURL = try await addMusic(video: silentURL, music: bgmURL)
         progress(1)
         return outputURL
+    }
+
+    // 3.0：素材から作るとき。素材の長さをそのまま使い、長さを選んだときは全体を同じ割合で縮める
+    static func wholeClipPlan(sourceDurations: [Double], length: Double?) -> [Double] {
+        let total = sourceDurations.reduce(0, +)
+        guard let length, total > 0 else { return sourceDurations }
+        let scale = min(1, max(1, length - titleSeconds) / total)
+        return sourceDurations.map { $0 * scale }
+    }
+
+    // 3.0：日ごとの素材から、Vlog に入れるクリップを作る（日付の順）
+    static func clips(from days: [ReelMaterialDay]) -> [WeeklyVlogClip] {
+        days.sorted { $0.day < $1.day }.flatMap { day in
+            day.items.sorted { $0.date < $1.date }.map { item in
+                WeeklyVlogClip(
+                    videoURL: ReelMaterialStore.fileURL(day.tier, item: item, day: day.day),
+                    date: item.date,
+                    studySeconds: item.studySeconds,
+                    subject: item.subject,
+                    startedAt: item.startedAt,
+                    endedAt: item.endedAt
+                )
+            }
+        }
     }
 
     // それぞれの動画に使う秒数。勉強時間に比べて長さを配り、1本あたり3秒はとる
@@ -306,7 +357,7 @@ enum WeeklyVlogMaker {
 
         let context = CIContext()
         let colorSpace = CGColorSpaceCreateDeviceRGB()
-        let totalFrames = max(1, Int((titleSeconds + plan.reduce(0, +)) * Double(frameRate)))
+        let totalFrames = max(1, Int(titleSeconds * Double(frameRate)) + plan.reduce(0) { $0 + Int(($1 * Double(frameRate)).rounded()) })
         var frameIndex: Int64 = 0
         var lastProgress = 0.0
 
@@ -353,14 +404,31 @@ enum WeeklyVlogMaker {
                 ?? CIImage(color: CIColor(red: 0.18, green: 0.23, blue: 0.27)).cropped(to: bounds)
             try append(titleOverlay.map { $0.composited(over: titleBackground) } ?? titleBackground, frames: Int(titleSeconds * Double(frameRate)))
 
+            // 1年の Vlog は、月ごとの合計を左上に出す。同じ文字の絵は使い回す（365日ぶん描き直さない）
+            let monthTotals: [String: Int] = options.labelsByMonth
+                ? Dictionary(grouping: clips, by: { monthKey($0.date) }).mapValues { $0.reduce(0) { $0 + $1.studySeconds } }
+                : [:]
+            var overlayCache: [String: CIImage?] = [:]
             for (index, clip) in clips.enumerated() {
-                let frames = Int(plan[index] * Double(frameRate))
+                // 四捨五入する（1コマの素材が 0 コマにならないように）
+                let frames = Int((plan[index] * Double(frameRate)).rounded())
                 guard frames > 0 else { continue }
-                let overlay = textImage(canvasSize: canvasSize, options: options) { rect in
-                    drawClipLabel(clip, showsTimeOfDay: options.showsTimeOfDay, labels: options.labels, font: options.font, in: rect)
-                    if let caption = options.caption {
-                        drawCaption(caption, font: options.font, in: rect)
+                let key = options.labelsByMonth ? monthKey(clip.date) : "\(index)"
+                let overlay: CIImage?
+                if let cached = overlayCache[key] {
+                    overlay = cached
+                } else {
+                    overlay = textImage(canvasSize: canvasSize, options: options) { rect in
+                        if options.labelsByMonth {
+                            drawMonthLabel(date: clip.date, study: monthTotals[key] ?? 0, labels: options.labels, font: options.font, in: rect)
+                        } else {
+                            drawClipLabel(clip, showsTimeOfDay: options.showsTimeOfDay, labels: options.labels, font: options.font, in: rect)
+                        }
+                        if let caption = options.caption {
+                            drawCaption(caption, font: options.font, in: rect)
+                        }
                     }
+                    overlayCache[key] = overlay
                 }
                 try await writeClip(
                     clip,
@@ -598,6 +666,44 @@ enum WeeklyVlogMaker {
     }
 
     // 左上に「10/14(火)」（1日ぶんなら「14:00–15:30」）と、教科・勉強時間（休憩なら「休憩 · 30分」）
+    static func monthKey(_ date: Date) -> String {
+        let parts = Calendar.current.dateComponents([.year, .month], from: date)
+        return String(format: "%04d-%02d", parts.year ?? 0, parts.month ?? 0)
+    }
+
+    private static let monthFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = .autoupdatingCurrent
+        formatter.setLocalizedDateFormatFromTemplate("MMMM")
+        return formatter
+    }()
+
+    // 1年の Vlog の左上：「1月」と、その月の勉強時間
+    private static func drawMonthLabel(date: Date, study: Int, labels: VlogClipLabels, font: OverlayFont, in rect: CGRect) {
+        let base = min(rect.width, rect.height)
+        let margin = base * 0.06
+        let size = base * 0.05
+        var y = rect.height > rect.width ? rect.height * 0.1 : margin
+        if labels.showsWhen {
+            let month = NSAttributedString(string: monthFormatter.string(from: date), attributes: [
+                .font: font.uiFont(size: size),
+                .foregroundColor: UIColor.white,
+                .shadow: shadow(base: base),
+                .kern: font == .wide ? size * 0.02 : 0
+            ])
+            month.draw(at: CGPoint(x: margin, y: y))
+            y += month.size().height + base * 0.008
+        }
+        if labels.showsDuration {
+            let total = NSAttributedString(string: durationText(study), attributes: [
+                .font: font.uiFont(size: base * 0.032),
+                .foregroundColor: UIColor.white.withAlphaComponent(0.9),
+                .shadow: shadow(base: base)
+            ])
+            total.draw(at: CGPoint(x: margin, y: y))
+        }
+    }
+
     // 出さないと選んだ行は描かず、残った行を上に詰める
     private static func drawClipLabel(_ clip: WeeklyVlogClip, showsTimeOfDay: Bool, labels: VlogClipLabels, font: OverlayFont, in rect: CGRect) {
         let base = min(rect.width, rect.height)

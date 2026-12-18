@@ -125,7 +125,8 @@ final class StudyNotificationManager {
             if let date = calendar.date(from: year), date > now {
                 let yearContent = UNMutableNotificationContent()
                 yearContent.title = L10n.string("今年の勉強を1分の Vlog に")
-                yearContent.body = L10n.string("1年分のタイムラプスから、週ごとに1本ずつ選んでまとめます。")
+                // 3.0：日ごとにためた素材から作る（週ごとに1本選ぶやり方はやめた）
+                yearContent.body = L10n.string("1年分の撮った日を、1本の Vlog にまとめます。")
                 yearContent.sound = .default
                 try? await center.add(UNNotificationRequest(identifier: yearIdentifier, content: yearContent,
                                                             trigger: UNCalendarNotificationTrigger(dateMatching: year, repeats: false)))
