@@ -1,0 +1,175 @@
+name: Migration check
+
+# 前のバージョンで記録を作ってから、今のバージョンを上書きで入れて起動し、記録が残っているかを確かめる。
+# SwiftData のモデルに項目を足したとき（2.3 の isBreak など）、アップデートした人の記録が開けなくなっていないかを見る。
+# 実機も TestFlight も使わない。シミュレータで動かし、SwiftData のデータベース（SQLite）を直接読んで確かめる。
+#
+# 前のバージョンは from_ref で選ぶ（既定は 2.2 を main に入れたコミット）。新しく出したら、ここの既定を出したコミットにする。
+# CI のビルドは署名なしで iCloud の権限がないので、勉強仲間の CloudKit を使わないデモ表示（-StudyReelDemo）で起動する。
+# デモ表示は、記録が1件もないときだけサンプルの記録を入れる（2回目の起動では入れ直さないので、件数で比べられる）。
+on:
+  workflow_dispatch:
+    inputs:
+      from_ref:
+        description: "前のバージョンのコミット（既定は 2.2）"
+        required: false
+        default: ""
+  pull_request:
+    paths:
+      - "StudyTimerAndVideo/Models/**"
+      - "StudyTimerAndVideo/StudyTimerAndVideoApp.swift"
+      - "StudyTimerAndVideo/Utilities/DataMigrator.swift"
+      - ".github/workflows/migration-check.yml"
+
+concurrency:
+  group: migration-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # 2.2：受験期向け（#40）を main に入れたコミット
+  DEFAULT_FROM_REF: 5f0f3796e57a82aa8fe13332669f609d0e869ed7
+  BUNDLE_ID: com.ni.StudyTimerAndVideo
+
+jobs:
+  migrate:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Select Xcode
+        run: |
+          xcode=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1 || true)
+          if [ -z "$xcode" ]; then echo "::error::Xcode 26 が見つかりません"; exit 1; fi
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
+
+      - name: Check out the previous version
+        id: from
+        env:
+          INPUT_REF: ${{ github.event.inputs.from_ref }}
+        run: |
+          ref="${INPUT_REF:-$DEFAULT_FROM_REF}"
+          git worktree add previous "$ref"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "前のバージョン: $(git -C previous log --oneline -1)"
+
+      - name: Boot simulator
+        id: sim
+        timeout-minutes: 14
+        run: |
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)["devices"]
+          for name in ["iPhone 17 Pro", "iPhone 16 Pro", "iPhone 17", "iPhone 16"]:
+              for runtime, devices in data.items():
+                  if "iOS" in runtime:
+                      for d in devices:
+                          if d["name"] == name:
+                              print(d["udid"]); sys.exit()
+          ')
+          if [ -z "$udid" ]; then echo "::error::シミュレータが見つかりません"; xcrun simctl list devices available; exit 1; fi
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+          xcrun simctl erase "$udid" || true
+          for attempt in 1 2; do
+            xcrun simctl boot "$udid" || true
+            if perl -e "alarm 300; exec @ARGV" xcrun simctl bootstatus "$udid" -b; then break; fi
+            echo "boot timed out, retrying"
+            xcrun simctl shutdown "$udid" || true
+          done
+          xcrun simctl ui "$udid" appearance light
+
+      - name: Build the previous version
+        run: |
+          set -o pipefail
+          xcodebuild -project previous/StudyTimerAndVideo.xcodeproj -scheme StudyTimerAndVideo -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build-previous CODE_SIGNING_ALLOWED=NO \
+            build 2>&1 | tee build-previous.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" build-previous.log
+
+      - name: Build the current version
+        run: |
+          set -o pipefail
+          xcodebuild -project StudyTimerAndVideo.xcodeproj -scheme StudyTimerAndVideo -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build-current CODE_SIGNING_ALLOWED=NO \
+            build 2>&1 | tee build-current.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" build-current.log
+
+      - name: Make records with the previous version
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          mkdir -p shots
+          rm -f ~/Library/Logs/DiagnosticReports/StudyTimerAndVideo* || true
+          xcrun simctl install "$UDID" build-previous/Build/Products/Debug-iphonesimulator/StudyTimerAndVideo.app
+          xcrun simctl launch "$UDID" "$BUNDLE_ID" -StudyReelDemo
+          # デモの記録と動画を作り終えるまで待つ
+          sleep 40
+          xcrun simctl io "$UDID" screenshot shots/1-previous.png
+          xcrun simctl terminate "$UDID" "$BUNDLE_ID" || true
+          sleep 3
+          data=$(xcrun simctl get_app_container "$UDID" "$BUNDLE_ID" data)
+          store="$data/Library/Application Support/default.store"
+          if [ ! -f "$store" ]; then echo "::error::前のバージョンのデータベースが見つかりません"; find "$data/Library" -maxdepth 3; exit 1; fi
+          before=$(sqlite3 "$store" "select count(*) from ZSTUDYSESSION")
+          echo "前のバージョンの記録: $before 件"
+          if [ "$before" -lt 1 ]; then echo "::error::前のバージョンで記録が作られていません"; exit 1; fi
+          echo "BEFORE=$before" >> "$GITHUB_ENV"
+          sqlite3 "$store" "pragma table_info(ZSTUDYSESSION)" > columns-before.txt
+
+      - name: Update to the current version and open it
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          # 上書きで入れる（アプリのデータは残る。App Store のアップデートと同じ）
+          xcrun simctl install "$UDID" build-current/Build/Products/Debug-iphonesimulator/StudyTimerAndVideo.app
+          xcrun simctl launch "$UDID" "$BUNDLE_ID" -StudyReelDemo
+          sleep 25
+          xcrun simctl io "$UDID" screenshot shots/2-current.png
+          # 起動したまま動いているか（データベースを開けずに落ちていないか）
+          if ! xcrun simctl spawn "$UDID" launchctl list | grep -q "UIKitApplication:$BUNDLE_ID"; then
+            echo "::error::今のバージョンが起動後に落ちています"
+            echo "CRASHED=1" >> "$GITHUB_ENV"
+          fi
+          xcrun simctl terminate "$UDID" "$BUNDLE_ID" || true
+          sleep 3
+
+      - name: Check the records
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          data=$(xcrun simctl get_app_container "$UDID" "$BUNDLE_ID" data)
+          store="$data/Library/Application Support/default.store"
+          after=$(sqlite3 "$store" "select count(*) from ZSTUDYSESSION")
+          sqlite3 "$store" "pragma table_info(ZSTUDYSESSION)" > columns-after.txt
+          echo "前: $BEFORE 件 / 後: $after 件"
+          echo "足された項目:"; diff <(cut -d'|' -f2 columns-before.txt | sort) <(cut -d'|' -f2 columns-after.txt | sort) | grep '^>' || echo "（なし）"
+          failed=0
+          if [ "${CRASHED:-0}" = "1" ]; then failed=1; fi
+          if [ "$after" != "$BEFORE" ]; then echo "::error::記録の件数が変わりました（$BEFORE → $after）"; failed=1; fi
+          # 2.3 で足した項目。既存の記録はすべて「勉強の記録」（isBreak = 0）になっているはず
+          if grep -q "|ZISBREAK|" columns-after.txt; then
+            wrong=$(sqlite3 "$store" "select count(*) from ZSTUDYSESSION where ZISBREAK is null or ZISBREAK != 0")
+            echo "休憩になってしまった・空の記録: $wrong 件"
+            if [ "$wrong" != "0" ]; then echo "::error::既存の記録の isBreak が 0（勉強）になっていません"; failed=1; fi
+          fi
+          {
+            echo "### 移行の確認：$(git -C previous log --oneline -1 | cut -c1-60) → 今のバージョン"
+            echo "- 記録：前 $BEFORE 件 / 後 $after 件"
+            echo "- 起動後に落ちた：$([ "${CRASHED:-0}" = "1" ] && echo "はい" || echo "いいえ")"
+            echo "- 足された項目：$(diff <(cut -d'|' -f2 columns-before.txt | sort) <(cut -d'|' -f2 columns-after.txt | sort) | grep '^>' | cut -c3- | tr '\n' ' ')"
+          } >> "$GITHUB_STEP_SUMMARY"
+          ls ~/Library/Logs/DiagnosticReports/StudyTimerAndVideo* 2>/dev/null && cp ~/Library/Logs/DiagnosticReports/StudyTimerAndVideo* shots/ || true
+          exit $failed
+
+      - name: Upload screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: migration-check
+          path: |
+            shots
+            columns-*.txt
+            build-*.log
