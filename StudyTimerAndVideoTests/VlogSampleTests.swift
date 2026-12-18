@@ -8,7 +8,7 @@ import Testing
 // 書き出した動画と、かかった時間はアプリの Documents/vlog-samples に置く（CI がシミュレータから取り出す）
 @MainActor
 struct VlogSampleTests {
-    static var enabled: Bool { ProcessInfo.processInfo.environment["VLOG_SAMPLES"] == "1" }
+    nonisolated static var enabled: Bool { ProcessInfo.processInfo.environment["VLOG_SAMPLES"] == "1" }
 
     @Test(.enabled(if: VlogSampleTests.enabled), .timeLimit(.minutes(30)))
     func writeSamples() async throws {
