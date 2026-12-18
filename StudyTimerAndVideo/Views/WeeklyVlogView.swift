@@ -21,6 +21,8 @@ struct WeeklyVlogView: View {
         _week = State(initialValue: initialWeek)
     }
     @State private var orientation: WeeklyVlogOrientation = .portrait
+    // 3.0：向きの初期値は、その期間の記録に多い向き。自分で選んだあとは変えない
+    @State private var userPickedOrientation = false
     @State private var bgm: BGMTrack = .lofiStudy
     @State private var length: VlogLength = .auto
     @State private var progress: Double?
@@ -93,7 +95,12 @@ struct WeeklyVlogView: View {
             )) {
                 Button(L10n.string("OK"), role: .cancel) {}
             }
-            .onChange(of: week) { resetOutput() }
+            .onChange(of: week) {
+                resetOutput()
+                userPickedOrientation = false
+                suggestOrientation()
+            }
+            .onAppear { suggestOrientation() }
             .onChange(of: orientation) { resetOutput() }
             .onChange(of: bgm) { resetOutput() }
             .onChange(of: length) { resetOutput() }
@@ -142,7 +149,13 @@ struct WeeklyVlogView: View {
                     Text(L10n.string("向き"))
                         .font(ReelTheme.sans(12))
                         .foregroundColor(ReelTheme.secondary)
-                    Picker(L10n.string("向き"), selection: $orientation) {
+                    Picker(L10n.string("向き"), selection: Binding(
+                        get: { orientation },
+                        set: {
+                            userPickedOrientation = true
+                            orientation = $0
+                        }
+                    )) {
                         ForEach(WeeklyVlogOrientation.allCases) { item in
                             Text(item.title).tag(item)
                         }
@@ -412,6 +425,20 @@ struct WeeklyVlogView: View {
                         message = L10n.string("Vlogを作れませんでした。空き容量を確認してください。")
                     }
                 }
+            }
+        }
+    }
+
+    // その期間の記録に多い向きを、向きの初期値にする（サムネイルの大きさだけ読むので軽い）
+    private func suggestOrientation() {
+        guard !userPickedOrientation else { return }
+        let names = weekSessions.compactMap(\.thumbnailFileName)
+        Task.detached(priority: .userInitiated) {
+            let sizes = names.compactMap { MediaStore.imageSize(named: $0) }
+            guard !sizes.isEmpty else { return }
+            let suggested = WeeklyVlogMaker.majorityOrientation(sizes)
+            await MainActor.run {
+                if !userPickedOrientation { orientation = suggested }
             }
         }
     }

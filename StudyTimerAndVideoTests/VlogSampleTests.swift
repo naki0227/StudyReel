@@ -41,7 +41,9 @@ struct VlogSampleTests {
             for part in 0..<(index % 3 == 0 ? 2 : 1) {
                 let name = "vlog-sample-\(UUID().uuidString).mov"
                 let scenes = Array((DemoArt.scenes + DemoArt.scenes).dropFirst((index + part) % DemoArt.scenes.count).prefix(3))
-                guard DemoArt.writeVideo(to: MediaStore.url(for: name), scenes: scenes, mosaic: true) else { continue }
+                // 4日に1回は横向きで撮った記録（縦横が混ざったときの見え方を確かめる。縦の Vlog では切り抜かれる）
+                let size = index % 4 == 1 ? CGSize(width: 960, height: 540) : CGSize(width: 540, height: 960)
+                guard DemoArt.writeVideo(to: MediaStore.url(for: name), scenes: scenes, size: size, mosaic: true) else { continue }
                 names.append(name)
                 let date = calendar.date(bySettingHour: part == 0 ? 10 : 19, minute: 0, second: 0, of: day)!
                 sources.append(ReelSource(

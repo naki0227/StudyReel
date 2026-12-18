@@ -59,6 +59,18 @@ struct ReelMaterialsTests {
         #expect(WeeklyVlogMaker.wholeClipPlan(sourceDurations: [1, 1], length: 60) == [1, 1])
     }
 
+    // 縦横が混ざったとき：向きの初期値は多いほう。Vlog と向きが逆の動画は切り抜く（正方形に近いものはそのまま）
+    @Test func orientationRules() {
+        let portrait = CGSize(width: 1080, height: 1920)
+        let landscape = CGSize(width: 1920, height: 1080)
+        #expect(WeeklyVlogMaker.majorityOrientation([portrait, landscape, landscape]) == .landscape)
+        #expect(WeeklyVlogMaker.majorityOrientation([portrait, landscape]) == .portrait)
+        #expect(WeeklyVlogMaker.majorityOrientation([]) == .portrait)
+        #expect(WeeklyVlogMaker.isOtherOrientation(landscape, canvasSize: portrait))
+        #expect(!WeeklyVlogMaker.isOtherOrientation(portrait, canvasSize: portrait))
+        #expect(!WeeklyVlogMaker.isOtherOrientation(CGSize(width: 1000, height: 1050), canvasSize: portrait))
+    }
+
     // 実際の動画から素材を作る（AVFoundation で書けるか、コマ数と長さが合うか、消せるか）
     @Test func buildsMaterialFromVideo() async throws {
         let name = "reel-test-\(UUID().uuidString).mov"

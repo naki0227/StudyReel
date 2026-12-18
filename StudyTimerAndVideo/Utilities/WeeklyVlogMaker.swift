@@ -155,6 +155,9 @@ struct WeeklyVlogOptions {
     var usesWholeClips = false
     // 3.0：1年の Vlog は1日が数コマしかないので、左上には記録ごとではなく月と月の合計を出す（文字がちらつかないように）
     var labelsByMonth = false
+    // 3.0：Vlog と向きが違う動画（縦の Vlog に横の動画など）は、切り抜いて画面いっぱいにする。端は切れる
+    // （ぼかしの帯を入れると、縦横が混ざった日が続くときに画面がちらつくので。向きの初期値は多いほうに合わせる）
+    var fillsOtherOrientation = true
 }
 
 // Vlog の各クリップの左上に出すもの。選んだものは次回も使う
@@ -435,6 +438,7 @@ enum WeeklyVlogMaker {
                     sourceDuration: sourceDurations[index],
                     frames: frames,
                     canvasSize: canvasSize,
+                    fillsOtherOrientation: options.fillsOtherOrientation,
                     overlay: overlay,
                     append: append
                 )
@@ -457,6 +461,7 @@ enum WeeklyVlogMaker {
         sourceDuration: Double,
         frames: Int,
         canvasSize: CGSize,
+        fillsOtherOrientation: Bool,
         overlay: CIImage?,
         append: (CIImage, Int) throws -> Void
     ) async throws {
@@ -464,7 +469,9 @@ enum WeeklyVlogMaker {
         guard let track = try await asset.loadTracks(withMediaType: .video).first, sourceDuration > 0 else { return }
 
         func compose(_ source: CIImage) -> CIImage {
-            let frame = fitted(source, canvasSize: canvasSize)
+            let frame = fillsOtherOrientation && isOtherOrientation(source.extent.size, canvasSize: canvasSize)
+                ? filled(source, canvasSize: canvasSize)
+                : fitted(source, canvasSize: canvasSize)
             return overlay.map { $0.composited(over: frame) } ?? frame
         }
 
@@ -548,6 +555,29 @@ enum WeeklyVlogMaker {
             return foreground.cropped(to: bounds)
         }
         return foreground.composited(over: blurredBackground(source, canvasSize: canvasSize, darken: -0.12)).cropped(to: bounds)
+    }
+
+    // 縦と横が逆か（正方形に近いものは逆にしない）
+    static func isOtherOrientation(_ size: CGSize, canvasSize: CGSize) -> Bool {
+        guard size.width > 0, size.height > 0 else { return false }
+        let ratio = size.width / size.height
+        guard abs(ratio - 1) > 0.1 else { return false }
+        return (ratio > 1) != (canvasSize.width > canvasSize.height)
+    }
+
+    // 枠いっぱいに広げて、はみ出したところは切る（真ん中を残す）
+    private static func filled(_ source: CIImage, canvasSize: CGSize) -> CIImage {
+        let extent = source.extent
+        guard extent.width > 0, extent.height > 0 else { return source }
+        let scale = max(canvasSize.width / extent.width, canvasSize.height / extent.height)
+        return place(source, scale: scale, canvasSize: canvasSize).cropped(to: CGRect(origin: .zero, size: canvasSize))
+    }
+
+    // その期間に多い向き（同じ数なら縦）。動画の大きさの一覧から決める
+    static func majorityOrientation(_ sizes: [CGSize]) -> WeeklyVlogOrientation {
+        let landscape = sizes.filter { $0.width > $0.height * 1.1 }.count
+        let portrait = sizes.filter { $0.height > $0.width * 1.1 }.count
+        return landscape > portrait ? .landscape : .portrait
     }
 
     // ぼかしは小さく縮めてからかけて、計算を軽くする
