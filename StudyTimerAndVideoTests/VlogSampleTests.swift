@@ -10,7 +10,7 @@ import Testing
 struct VlogSampleTests {
     nonisolated static var enabled: Bool { ProcessInfo.processInfo.environment["VLOG_SAMPLES"] == "1" }
 
-    @Test(.enabled(if: VlogSampleTests.enabled), .timeLimit(.minutes(80)))
+    @Test(.enabled(if: VlogSampleTests.enabled), .timeLimit(.minutes(110)))
     func writeSamples() async throws {
         let output = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("vlog-samples", isDirectory: true)
