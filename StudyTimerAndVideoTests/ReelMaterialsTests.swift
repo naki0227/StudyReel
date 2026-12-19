@@ -56,6 +56,19 @@ struct ReelMaterialsTests {
                     day("2027-02-01", 50), day("2027-02-02", 700)]
         let picked = ReelPlanner.selectDays(days, available: 3, minPerDay: 1)
         #expect(picked.map(\.day) == ["2027-01-02", "2027-01-03", "2027-02-02"])
+
+        // 1年で80日撮った：1日あたり約1秒なので、年間用の素材（30コマ）を使う。元の動画は開かない
+        let original = URL(fileURLWithPath: "/tmp/original.mov")
+        let many = (0..<80).map { index -> ReelDay in
+            let date = Date(timeIntervalSince1970: 1_798_761_600 + Double(index) * 86_400 * 4)
+            let key = ReelMaterialPlan.dayKey(date)
+            let material = WeeklyVlogClip(videoURL: url, date: date, studySeconds: 3600, subject: "")
+            let source = WeeklyVlogClip(videoURL: original, date: date, studySeconds: 3600, subject: "")
+            return ReelDay(day: key, studySeconds: 3600, materialClips: [material], materialFrames: ReelTier.year.framesPerDay, originalClips: [source])
+        }
+        let year = ReelPlanner.plan(days: many, length: 90, minPerDay: 0.5)
+        #expect(year.clips.count == 80)
+        #expect(year.clips.allSatisfy { $0.videoURL == url })
     }
 
     @Test func sampleTimesAreInside() {
@@ -126,10 +139,10 @@ struct ReelMaterialsTests {
         #expect(again == week)
 
         let year = await ReelMaterialStore.shared.material(.year, day: day, sources: [source])
-        #expect(year?.items.first?.frames == 15)
+        #expect(year?.items.first?.frames == 30)
         if let year, let item = year.items.first {
             let duration = try await AVURLAsset(url: ReelMaterialStore.fileURL(.year, item: item, day: day)).load(.duration).seconds
-            #expect(abs(duration - 0.5) < 0.02)
+            #expect(abs(duration - 1) < 0.04)
         }
 
         // 元の動画を消しても、作った素材は使える
