@@ -1050,3 +1050,8 @@
 "区間の確認" = "Check sections";
 "これで合っている" = "Looks right";
 "直す" = "Edit";
+"%@年の Reel" = "Your %@ Reel";
+"%d日分" = "%d days";
+"撮った日がたまって、年末に1本の Reel になります" = "The days you film add up to one Reel at the end of the year";
+"撮った日がたまっています。年末に1本の Reel になります" = "Your filmed days are adding up. They become one Reel at the end of the year";
+"1年分の撮った日を、1本の Vlog にまとめます。" = "Turn every day you filmed this year into one vlog.";
