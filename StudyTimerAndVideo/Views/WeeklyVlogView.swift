@@ -358,11 +358,13 @@ struct WeeklyVlogView: View {
         // 今日は元の動画から。それ以外は日ごとの素材から（素材は日の記録が変わったときだけ作り直す）
         let todayClips = tier == nil ? WeeklyVlogMaker.clips(from: sessions, in: week) : []
         if tier == nil && todayClips.isEmpty { return }
-        let sourcesByDay: [String: [ReelSource]] = {
-            guard tier != nil, let interval = week.interval() else { return [:] }
-            let sources = sessions.filter { interval.contains($0.date) }.compactMap(ReelSource.init(session:))
-            return Dictionary(grouping: sources) { ReelMaterialPlan.dayKey($0.date) }
+        let periodSessions: [StudySession] = {
+            guard tier != nil, let interval = week.interval() else { return [] }
+            return sessions.filter { interval.contains($0.date) && !$0.isBreak }
         }()
+        let sourcesByDay = Dictionary(grouping: periodSessions.compactMap(ReelSource.init(session:))) { ReelMaterialPlan.dayKey($0.date) }
+        // 日が少ないうちは元の動画から作るので、元の動画も日ごとに
+        let originalsByDay = Dictionary(grouping: periodSessions.compactMap(WeeklyVlogClip.init(session:))) { ReelMaterialPlan.dayKey($0.date) }
         var options = WeeklyVlogOptions(
             orientation: orientation,
             bgm: bgm.isPro && !isPro ? .none : bgm,
@@ -374,8 +376,14 @@ struct WeeklyVlogView: View {
             showsTimeOfDay: week == .today,
             labels: VlogClipLabels(showsWhen: labelWhen, showsSubject: labelSubject, showsDuration: labelDuration, showsBreak: labelBreak)
         )
-        options.usesWholeClips = tier != nil
         options.labelsByMonth = tier == .year
+        options.showsDateBadge = tier == .year
+        if tier != nil {
+            // 合計は、その期間の勉強の記録すべてから（Vlog に入れない日の分も）
+            options.totalStudySeconds = periodSessions.reduce(0) { $0 + $1.duration }
+            options.monthStudySeconds = Dictionary(grouping: periodSessions) { WeeklyVlogMaker.monthKey($0.date) }
+                .mapValues { $0.reduce(0) { $0 + $1.duration } }
+        }
         // ユーザーが待っているので、裏で作っている素材づくりより先にする
         ReelMaterialPreparer.cancel()
         let finalOptions = options
@@ -385,23 +393,39 @@ struct WeeklyVlogView: View {
         makeTask = Task.detached(priority: .userInitiated) {
             do {
                 var clips = todayClips
+                var plan: [Double]?
                 // 素材を集める（作ってある日はすぐ。足りない日だけ作る）。進み具合の前半に数える
                 let share = tier == nil ? 0.0 : 0.35
                 if let tier {
-                    let days = sourcesByDay.keys.sorted()
-                    var materials: [ReelMaterialDay] = []
-                    for (index, day) in days.enumerated() {
+                    let keys = Set(sourcesByDay.keys).union(originalsByDay.keys).sorted()
+                    var days: [ReelDay] = []
+                    for (index, key) in keys.enumerated() {
                         try Task.checkCancellation()
-                        if let material = await ReelMaterialStore.shared.material(tier, day: day, sources: sourcesByDay[day] ?? []) {
-                            materials.append(material)
-                        }
-                        let value = share * Double(index + 1) / Double(max(days.count, 1))
+                        let material = await ReelMaterialStore.shared.material(tier, day: key, sources: sourcesByDay[key] ?? [])
+                        let originals = originalsByDay[key] ?? []
+                        let materialClips = material.map { WeeklyVlogMaker.clips(from: [$0]) } ?? []
+                        let study = max(
+                            originals.reduce(0) { $0 + $1.studySeconds },
+                            material?.items.reduce(0) { $0 + $1.studySeconds } ?? 0
+                        )
+                        days.append(ReelDay(
+                            day: key,
+                            studySeconds: study,
+                            materialClips: materialClips,
+                            materialFrames: material?.items.reduce(0) { $0 + $1.frames } ?? 0,
+                            originalClips: originals
+                        ))
+                        let value = share * Double(index + 1) / Double(max(keys.count, 1))
                         await MainActor.run { if progress != nil { progress = value } }
                     }
-                    clips = WeeklyVlogMaker.clips(from: materials)
+                    // 長さを決めて、日数で分ける（おまかせのときは期間ごとの長さ）
+                    let policy = ReelLengthPolicy.of(tier)
+                    let planned = ReelPlanner.plan(days: days, length: finalOptions.length ?? policy.target, minPerDay: policy.minPerDay)
+                    clips = planned.clips
+                    plan = planned.seconds
                 }
                 guard !clips.isEmpty else { throw WeeklyVlogError.noClips }
-                let url = try await WeeklyVlogMaker.make(clips: clips, options: finalOptions) { value in
+                let url = try await WeeklyVlogMaker.make(clips: clips, options: finalOptions, plan: plan) { value in
                     Task { @MainActor in
                         if progress != nil { progress = share + (1 - share) * value }
                     }

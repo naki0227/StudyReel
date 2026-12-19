@@ -27,6 +27,37 @@ struct ReelMaterialsTests {
         #expect(ReelMaterialPlan.revision([a, b]) != ReelMaterialPlan.revision([edited, b]))
     }
 
+    // 続いたコマ：真ん中あたりから1コマずつ。動画が短ければ全体から均等に
+    @Test func contiguousTimes() {
+        let times = ReelMaterialPlan.contiguousTimes(count: 3, duration: 10, frameRate: 10)
+        #expect(times.count == 3)
+        #expect(abs(times[1] - times[0] - 0.1) < 0.0001)
+        #expect(abs((times[0] + times[2]) / 2 - 5) < 0.06)
+        #expect(ReelMaterialPlan.contiguousTimes(count: 4, duration: 0.2, frameRate: 10) == ReelMaterialPlan.sampleTimes(count: 4, duration: 0.2))
+    }
+
+    // 長さを決めて日数で分ける。1日の最低を下回るときは、月ごとに偏らないよう勉強時間の長い日を選ぶ
+    @Test func plannerSplitsFixedLength() {
+        let url = URL(fileURLWithPath: "/tmp/x.mov")
+        func day(_ key: String, _ study: Int, frames: Int = 15, originals: Bool = true) -> ReelDay {
+            let date = ISO8601DateFormatter().date(from: "\(key)T12:00:00Z") ?? Date()
+            let clip = WeeklyVlogClip(videoURL: url, date: date, studySeconds: study, subject: "数学")
+            return ReelDay(day: key, studySeconds: study, materialClips: [clip], materialFrames: frames, originalClips: originals ? [clip] : [])
+        }
+        // 1日だけ：その日で全部
+        let one = ReelPlanner.plan(days: [day("2027-01-01", 3600)], length: 90, minPerDay: 0.5)
+        #expect(one.clips.count == 1)
+        #expect(abs(one.seconds.reduce(0, +) - (90 - WeeklyVlogMaker.titleSeconds)) < 0.001)
+        // 2日：半分ずつ
+        let two = ReelPlanner.plan(days: [day("2027-01-01", 3600), day("2027-01-02", 600)], length: 61.5, minPerDay: 0.5)
+        #expect(two.seconds == [30, 30])
+        // 最低 1秒・使える長さ 3秒に 6日 → 3日だけ。1月から2日、2月から1日（日数の割合）、勉強時間の長い日
+        let days = [day("2027-01-01", 100), day("2027-01-02", 900), day("2027-01-03", 500), day("2027-01-04", 300),
+                    day("2027-02-01", 50), day("2027-02-02", 700)]
+        let picked = ReelPlanner.selectDays(days, available: 3, minPerDay: 1)
+        #expect(picked.map(\.day) == ["2027-01-02", "2027-01-03", "2027-02-02"])
+    }
+
     @Test func sampleTimesAreInside() {
         let times = ReelMaterialPlan.sampleTimes(count: 4, duration: 8)
         #expect(times == [1, 3, 5, 7])
@@ -95,10 +126,10 @@ struct ReelMaterialsTests {
         #expect(again == week)
 
         let year = await ReelMaterialStore.shared.material(.year, day: day, sources: [source])
-        #expect(year?.items.first?.frames == 5)
+        #expect(year?.items.first?.frames == 15)
         if let year, let item = year.items.first {
             let duration = try await AVURLAsset(url: ReelMaterialStore.fileURL(.year, item: item, day: day)).load(.duration).seconds
-            #expect(abs(duration - 5.0 / 30.0) < 0.02)
+            #expect(abs(duration - 0.5) < 0.02)
         }
 
         // 元の動画を消しても、作った素材は使える

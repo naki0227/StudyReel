@@ -158,6 +158,11 @@ struct WeeklyVlogOptions {
     // 3.0：Vlog と向きが違う動画（縦の Vlog に横の動画など）は、切り抜いて画面いっぱいにする。端は切れる
     // （ぼかしの帯を入れると、縦横が混ざった日が続くときに画面がちらつくので。向きの初期値は多いほうに合わせる）
     var fillsOtherOrientation = true
+    // 3.0：1年の Vlog は、右上にめくれていく日付（カレンダーの札）を出す
+    var showsDateBadge = false
+    // 3.0：日を選んで入れるので、合計はクリップからではなく、その期間の記録から数えたものを使う
+    var totalStudySeconds: Int? = nil
+    var monthStudySeconds: [String: Int]? = nil
 }
 
 // Vlog の各クリップの左上に出すもの。選んだものは次回も使う
@@ -242,6 +247,7 @@ enum WeeklyVlogMaker {
     static func make(
         clips: [WeeklyVlogClip],
         options: WeeklyVlogOptions,
+        plan explicitPlan: [Double]? = nil,
         progress: @escaping @Sendable (Double) -> Void
     ) async throws -> URL {
         guard !clips.isEmpty else { throw WeeklyVlogError.noClips }
@@ -252,9 +258,11 @@ enum WeeklyVlogMaker {
             let seconds = (try? await asset.load(.duration))?.seconds ?? 0
             durations.append(seconds.isFinite ? seconds : 0)
         }
-        let plan = options.usesWholeClips
-            ? wholeClipPlan(sourceDurations: durations, length: options.length)
-            : allocate(clips: clips, sourceDurations: durations, length: options.length)
+        // 3.0：秒数を決めてあるとき（ReelPlanner）はそのまま使う。元の動画より長いときは、ゆっくり見せる
+        let plan = explicitPlan.map { planned in clips.indices.map { $0 < planned.count ? planned[$0] : 0 } }
+            ?? (options.usesWholeClips
+                ? wholeClipPlan(sourceDurations: durations, length: options.length)
+                : allocate(clips: clips, sourceDurations: durations, length: options.length))
         let total = titleSeconds + plan.reduce(0, +)
 
         let silentURL = FileManager.default.temporaryDirectory.appendingPathComponent("studyreel-week-\(UUID().uuidString).mp4")
@@ -393,7 +401,7 @@ enum WeeklyVlogMaker {
 
         do {
             // はじめの1.5秒：1本目の最初のコマをぼかした上にタイトル
-            let totalStudy = clips.filter { !$0.isBreak }.reduce(0) { $0 + $1.studySeconds }
+            let totalStudy = options.totalStudySeconds ?? clips.filter { !$0.isBreak }.reduce(0) { $0 + $1.studySeconds }
             let titleOverlay = textImage(canvasSize: canvasSize, options: options) { rect in
                 drawTitle(
                     headline: options.headline,
@@ -409,23 +417,29 @@ enum WeeklyVlogMaker {
 
             // 1年の Vlog は、月ごとの合計を左上に出す。同じ文字の絵は使い回す（365日ぶん描き直さない）
             let monthTotals: [String: Int] = options.labelsByMonth
-                ? Dictionary(grouping: clips, by: { monthKey($0.date) }).mapValues { $0.reduce(0) { $0 + $1.studySeconds } }
+                ? (options.monthStudySeconds ?? Dictionary(grouping: clips, by: { monthKey($0.date) }).mapValues { $0.reduce(0) { $0 + $1.studySeconds } })
                 : [:]
             var overlayCache: [String: CIImage?] = [:]
             for (index, clip) in clips.enumerated() {
                 // 四捨五入する（1コマの素材が 0 コマにならないように）
                 let frames = Int((plan[index] * Double(frameRate)).rounded())
                 guard frames > 0 else { continue }
-                let key = options.labelsByMonth ? monthKey(clip.date) : "\(index)"
+                // 日付の札を出すときは日ごと、月の合計だけなら月ごとに、文字の絵を使い回す
+                let key = options.showsDateBadge
+                    ? ReelMaterialPlan.dayKey(clip.date)
+                    : (options.labelsByMonth ? monthKey(clip.date) : "\(index)")
                 let overlay: CIImage?
                 if let cached = overlayCache[key] {
                     overlay = cached
                 } else {
                     overlay = textImage(canvasSize: canvasSize, options: options) { rect in
                         if options.labelsByMonth {
-                            drawMonthLabel(date: clip.date, study: monthTotals[key] ?? 0, labels: options.labels, font: options.font, in: rect)
+                            drawMonthLabel(date: clip.date, study: monthTotals[monthKey(clip.date)] ?? 0, labels: options.labels, font: options.font, in: rect)
                         } else {
                             drawClipLabel(clip, showsTimeOfDay: options.showsTimeOfDay, labels: options.labels, font: options.font, in: rect)
+                        }
+                        if options.showsDateBadge {
+                            drawDateBadge(date: clip.date, font: options.font, in: rect)
                         }
                         if let caption = options.caption {
                             drawCaption(caption, font: options.font, in: rect)
@@ -565,13 +579,23 @@ enum WeeklyVlogMaker {
         return (ratio > 1) != (canvasSize.width > canvasSize.height)
     }
 
-    // 枠いっぱいに広げて、はみ出したところは切る（真ん中を残す）
+    // 枠いっぱいに広げて、はみ出したところは切る。
+    // 上下を切るとき（縦の動画を横の Vlog に）は、手元と机が残るよう下寄りにする（顔は上のほうにあることが多い）。
+    // 左右を切るときは、手元が顔の右か左か分からないので真ん中
     private static func filled(_ source: CIImage, canvasSize: CGSize) -> CIImage {
         let extent = source.extent
         guard extent.width > 0, extent.height > 0 else { return source }
         let scale = max(canvasSize.width / extent.width, canvasSize.height / extent.height)
-        return place(source, scale: scale, canvasSize: canvasSize).cropped(to: CGRect(origin: .zero, size: canvasSize))
+        let scaled = source.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        let dx = (canvasSize.width - scaled.extent.width) / 2 - scaled.extent.minX
+        // CIImage は下が原点。はみ出す分（負）の 1/4 だけ下げる＝下から 3/4 を残すあたり
+        let overflowY = canvasSize.height - scaled.extent.height
+        let dy = overflowY * cropAnchorFromBottom - scaled.extent.minY
+        return scaled.transformed(by: CGAffineTransform(translationX: dx, y: dy)).cropped(to: CGRect(origin: .zero, size: canvasSize))
     }
+
+    // 上下を切るときに、どこを残すか（0 は下端に合わせる、0.5 は真ん中）
+    static let cropAnchorFromBottom: CGFloat = 0.2
 
     // その期間に多い向き（同じ数なら縦）。動画の大きさの一覧から決める
     static func majorityOrientation(_ sizes: [CGSize]) -> WeeklyVlogOrientation {
@@ -707,6 +731,52 @@ enum WeeklyVlogMaker {
         formatter.setLocalizedDateFormatFromTemplate("MMMM")
         return formatter
     }()
+
+    private static let badgeMonthFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = .autoupdatingCurrent
+        formatter.setLocalizedDateFormatFromTemplate("MMM")
+        return formatter
+    }()
+
+    // 右上の日付の札（カレンダーの1枚）。上に月、下に大きく日
+    private static func drawDateBadge(date: Date, font: OverlayFont, in rect: CGRect) {
+        let base = min(rect.width, rect.height)
+        let margin = base * 0.06
+        let width = base * 0.15
+        let top = rect.height > rect.width ? rect.height * 0.1 : margin
+        let header = width * 0.3
+        let box = CGRect(x: rect.width - margin - width, y: top, width: width, height: width * 1.05)
+        let path = UIBezierPath(roundedRect: box, cornerRadius: width * 0.14)
+        UIColor.white.withAlphaComponent(0.92).setFill()
+        path.fill()
+        // 上の帯（月）
+        let headerRect = CGRect(x: box.minX, y: box.minY, width: box.width, height: header)
+        UIGraphicsGetCurrentContext()?.saveGState()
+        path.addClip()
+        UIColor(red: 0.85, green: 0.33, blue: 0.31, alpha: 0.95).setFill()
+        UIBezierPath(rect: headerRect).fill()
+        UIGraphicsGetCurrentContext()?.restoreGState()
+
+        let center = NSMutableParagraphStyle()
+        center.alignment = .center
+        let month = NSAttributedString(string: badgeMonthFormatter.string(from: date), attributes: [
+            .font: font.uiFont(size: header * 0.62),
+            .foregroundColor: UIColor.white,
+            .paragraphStyle: center
+        ])
+        let monthHeight = month.boundingRect(with: headerRect.size, options: .usesLineFragmentOrigin, context: nil).height
+        month.draw(in: CGRect(x: headerRect.minX, y: headerRect.midY - monthHeight / 2, width: headerRect.width, height: monthHeight))
+
+        let day = NSAttributedString(string: "\(Calendar.current.component(.day, from: date))", attributes: [
+            .font: font.uiFont(size: width * 0.48),
+            .foregroundColor: UIColor(white: 0.15, alpha: 1),
+            .paragraphStyle: center
+        ])
+        let dayArea = CGRect(x: box.minX, y: headerRect.maxY, width: box.width, height: box.maxY - headerRect.maxY)
+        let dayHeight = day.boundingRect(with: dayArea.size, options: .usesLineFragmentOrigin, context: nil).height
+        day.draw(in: CGRect(x: dayArea.minX, y: dayArea.midY - dayHeight / 2, width: dayArea.width, height: dayHeight))
+    }
 
     // 1年の Vlog の左上：「1月」と、その月の勉強時間
     private static func drawMonthLabel(date: Date, study: Int, labels: VlogClipLabels, font: OverlayFont, in rect: CGRect) {

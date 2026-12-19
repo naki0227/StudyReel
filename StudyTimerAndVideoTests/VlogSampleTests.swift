@@ -10,7 +10,7 @@ import Testing
 struct VlogSampleTests {
     nonisolated static var enabled: Bool { ProcessInfo.processInfo.environment["VLOG_SAMPLES"] == "1" }
 
-    @Test(.enabled(if: VlogSampleTests.enabled), .timeLimit(.minutes(50)))
+    @Test(.enabled(if: VlogSampleTests.enabled), .timeLimit(.minutes(80)))
     func writeSamples() async throws {
         let output = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("vlog-samples", isDirectory: true)
@@ -70,9 +70,25 @@ struct VlogSampleTests {
         }
         let byDay = Dictionary(grouping: sources) { ReelMaterialPlan.dayKey($0.date) }
 
-        for week in [WeeklyVlogWeek.thisWeek, .thisMonth, .thisYear] {
+        // 元の動画（日が少ないうちは、こちらから作る）
+        let originalsByDay = Dictionary(grouping: sources.compactMap { source -> WeeklyVlogClip? in
+            guard let url = MediaStore.videoURL(named: source.videoFileName) else { return nil }
+            return WeeklyVlogClip(videoURL: url, date: source.date, studySeconds: source.studySeconds, subject: source.subject,
+                                  startedAt: source.startedAt, endedAt: source.endedAt)
+        }) { ReelMaterialPlan.dayKey($0.date) }
+
+        // 今週・今月・今年と、「今年の最初の1日だけ撮った」ときの今年（長さは CI の時間に合わせて30秒）
+        let runs: [(name: String, week: WeeklyVlogWeek, onlyFirstDay: Bool, length: Double?)] = [
+            ("thisWeek", .thisWeek, false, nil),
+            ("thisMonth", .thisMonth, false, nil),
+            ("thisYear", .thisYear, false, nil),
+            ("thisYear-1day", .thisYear, true, 30)
+        ]
+        for run in runs {
+            let week = run.week
             guard let tier = week.materialTier, let interval = week.interval() else { continue }
-            let keys = byDay.keys.filter { key in byDay[key]!.contains { interval.contains($0.date) } }.sorted()
+            var keys = byDay.keys.filter { key in byDay[key]!.contains { interval.contains($0.date) } }.sorted()
+            if run.onlyFirstDay { keys = Array(keys.prefix(1)) }
 
             // 1回目：素材を作る（裏で前もって作っていないとき）
             let buildStart = clock.now
@@ -87,7 +103,7 @@ struct VlogSampleTests {
                 }
             }
             let buildTime = clock.now - buildStart
-            log("\(week.rawValue): 素材を作った \(buildTime)")
+            log("\(run.name): 素材を作った \(buildTime)")
 
             // 2回目：作ってある素材を読むだけ（ふだんはこちら）
             let readStart = clock.now
@@ -96,28 +112,47 @@ struct VlogSampleTests {
             }
             let readTime = clock.now - readStart
 
+            let periodSources = keys.flatMap { byDay[$0] ?? [] }
+            let total = periodSources.reduce(0) { $0 + $1.studySeconds }
             var options = WeeklyVlogOptions(
-                orientation: .portrait,
+                orientation: WeeklyVlogMaker.majorityOrientation(periodSources.map { _ in CGSize(width: 540, height: 960) }),
                 bgm: .lofiStudy,
                 font: .defaultFont,
                 showsWatermark: true,
                 headline: week.headline,
-                caption: "\(week.title) \(WeeklyVlogMaker.durationText(materials.flatMap(\.items).reduce(0) { $0 + $1.studySeconds }))"
+                length: run.length,
+                caption: "\(week.title) \(WeeklyVlogMaker.durationText(total))"
             )
-            options.usesWholeClips = true
             options.labelsByMonth = tier == .year
-            let clips = WeeklyVlogMaker.clips(from: materials)
+            options.showsDateBadge = tier == .year
+            options.totalStudySeconds = total
+            options.monthStudySeconds = Dictionary(grouping: periodSources) { WeeklyVlogMaker.monthKey($0.date) }
+                .mapValues { $0.reduce(0) { $0 + $1.studySeconds } }
+            // アプリと同じ：日ごとの材料を揃えて、長さを決めて日数で分ける
+            let days = keys.map { key -> ReelDay in
+                let material = materials.first { $0.day == key }
+                return ReelDay(
+                    day: key,
+                    studySeconds: (byDay[key] ?? []).reduce(0) { $0 + $1.studySeconds },
+                    materialClips: material.map { WeeklyVlogMaker.clips(from: [$0]) } ?? [],
+                    materialFrames: material?.items.reduce(0) { $0 + $1.frames } ?? 0,
+                    originalClips: originalsByDay[key] ?? []
+                )
+            }
+            let policy = ReelLengthPolicy.of(tier)
+            let planned = ReelPlanner.plan(days: days, length: run.length ?? policy.target, minPerDay: policy.minPerDay)
+            let clips = planned.clips
             let renderStart = clock.now
-            let name = week.rawValue
+            let name = run.name
             // 進み具合は別スレッドから来るので、書き換える変数は持たない（10% ごとに出す）
-            let url = try await WeeklyVlogMaker.make(clips: clips, options: options) { value in
+            let url = try await WeeklyVlogMaker.make(clips: clips, options: options, plan: planned.seconds) { value in
                 let percent = Int(value * 100)
                 if percent % 10 == 0 {
                     print("VLOGSAMPLE   \(name) 書き出し \(percent)% \(clock.now - renderStart)")
                 }
             }
             let renderTime = clock.now - renderStart
-            let target = output.appendingPathComponent("\(week.rawValue).mp4")
+            let target = output.appendingPathComponent("\(run.name).mp4")
             try? FileManager.default.removeItem(at: target)
             try FileManager.default.moveItem(at: url, to: target)
             let duration = try await AVURLAsset(url: target).load(.duration).seconds
@@ -125,7 +160,8 @@ struct VlogSampleTests {
             let materialBytes = materials.flatMap { day in day.items.map { ReelMaterialStore.fileURL(tier, item: $0, day: day.day) } }
                 .compactMap { try? FileManager.default.attributesOfItem(atPath: $0.path)[.size] as? Int }
                 .reduce(0, +)
-            log("\(week.rawValue)（\(tier.rawValue)）: \(keys.count) 日・\(clips.count) 本 → \(String(format: "%.1f", duration)) 秒の動画（\(size / 1024) KB）")
+            let fromOriginals = clips.filter { $0.videoURL.path.contains("ReelMaterials") == false }.count
+            log("\(run.name)（\(tier.rawValue)）: \(keys.count) 日のうち \(Set(clips.map { ReelMaterialPlan.dayKey($0.date) }).count) 日・\(clips.count) 本（元の動画から \(fromOriginals) 本） → \(String(format: "%.1f", duration)) 秒の動画（\(size / 1024) KB）")
             log("  素材を作る \(buildTime) / 作ってある素材を読む \(readTime) / 書き出し \(renderTime) / 素材の合計 \(materialBytes / 1024) KB")
             #expect(duration > 1)
 

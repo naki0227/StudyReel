@@ -7,12 +7,13 @@ import Foundation
 //
 // Vlog を作るたびにアプリ内の動画を全部読み直すのをやめ、日ごとに短い素材を作っておく。
 // - 素材は「日」ごとに、その日の勉強の記録（休憩は除く）から決まったコマ数だけ取り出す
-//   週間用 120コマ（30fps で4秒）、月間用 30コマ（1秒）、年間用 5コマ
+//   週間用 120コマ（30fps で4秒）、月間用 60コマ（2秒）、年間用 15コマ（0.5秒）
+// - コマは、記録の真ん中あたりから「続けて」取る（間を空けて取ると場面が飛んで、何をしているか分からないので）
 // - 月間・年間は、週の素材からではなく日の素材から作る（週は月をまたぐので、月の区切りが合わない）
 // - 1日のコマは、その日の記録に勉強時間の割合で配る。記録ごとに1本の短い動画にする（縦横が混ざってもそのまま使える）
 // - 記録を足す・直す・消すと、その日の「版」（revision）が変わるので作り直す。元の動画が消えても、作った素材は残る
 // - 素材はモザイクをかけて書き出した動画（アプリ内に残したもの）から取る。素の映像は使わない
-// - 週間用は3週間で消す。月間用・年間用は残す（1年で月間用 約30MB、年間用 約5MB の見込み。CI で実測して見直す）
+// - 週間用は3週間で、月間用は約13か月で消す。年間用は残す（CI で実測して見直す）
 enum ReelTier: String, CaseIterable, Codable, Sendable {
     case week
     case month
@@ -24,23 +25,32 @@ enum ReelTier: String, CaseIterable, Codable, Sendable {
     var framesPerDay: Int {
         switch self {
         case .week: return 120
-        case .month: return 30
-        case .year: return 5
+        case .month: return 60
+        case .year: return 15
         }
     }
 
     // この日数より前の素材は消す。nil は消さない
     var keepDays: Int? {
-        self == .week ? 21 : nil
+        switch self {
+        case .week: return 21
+        case .month: return 400
+        case .year: return nil
+        }
+    }
+
+    // 版に混ぜる。コマ数や取り方を変えたら、前の素材を作り直させる
+    var recipe: String {
+        "\(rawValue)-\(framesPerDay)-contiguous-v2"
     }
 
     // 素材の大きさ（長い辺）。書き出す Vlog は 1080p なので、少し小さくして容量を抑える
     var maxDimension: CGFloat {
-        self == .year ? 960 : 1280
+        self == .week ? 1280 : 960
     }
 
     var bitRate: Int {
-        self == .year ? 1_500_000 : 2_500_000
+        self == .week ? 2_500_000 : 1_500_000
     }
 }
 
@@ -104,8 +114,8 @@ enum ReelMaterialPlan {
     }
 
     // その日の記録の版。記録・長さ・動画・教科のどれかが変われば変わる
-    static func revision(_ sources: [ReelSource]) -> String {
-        let text = sources
+    static func revision(_ sources: [ReelSource], recipe: String = "") -> String {
+        let text = recipe + "\n" + sources
             .sorted { $0.sessionID.uuidString < $1.sessionID.uuidString }
             .map { "\($0.sessionID.uuidString)|\($0.studySeconds)|\($0.videoFileName)|\($0.subject)" }
             .joined(separator: "\n")
@@ -144,6 +154,16 @@ enum ReelMaterialPlan {
         guard count > 0, duration > 0 else { return [] }
         let step = duration / Double(count)
         return (0..<count).map { (Double($0) + 0.5) * step }
+    }
+
+    // 真ん中あたりから、続いたコマの時刻（動画が短くて足りないときは、全体から均等に）
+    static func contiguousTimes(count: Int, duration: Double, frameRate: Double) -> [Double] {
+        guard count > 0, duration > 0 else { return [] }
+        let step = 1 / max(frameRate, 1)
+        let span = Double(count) * step
+        guard span < duration else { return sampleTimes(count: count, duration: duration) }
+        let start = (duration - span) / 2
+        return (0..<count).map { start + (Double($0) + 0.5) * step }
     }
 }
 
@@ -220,7 +240,7 @@ actor ReelMaterialStore {
             guard let existing else { return nil }
             return existing.filtered(keeping: Set(sources.map(\.sessionID)))
         }
-        let revision = ReelMaterialPlan.revision(usable)
+        let revision = ReelMaterialPlan.revision(usable, recipe: tier.recipe)
         if let existing, existing.revision == revision, existing.allFilesExist(tier: tier) {
             return existing
         }
@@ -323,12 +343,19 @@ actor ReelMaterialStore {
         let asset = AVURLAsset(url: source)
         let duration = (try? await asset.load(.duration))?.seconds ?? 0
         guard duration.isFinite, duration > 0 else { return 0 }
+        var sourceRate = 10.0
+        if let track = try? await asset.loadTracks(withMediaType: .video).first,
+           let rate = try? await track.load(.nominalFrameRate), rate > 0 {
+            sourceRate = Double(rate)
+        }
+        let times = ReelMaterialPlan.contiguousTimes(count: count, duration: duration, frameRate: sourceRate)
 
         let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true
         generator.maximumSize = CGSize(width: tier.maxDimension, height: tier.maxDimension)
-        // ぴったりの時刻でなくてよい（近くのキーフレームで読めるほうが速い）
-        let tolerance = CMTime(seconds: max(0.05, duration / Double(count) / 2), preferredTimescale: 600)
+        // 続いたコマを取るので、ずれは1コマの半分まで
+        let gap = times.count > 1 ? times[1] - times[0] : duration
+        let tolerance = CMTime(seconds: max(0.01, gap / 2), preferredTimescale: 600)
         generator.requestedTimeToleranceBefore = tolerance
         generator.requestedTimeToleranceAfter = tolerance
 
@@ -343,7 +370,7 @@ actor ReelMaterialStore {
             if writer?.status == .writing { writer?.cancelWriting() }
         }
 
-        for time in ReelMaterialPlan.sampleTimes(count: count, duration: duration) {
+        for time in times {
             try Task.checkCancellation()
             guard let image = try? await generator.image(at: CMTime(seconds: time, preferredTimescale: 600)).image else { continue }
             if writer == nil {
