@@ -13,6 +13,7 @@ import { StudySceneStill } from './StudyScene';
 import { MochiSheet } from './Mochi';
 import { Proto3, PROTO3_FRAMES } from './Proto3';
 import { Proto4, PROTO4_FRAMES } from './Proto4';
+import { Room3DTest } from './Room3D';
 
 // 縦 1080×1920・30fps。言語は --props '{"lang":"en"}' で切り替える
 export const Root: React.FC = () => (
@@ -50,6 +51,7 @@ export const Root: React.FC = () => (
   ))}
   {/* 広告の動きの試作（60fps）。ばねと等速の見比べ */}
   <Composition id="ProtoSpring" component={Proto} durationInFrames={PROTO_FRAMES} fps={60} width={1080} height={1920} defaultProps={{ physics: true }} />
+  <Composition id="Room3DTest" component={Room3DTest} durationInFrames={120} fps={60} width={1080} height={1920} />
   <Composition id="Proto4" component={Proto4} durationInFrames={PROTO4_FRAMES} fps={60} width={1080} height={1920} />
   <Composition id="Proto3" component={Proto3} durationInFrames={PROTO3_FRAMES} fps={60} width={1080} height={1920} />
   <Still id="MochiSheet" component={MochiSheet} width={1080} height={1920} />

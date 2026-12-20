@@ -222,6 +222,15 @@ scene.view_settings.exposure = -0.8
 scene.render.filepath = out
 scene.render.threads_mode = "AUTO"
 
+if out.endswith(".glb"):
+    # Three.js（Remotion）で描くために書き出す。光は Three.js 側で当てる
+    for o in list(bpy.data.objects):
+        if o.type in ("LIGHT", "CAMERA"):
+            bpy.data.objects.remove(o)
+    bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", export_apply=True)
+    print("EXPORTED", out)
+    raise SystemExit(0)
+
 start = time.time()
 bpy.ops.render.render(write_still=True)
 print(f"RENDER_SECONDS {time.time() - start:.1f} {scene.render.resolution_x}x{scene.render.resolution_y}")
