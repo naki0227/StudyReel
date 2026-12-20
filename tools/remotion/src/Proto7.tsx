@@ -244,7 +244,8 @@ const ShareSheet: React.FC = () => {
   // 「2h 25m」がホームの位置から、シートの数字の位置へ。途中で「2時間25分」の形に
   const fly = s(T.sheet + 4, 34, SNAPPY);
   const homeNum = { x: 54 + 100, y: HOME.today.y - 2, size: 70 };
-  const sheetNum = { x: 120, y: SHEET_TOP + 330, size: 160 };
+  // シートのカード（上端 SHEET_TOP + 260）の「今週の勉強」（カードの 150）の下に置く
+  const sheetNum = { x: 116, y: SHEET_TOP + 260 + 205, size: 160 };
   const weekT = s(T.week, 14, SNAPPY);
   const roll = easeOut(lin(frame, T.week, 50));
   const minutes = Math.round(mix(145, 345, roll));
