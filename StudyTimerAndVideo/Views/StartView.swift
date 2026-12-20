@@ -274,7 +274,7 @@ struct StartView: View {
                 updateTodayWidget()
                 // 保護者・塾に共有中の表示と、見守っている人の様子
                 await WatchCloud.shared.refresh()
-                // 日曜の夜の「今週の勉強」を、いまの記録で予約し直す
+                // 週の最後の日の夜の「今週の勉強」を、いまの記録で予約し直す
                 await StudyNotificationManager.shared.scheduleWeeklySummary(with: sessions, isPro: storeKit.isProUnlocked)
             }
             .sheet(isPresented: $showCalendar) {

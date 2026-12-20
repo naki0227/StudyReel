@@ -79,7 +79,8 @@ final class StudyNotificationManager {
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [pomodoroIdentifier])
     }
 
-    // MARK: - 毎週日曜の夜の「今週の勉強」と、年末の「今年の Vlog」
+    // MARK: - 週の最後の日の夜の「今週の勉強」と、年末の「今年の Vlog」
+    // 「今週」はホーム・統計と同じ端末の週（Calendar の weekOfYear。日本なら日〜土なので、土曜の夜に出す）
 
     static let weeklySummaryKey = "weekly_summary_enabled"
     private let weeklyIdentifier = "studyreel.weekly-summary"
@@ -99,15 +100,10 @@ final class StudyNotificationManager {
         let status = settings.authorizationStatus
         guard status == .authorized || status == .provisional || status == .ephemeral else { return }
 
-        var match = DateComponents()
-        match.weekday = 1
-        match.hour = 20
-        guard let fire = calendar.nextDate(after: now, matching: match, matchingPolicy: .nextTime),
-              let weekStart = calendar.date(byAdding: .day, value: -6, to: calendar.startOfDay(for: fire)),
-              let lastWeekStart = calendar.date(byAdding: .day, value: -7, to: weekStart) else { return }
-
-        let thisWeek = sessions.filter { $0.date >= weekStart && $0.date < fire }
-        let lastWeek = sessions.filter { $0.date >= lastWeekStart && $0.date < weekStart }
+        guard let window = WeeklySummaryWindow.next(after: now, calendar: calendar) else { return }
+        let fire = window.fire
+        let thisWeek = sessions.filter { window.thisWeek.contains($0.date) }
+        let lastWeek = sessions.filter { window.lastWeek.contains($0.date) }
         let content = UNMutableNotificationContent()
         content.title = L10n.string("今週の勉強")
         content.body = Self.weeklyBody(thisWeek: thisWeek, lastWeek: lastWeek, isPro: isPro, calendar: calendar)
@@ -179,5 +175,29 @@ final class StudyNotificationManager {
         @unknown default:
             return false
         }
+    }
+}
+
+// 週の振り返りを出す日時と、数える週。週の区切りはホーム・統計と同じ端末の週（Calendar の weekOfYear）
+// 出すのはその週の最後の日の20時（日本のように日曜はじまりなら土曜、月曜はじまりなら日曜）。過ぎていたら次の週
+struct WeeklySummaryWindow: Equatable {
+    static let hour = 20
+
+    let fire: Date
+    let thisWeek: DateInterval
+    let lastWeek: DateInterval
+
+    static func next(after now: Date, calendar: Calendar = .current) -> WeeklySummaryWindow? {
+        guard let week = calendar.dateInterval(of: .weekOfYear, for: now) else { return nil }
+        if let window = make(week: week, calendar: calendar), window.fire > now { return window }
+        guard let nextWeek = calendar.dateInterval(of: .weekOfYear, for: week.end) else { return nil }
+        return make(week: nextWeek, calendar: calendar)
+    }
+
+    private static func make(week: DateInterval, calendar: Calendar) -> WeeklySummaryWindow? {
+        guard let lastDay = calendar.date(byAdding: .day, value: -1, to: week.end),
+              let fire = calendar.date(bySettingHour: hour, minute: 0, second: 0, of: lastDay),
+              let lastWeekStart = calendar.date(byAdding: .weekOfYear, value: -1, to: week.start) else { return nil }
+        return WeeklySummaryWindow(fire: fire, thisWeek: week, lastWeek: DateInterval(start: lastWeekStart, end: week.start))
     }
 }

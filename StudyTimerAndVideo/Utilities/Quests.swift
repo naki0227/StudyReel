@@ -78,7 +78,7 @@ enum QuestBook {
                       gems: 10, action: .materials, met: state.materialCount > 0),
                 quest("firstVideo", L10n.string("タイムラプスを1本保存する"), L10n.string("顔はモザイクで隠せます。"),
                       gems: 10, action: .newSession, met: state.hasVideo),
-                quest("streak3", L10n.string("3日続けて記録する"), L10n.string("週に1日休んでも、続いたことになります。"),
+                quest("streak3", L10n.string("3日続けて記録する"), L10n.string("今日まだでも、昨日まで続いていれば途切れません。"),
                       gems: 10, action: .newSession, met: state.streak >= 3),
             ],
             [

@@ -1,27 +1,32 @@
 import Foundation
 
-// 勉強した日の数え方。連続日数は、7日に1日までの休みなら途切れないことにする
-// （途切れたことを強く見せると続かなくなるため。docs/research/science.md）
+// 勉強した日の数え方。連続日数は「1日も休まない」で数える（3.0 から。ホーム・クエスト・勉強仲間・年の草で同じ数え方にする）
+// 数え方はここだけに置いて、ほかはこれを呼ぶ
 enum StudyStreak {
-    // 今日まだ勉強していなくても、昨日まで続いていれば連続とみなす。数えるのは勉強した日だけ
+    // 今日まだ勉強していなくても、昨日まで続いていれば連続とみなす（今日が終わるまでは途切れない）。数えるのは勉強した日だけ
     static func count(days: Set<Date>, now: Date = Date(), calendar: Calendar = .current) -> Int {
         let today = calendar.startOfDay(for: now)
         var day = days.contains(today) ? today : (calendar.date(byAdding: .day, value: -1, to: today) ?? today)
         var streak = 0
-        var lastRest: Date?
-        while true {
-            if days.contains(day) {
-                streak += 1
-            } else {
-                // 休みは1日だけ。前の日に勉強していて、直近7日に休みを使っていないとき
-                guard let previous = calendar.date(byAdding: .day, value: -1, to: day), days.contains(previous) else { break }
-                if let lastRest, let gap = calendar.dateComponents([.day], from: day, to: lastRest).day, gap < 7 { break }
-                lastRest = day
-            }
-            guard let next = calendar.date(byAdding: .day, value: -1, to: day) else { break }
-            day = next
+        while days.contains(day) {
+            streak += 1
+            guard let previous = calendar.date(byAdding: .day, value: -1, to: day) else { break }
+            day = previous
         }
         return streak
+    }
+
+    // いちばん長く続いた日数。start から end の手前までの日で数える（年の草の「いちばん長く続いたのは」）
+    static func longest(days: Set<Date>, from start: Date, to end: Date, calendar: Calendar = .current) -> Int {
+        var longest = 0
+        var run = 0
+        var day = calendar.startOfDay(for: start)
+        while day < end {
+            run = days.contains(day) ? run + 1 : 0
+            longest = max(longest, run)
+            day = calendar.date(byAdding: .day, value: 1, to: day) ?? end
+        }
+        return longest
     }
 
     // しばらく休んでいたあと、まだ今日を始めていなければ、休んでいた日数を返す（3日以上）
@@ -55,15 +60,7 @@ struct StudyYear {
         totalSeconds = seconds.values.reduce(0, +)
         studyDays = seconds.count
 
-        var longest = 0
-        var run = 0
-        var day = start
-        while day < end {
-            run = seconds[day] != nil ? run + 1 : 0
-            longest = max(longest, run)
-            day = calendar.date(byAdding: .day, value: 1, to: day) ?? end
-        }
-        longestStreak = longest
+        longestStreak = StudyStreak.longest(days: Set(seconds.keys), from: start, to: end, calendar: calendar)
     }
 
     // 濃さは時間で決める（いちばん長い日に合わせると、ほかが薄くなるので）
