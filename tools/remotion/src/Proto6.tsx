@@ -88,7 +88,7 @@ export const Proto6: React.FC = () => {
   const frame = useCurrentFrame();
   return (
     <AbsoluteFill style={{ background: UI.paper, overflow: 'hidden' }}>
-      {frame < T.buddies + 10 && <Recording />}
+      {frame < T.buddies && <Recording />}
       {frame >= T.dive && frame < T.goal + 30 && <Buddies />}
       {frame >= T.stretch && frame < T.share + 30 && <Goal />}
       {frame >= T.toNumber && frame < T.vlog + 20 && <Share />}
@@ -153,7 +153,7 @@ const Buddies: React.FC = () => {
   const full: Rect = { x: -40, y: -40, w: W + 80, h: H + 80 };
   const icon = mixRect(full, AVATAR, shrink);
   const radius = mix(0, AVATAR.w / 2, shrink);
-  const color = shrink < 0.3 ? '#E7C8B4' : UI.soft;
+  const color = shrink < 0.3 ? '#E7C8B4' : '#CFE0F0';
   const card = s(T.buddies + 10, 28, SOFT);
   const row2 = s(T.buddies + 26, 22, SNAPPY);
   const stamp = s(T.stamp, 26, BOUNCY);
@@ -164,7 +164,7 @@ const Buddies: React.FC = () => {
   const stampRect = mixRect(STAMP, GOAL_BAR, stretch);
   return (
     <AbsoluteFill>
-      {frame < T.buddies + 4 && <div style={{ position: 'absolute', inset: 0, background: '#E7C8B4', opacity: fill }} />}
+      {frame < T.buddies + 12 && <div style={{ position: 'absolute', inset: 0, background: '#E7C8B4', opacity: fill * (1 - lin(frame, T.buddies, 10)) }} />}
       <div style={{ position: 'absolute', inset: 0, transform: `translateY(${drop * 900}px) rotate(${drop * 6}deg)`, opacity: 1 - drop }}>
         <Card3D rect={BUDDY_CARD} tiltX={mix(12, 4, card)} tiltY={-6 + 3 * Math.sin(frame / 60)} opacity={card} style={{ transformOrigin: '50% 0%' }}>
           <div style={{ position: 'absolute', left: 70, top: 50, fontFamily: UI_SERIF, fontStyle: 'italic', fontSize: 44, color: UI.sub }}>studying now ✦</div>
