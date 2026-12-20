@@ -220,7 +220,7 @@ with tempfile.TemporaryDirectory() as tmp:
     # BGM：0.3 秒で入って、最後の 1.6 秒で消える。効果音より少し下げる。全体は SNS 向けに -14 LUFS
     fade_out_start = DURATION - 1.6
     filt = (
-        f"[0:a]atrim=0:{DURATION},afade=t=in:d=0.3,afade=t=out:st={fade_out_start}:d=1.6,volume=0.55[bgm];"
+        f"[0:a]atrim=0:{DURATION},afade=t=in:d=0.3,afade=t=out:st={fade_out_start}:d=1.6,volume=0.28[bgm];"
         f"[1:a]volume=0.9[sfx];"
         f"[bgm][sfx]amix=inputs=2:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11,atrim=0:{DURATION}[out]"
     )
