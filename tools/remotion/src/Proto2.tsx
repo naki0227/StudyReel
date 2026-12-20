@@ -1,16 +1,17 @@
 import React from 'react';
 import { AbsoluteFill, Img, OffthreadVideo, Sequence, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { CameraMotionBlur } from '@remotion/motion-blur';
-import { LATIN, useAdFonts } from './adFonts';
+import { LATIN, SERIF, SERIF_JA, useAdFonts } from './adFonts';
 
 // 広告の動きの試作2（縦 1080×1920・60fps）。試作1へのダメ出しを入れたもの：
 // - 緩急：「加速して、加速して、バーン」。止まっている所を作らず、次の山へ向けて勢いをためる
 // - カードは最後に残る6枚よりずっと多く下から流し、減速して6枚がピタッと止まる。少し間を置いて、1枚がファっと広がる
-// - 日付は加速しながらめくれていき、その勢いのまま「365」がバーンと入る
+// - 日付は加速しながらめくれていき、その勢いのままカメラが大きく引いて、その日が「1年の草」の1マスだったと分かる
+//   （最初は「365」がバーンと入る形にしたが、暗い背景とフラッシュ・揺れはアプリの雰囲気に合わなかった）
 // 流れ：赤い丸 → 録画ボタン（カメラが引く）→ 押す → 時間が加速 → 画面がカードになって上へはじかれる
-//       → カードが下から大量に流れて6枚で止まる → 1枚が全画面に → 日付が加速 → 365
+//       → カードが下から大量に流れて6枚で止まる → 1枚が全画面に → 日付が加速 → 引いて1年の草 → ONE YEAR. ONE REEL. → ロゴ
 
-export const PROTO2_FRAMES = 540;
+export const PROTO2_FRAMES = 820;
 
 const RED = '#E8463A';
 const INK = '#2E3A46';
@@ -22,7 +23,6 @@ type Feel = { damping: number; stiffness: number; mass: number };
 const SNAPPY: Feel = { damping: 13, stiffness: 180, mass: 0.8 };  // 軽い物：きびきび、少し弾む
 const HEAVY: Feel = { damping: 24, stiffness: 80, mass: 1.5 };    // カメラ：重く動き出して、静かに止まる
 const SOFT: Feel = { damping: 30, stiffness: 110, mass: 1 };      // 行き過ぎない（ファっと広がる）
-const SLAM: Feel = { damping: 9, stiffness: 260, mass: 0.7 };     // 大きく行き過ぎて、すぐ収まる（バーン）
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -89,6 +89,7 @@ const FLIP_TIMES: { at: number; day: number }[] = (() => {
   const n = result.length;
   return result.map((r, i) => ({ at: r.at, day: Math.round(364 * Math.pow(i / (n - 1), 2.2)) }));
 })();
+// めくれ終わり。ここから引く
 const SLAM_AT = FLIP_TIMES[FLIP_TIMES.length - 1].at + 4;
 
 const dayLabel = (dayOfYear: number) => {
@@ -226,6 +227,26 @@ const CardStream: React.FC = () => {
   );
 };
 
+// ---- 1年の草：365日のマス（縦長の小さな Reel）。最後にカメラが引くと、その日がこの中の1マスだったと分かる ----
+// マスは「動画と同じ大きさ（1080×1920）」で並べて、カメラ（全体の倍率）を小さくしていく。小さな物を拡大するとぼやけるため
+const GRID_COLS = 19;
+const GRID_GAP = 168;
+const CELL_SCALE = 45 / W;                       // 引ききったときのマスの幅は 45px
+const GRID_W = (GRID_COLS * W + (GRID_COLS - 1) * GRID_GAP) * CELL_SCALE;
+const GRID_ROWS = Math.ceil(365 / GRID_COLS);
+const GRID_H = (GRID_ROWS * H + (GRID_ROWS - 1) * GRID_GAP) * CELL_SCALE;
+const GRID_X = (W - GRID_W) / 2;
+const GRID_Y = (H - GRID_H) / 2;
+const cellOrigin = (day: number) => ({ x: (day % GRID_COLS) * (W + GRID_GAP), y: Math.floor(day / GRID_COLS) * (H + GRID_GAP) });
+// 撮った日（7割くらい）。決まった並びにする
+const studied = (day: number) => ((day * 7919) % 100) < 72;
+const TARGET_DAY = (() => {
+  const d = new Date(2026, 10, 20 + CHOSEN);
+  return Math.round((d.getTime() - new Date(2026, 0, 1).getTime()) / 86400000);
+})();
+
+const SKY = 'rgba(158,195,226,';   // アプリの空色（ThemeColor.sky）
+
 // Sequence の中なので frame は 0 から（全体の 300 から）
 const Finale: React.FC = () => {
   const frame = useCurrentFrame();
@@ -234,59 +255,111 @@ const Finale: React.FC = () => {
   // ファっと：行き過ぎない、重めのばね。広がりながら少し明るくなる
   const expand = s(0, 50, SOFT);
   const spot = finalSpot(CHOSEN);
-  // CardStream と同じ傾き（止まったあとは 0）。位置は止まった所から
   const x = mix(spot.x, 0, expand);
   const y = mix(spot.y, 0, expand);
   const w = mix(CARD_W, W, expand);
   const h = mix(CARD_H, H, expand);
   const bloom = Math.sin(Math.PI * clamp01(expand)) * 0.18;
 
-  // 日付のめくれ
+  // 日付のめくれ（だんだん速く）
   const flipIndex = FLIP_TIMES.reduce((acc, f, i) => (global >= f.at ? i : acc), -1);
   const flip = flipIndex >= 0 ? FLIP_TIMES[flipIndex] : null;
   const sinceFlip = flip ? global - flip.at : 0;
-  const counting = flipIndex >= 0 && global < SLAM_AT;
-  // めくれるたびに背景の写真も替える（加速して見える）
+  const released = global >= SLAM_AT;
+  const counting = flipIndex >= 0 && !released;
   const photo = flip ? PHOTOS[flipIndex % PHOTOS.length] : null;
 
-  // バーン
-  const slam = s(SLAM_AT - 300, 40, SLAM);
-  const afterSlam = global >= SLAM_AT;
-  const flash = afterSlam ? Math.max(0, 1 - (global - SLAM_AT) / 12) : 0;
-  const shakeT = global - SLAM_AT;
-  const shake = afterSlam && shakeT < 18 ? (1 - shakeT / 18) * 18 : 0;
-  const shakeX = shake * Math.sin(shakeT * 2.7);
-  const shakeY = shake * Math.cos(shakeT * 3.3);
+  // 引き：めくれの勢いのまま、速く引き始めて、だんだんゆっくり止まる（easeOut。行き過ぎない）。大きさは対数で
+  const pull = easeOut(lin(global, SLAM_AT, 110));
+  const drift = 1 + 0.004 * Math.sin(global / 45) * pull;
+  const scale = Math.exp(mix(0, Math.log(CELL_SCALE), pull)) * drift;
+  const origin = cellOrigin(TARGET_DAY);
+  const endX = GRID_X + origin.x * CELL_SCALE;
+  const endY = GRID_Y + origin.y * CELL_SCALE;
+  const tx = mix(0, endX, pull) - origin.x * scale;
+  const ty = mix(0, endY, pull) - origin.y * scale;
+  const cellRadius = mix(0, 9 / CELL_SCALE, pull);
+
+  // 引ききったら、紙の白をうっすら重ねて言葉を出す。そのあとロゴ（アプリと同じ見た目）
+  const veil = s(SLAM_AT - 300 + 104, 40, SOFT);
+  const line1 = s(SLAM_AT - 300 + 116, 36, SOFT);
+  const line2 = s(SLAM_AT - 300 + 128, 36, SOFT);
+  const LOGO_AT = SLAM_AT - 300 + 230;
+  const wordsOut = s(LOGO_AT - 14, 30, SOFT);
+  const logo = s(LOGO_AT, 44, SOFT);
+  const tagline = s(LOGO_AT + 14, 44, SOFT);
 
   return (
-    <AbsoluteFill style={{ transform: `translate(${shakeX}px, ${shakeY}px)` }}>
-      <div
-        style={{
-          position: 'absolute',
-          left: x,
-          top: y,
-          width: w,
-          height: h,
-          borderRadius: mix(36, 0, expand),
-          overflow: 'hidden',
-          backgroundColor: INK,
-          transform: `rotateZ(${spot.rotate * (1 - expand)}deg)`,
-        }}
-      >
-        {photo && counting ? (
-          <Img src={staticFile(photo)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-        ) : (
-          <OffthreadVideo src={staticFile('assets/study-timelapse-mosaic.mp4')} muted startFrom={90} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-        )}
-        <AbsoluteFill style={{ backgroundColor: 'white', opacity: bloom }} />
-        {afterSlam && <AbsoluteFill style={{ backgroundColor: INK, opacity: 0.45 * slam }} />}
-        {/* 左上：その日 */}
-        {!afterSlam && (
+    <AbsoluteFill>
+      {!released && (
+        <div
+          style={{
+            position: 'absolute',
+            left: x,
+            top: y,
+            width: w,
+            height: h,
+            borderRadius: mix(36, 0, expand),
+            overflow: 'hidden',
+            backgroundColor: INK,
+            transform: `rotateZ(${spot.rotate * (1 - expand)}deg)`,
+          }}
+        >
+          {photo && counting ? (
+            <Img src={staticFile(photo)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          ) : (
+            <OffthreadVideo src={staticFile('assets/study-timelapse-mosaic.mp4')} muted startFrom={90} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          )}
+          <AbsoluteFill style={{ backgroundColor: 'white', opacity: bloom }} />
           <div style={{ position: 'absolute', left: mix(28, 64, expand), top: mix(24, 150, expand), color: 'white', fontSize: mix(46, 76, expand), textShadow: '0 3px 14px rgba(0,0,0,0.35)' }}>
             {cardDate(CHOSEN)}
           </div>
-        )}
-      </div>
+        </div>
+      )}
+
+      {/* 1年の草 */}
+      {released && (
+        <AbsoluteFill style={{ backgroundColor: PAPER }}>
+          <div style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', transform: `translate(${tx}px, ${ty}px) scale(${scale})` }}>
+            {Array.from({ length: 365 }, (_, day) => {
+              const o = cellOrigin(day);
+              // 画面の外のマスは描かない
+              const sx = tx + o.x * scale;
+              const sy = ty + o.y * scale;
+              if (sx > W || sy > H || sx + W * scale < 0 || sy + H * scale < 0) return null;
+              const isTarget = day === TARGET_DAY;
+              const has = isTarget || studied(day);
+              return (
+                <div key={day} style={{ position: 'absolute', left: o.x, top: o.y, width: W, height: H, borderRadius: cellRadius, overflow: 'hidden', backgroundColor: has ? INK : '#E3E9EF' }}>
+                  {isTarget ? (
+                    <OffthreadVideo src={staticFile('assets/study-timelapse-mosaic.mp4')} muted startFrom={90 + (SLAM_AT - 300)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  ) : has ? (
+                    <>
+                      <Img src={staticFile(PHOTOS[day % PHOTOS.length])} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      {/* 勉強した量で空色の濃さを変える（アプリの草と同じ考え） */}
+                      <AbsoluteFill style={{ backgroundColor: `${SKY}${0.15 + ((day * 31) % 5) * 0.09})` }} />
+                    </>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* 言葉とロゴ */}
+          <AbsoluteFill style={{ backgroundColor: PAPER, opacity: 0.88 * veil }} />
+          <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center', opacity: 1 - wordsOut, transform: `translateY(${-60 * wordsOut}px)` }}>
+            <div style={{ color: INK, fontSize: 230, lineHeight: 1.02, opacity: line1, transform: `translateY(${(1 - line1) * 50}px)` }}>ONE YEAR.</div>
+            <div style={{ color: INK, fontSize: 230, lineHeight: 1.02, opacity: line2, transform: `translateY(${(1 - line2) * 50}px)` }}>ONE REEL.</div>
+          </AbsoluteFill>
+          <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center', opacity: logo, transform: `translateY(${(1 - logo) * 40}px)` }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 26 }}>
+              <div style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: RED, transform: `scale(${logo})` }} />
+              <div style={{ color: INK, fontSize: 132, fontFamily: SERIF, fontWeight: 600, letterSpacing: 1 }}>StudyReel</div>
+            </div>
+            <div style={{ color: '#8E9AA6', fontSize: 46, fontFamily: SERIF_JA, marginTop: 26, opacity: tagline, transform: `translateY(${(1 - tagline) * 20}px)` }}>1年の勉強を、1本の Reel に。</div>
+          </AbsoluteFill>
+        </AbsoluteFill>
+      )}
 
       {/* 右上：日付が加速してめくれる */}
       {counting && flip && (
@@ -294,15 +367,6 @@ const Finale: React.FC = () => {
           {dayLabel(flip.day)}
         </div>
       )}
-
-      {/* 365 */}
-      {afterSlam && (
-        <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center' }}>
-          <div style={{ color: 'white', fontSize: 560, letterSpacing: -4, lineHeight: 1, transform: `scale(${mix(2.4, 1, slam)})`, textShadow: '0 10px 60px rgba(0,0,0,0.35)' }}>365</div>
-          <div style={{ color: 'white', fontSize: 64, letterSpacing: 8, marginTop: 10, opacity: s(SLAM_AT - 300 + 14, 30, SOFT), transform: `translateY(${(1 - s(SLAM_AT - 300 + 14, 30, SOFT)) * 30}px)` }}>DAYS, ONE REEL</div>
-        </AbsoluteFill>
-      )}
-      <AbsoluteFill style={{ backgroundColor: 'white', opacity: flash }} />
     </AbsoluteFill>
   );
 };
