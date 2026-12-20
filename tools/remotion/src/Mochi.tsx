@@ -72,8 +72,8 @@ export const Mochi: React.FC<{ pose: MochiPose; blink?: boolean; id?: string; hi
         {/* 頭の録画の赤い丸と、小さな光 */}
         {!hideDot && (
           <>
-            <circle cx={300} cy={168} r={26} fill={RED} />
-            <circle cx={292} cy={160} r={7} fill="#F59A92" />
+            <circle cx={300} cy={184} r={26} fill={RED} />
+            <circle cx={292} cy={176} r={7} fill="#F59A92" />
           </>
         )}
         {/* ほっぺ */}
