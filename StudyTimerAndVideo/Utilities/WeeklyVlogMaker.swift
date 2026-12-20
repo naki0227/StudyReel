@@ -158,7 +158,7 @@ struct WeeklyVlogOptions {
     // 3.0：Vlog と向きが違う動画（縦の Vlog に横の動画など）は、切り抜いて画面いっぱいにする。端は切れる
     // （ぼかしの帯を入れると、縦横が混ざった日が続くときに画面がちらつくので。向きの初期値は多いほうに合わせる）
     var fillsOtherOrientation = true
-    // 3.0：1年の Vlog は、右上にめくれていく日付（カレンダーの札）を出す
+    // 3.0：1年の Vlog は、右上に日付（「5/7」）を出す。日が変わるたびに変わる
     var showsDateBadge = false
     // 3.0：日を選んで入れるので、合計はクリップからではなく、その期間の記録から数えたものを使う
     var totalStudySeconds: Int? = nil
@@ -740,50 +740,29 @@ enum WeeklyVlogMaker {
         return formatter
     }()
 
-    private static let badgeMonthFormatter: DateFormatter = {
+    // 「5/7」（言語に合わせた月と日の数字。英語でも 5/7）
+    private static let badgeDateFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = .autoupdatingCurrent
-        formatter.setLocalizedDateFormatFromTemplate("MMM")
+        formatter.setLocalizedDateFormatFromTemplate("Md")
         return formatter
     }()
 
     // 右上の日付の札（カレンダーの1枚）。上に月、下に大きく日
+    // 1年の Vlog の右上の日付（「5/7」）。左上の月と同じ白い文字にそろえる（赤と白のカレンダーの札は映像に合わなかった）
     private static func drawDateBadge(date: Date, font: OverlayFont, in rect: CGRect) {
         let base = min(rect.width, rect.height)
         let margin = base * 0.06
-        let width = base * 0.15
+        let size = base * 0.05
         let top = rect.height > rect.width ? rect.height * 0.1 : margin
-        let header = width * 0.3
-        let box = CGRect(x: rect.width - margin - width, y: top, width: width, height: width * 1.05)
-        let path = UIBezierPath(roundedRect: box, cornerRadius: width * 0.14)
-        UIColor.white.withAlphaComponent(0.92).setFill()
-        path.fill()
-        // 上の帯（月）
-        let headerRect = CGRect(x: box.minX, y: box.minY, width: box.width, height: header)
-        UIGraphicsGetCurrentContext()?.saveGState()
-        path.addClip()
-        UIColor(red: 0.85, green: 0.33, blue: 0.31, alpha: 0.95).setFill()
-        UIBezierPath(rect: headerRect).fill()
-        UIGraphicsGetCurrentContext()?.restoreGState()
-
-        let center = NSMutableParagraphStyle()
-        center.alignment = .center
-        let month = NSAttributedString(string: badgeMonthFormatter.string(from: date), attributes: [
-            .font: font.uiFont(size: header * 0.62),
+        let text = NSAttributedString(string: badgeDateFormatter.string(from: date), attributes: [
+            .font: font.uiFont(size: size),
             .foregroundColor: UIColor.white,
-            .paragraphStyle: center
+            .shadow: shadow(base: base),
+            .kern: font == .wide ? size * 0.02 : 0
         ])
-        let monthHeight = month.boundingRect(with: headerRect.size, options: .usesLineFragmentOrigin, context: nil).height
-        month.draw(in: CGRect(x: headerRect.minX, y: headerRect.midY - monthHeight / 2, width: headerRect.width, height: monthHeight))
-
-        let day = NSAttributedString(string: "\(Calendar.current.component(.day, from: date))", attributes: [
-            .font: font.uiFont(size: width * 0.48),
-            .foregroundColor: UIColor(white: 0.15, alpha: 1),
-            .paragraphStyle: center
-        ])
-        let dayArea = CGRect(x: box.minX, y: headerRect.maxY, width: box.width, height: box.maxY - headerRect.maxY)
-        let dayHeight = day.boundingRect(with: dayArea.size, options: .usesLineFragmentOrigin, context: nil).height
-        day.draw(in: CGRect(x: dayArea.minX, y: dayArea.midY - dayHeight / 2, width: dayArea.width, height: dayHeight))
+        let width = text.size().width
+        text.draw(at: CGPoint(x: rect.width - margin - width, y: top))
     }
 
     // 1年の Vlog の左上：「1月」と、その月の勉強時間

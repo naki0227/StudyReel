@@ -1,7 +1,7 @@
 import Foundation
 
 // 3.0：期間ごとの Vlog の長さと、日への配り方
-// - 長さを決めておいて（おまかせのとき：週 30秒、月 60秒、年 90秒）、撮った日数で割る。1日しかなければ、その日だけで全部
+// - 長さを決めておいて（おまかせのとき：週 20秒、月 30秒、年 45秒。最初は 30・60・90 秒にしたが、見るとテンポが悪く長く感じたので縮めた）、撮った日数で割る。1日しかなければ、その日だけで全部
 // - 1日あたりが短くなりすぎると速すぎて何をしているか分からないので、1日の最低の長さ（月 1秒、年 0.5秒）を決める。
 //   それより短くなるときは、勉強時間の長い日を選ぶ（月ごとに、撮った日数の割合で枠を配って偏らないように）
 // - 素材のコマが足りないとき（日が少ないうち）は、アプリに残っている元の動画から作る。元の動画がなければ素材をゆっくり見せる
@@ -13,9 +13,9 @@ struct ReelLengthPolicy: Equatable {
 
     static func of(_ tier: ReelTier) -> ReelLengthPolicy {
         switch tier {
-        case .week: return ReelLengthPolicy(target: 30, minPerDay: nil)
-        case .month: return ReelLengthPolicy(target: 60, minPerDay: 1)
-        case .year: return ReelLengthPolicy(target: 90, minPerDay: 0.5)
+        case .week: return ReelLengthPolicy(target: 20, minPerDay: nil)
+        case .month: return ReelLengthPolicy(target: 30, minPerDay: 1)
+        case .year: return ReelLengthPolicy(target: 45, minPerDay: 0.5)
         }
     }
 }
