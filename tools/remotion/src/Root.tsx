@@ -5,6 +5,7 @@ import { Intro19, INTRO19_FRAMES } from './Intro19';
 import { Intro20, INTRO20_FRAMES } from './Intro20';
 import { EventArt, EventKind } from './Events';
 import { Short, ShortKind, shortFrames } from './Shorts';
+import { Proto, PROTO_FRAMES } from './Proto';
 
 // 縦 1080×1920・30fps。言語は --props '{"lang":"en"}' で切り替える
 export const Root: React.FC = () => (
@@ -40,6 +41,9 @@ export const Root: React.FC = () => (
   {(['timelapse', 'mosaic', 'year'] as ShortKind[]).map((kind) => (
     <Composition key={kind} id={`Short-${kind}`} component={Short} durationInFrames={shortFrames(kind)} fps={30} width={1080} height={1920} defaultProps={{ kind }} />
   ))}
+  {/* 広告の動きの試作（60fps）。ばねと等速の見比べ */}
+  <Composition id="ProtoSpring" component={Proto} durationInFrames={PROTO_FRAMES} fps={60} width={1080} height={1920} defaultProps={{ physics: true }} />
+  <Composition id="ProtoLinear" component={Proto} durationInFrames={PROTO_FRAMES} fps={60} width={1080} height={1920} defaultProps={{ physics: false }} />
   {/* App 内イベントの画像：--props '{"kind":"kyotsu"}' */}
   <Still id="EventCard" component={EventArt} width={1920} height={1080} defaultProps={{ kind: 'kimatsu' as EventKind }} />
   <Still id="EventDetail" component={EventArt} width={1080} height={1920} defaultProps={{ kind: 'kimatsu' as EventKind, portrait: true }} />
