@@ -341,8 +341,9 @@ const YearScreen: React.FC<{ base: number }> = ({ base }) => {
   const fill = easeIn(lin(frame, base, 70));
   const weeks = fill * GRASS.cols;
   const days = Math.round(fill * 247);
-  const cell = 15;
-  const gap = 3.6;
+  // 53 列がカードの中（横 1080 − 余白）に収まる大きさ。15px だとはみ出した
+  const cell = 12;
+  const gap = 3;
   return (
     <Screen spot="year">
       <StatusBar color={INK} />
