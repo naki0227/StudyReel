@@ -1,6 +1,7 @@
 import React from 'react';
 import { AbsoluteFill, Img, OffthreadVideo, Sequence, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { CameraMotionBlur } from '@remotion/motion-blur';
+import { LATIN, useAdFonts } from './adFonts';
 
 // 広告の動きの試作2（縦 1080×1920・60fps）。試作1へのダメ出しを入れたもの：
 // - 緩急：「加速して、加速して、バーン」。止まっている所を作らず、次の山へ向けて勢いをためる
@@ -49,10 +50,10 @@ const PHOTOS = [
 
 // ---- カードの流れ ----
 const CARD_W = 420;
-const CARD_H = 746;
+const CARD_H = 520;
 const COLS = 2;
 const ROWS = 14;                 // 流すカードは 28 枚。最後の3行（6枚）が画面に残る
-const ROW_H = 560;
+const ROW_H = 620;
 const CHOSEN = ROWS * COLS - 3;  // 残る6枚のうち、真ん中の右
 
 const finalSpot = (i: number) => {
@@ -61,7 +62,7 @@ const finalSpot = (i: number) => {
   const shownRow = row - (ROWS - 3); // 0,1,2 が画面に残る行
   return {
     x: W / 2 + (col === 0 ? -235 : 235) - CARD_W / 2,
-    y: 330 + shownRow * ROW_H + (col === 1 ? 120 : 0) - CARD_H / 2 + 200,
+    y: 340 + shownRow * ROW_H + (col === 1 ? 60 : 0) - CARD_H / 2,
     rotate: (col === 0 ? -1 : 1) * (2 + (row % 3)),
   };
 };
@@ -72,7 +73,7 @@ const cardDate = (i: number) => {
 };
 
 // ---- 日付の加速：めくれる間隔がだんだん短くなる ----
-const COUNT_START = 372;
+const COUNT_START = 338;
 const FLIP_TIMES: { at: number; day: number }[] = (() => {
   const result: { at: number; day: number }[] = [];
   let t = COUNT_START;
@@ -96,6 +97,7 @@ const dayLabel = (dayOfYear: number) => {
 };
 
 export const Proto2: React.FC = () => {
+  useAdFonts();
   const frame = useCurrentFrame();
   const s = useSpring();
 
@@ -124,7 +126,7 @@ export const Proto2: React.FC = () => {
   const recVisible = frame < 215;
 
   return (
-    <AbsoluteFill style={{ backgroundColor: PAPER, overflow: 'hidden', fontFamily: 'Helvetica, Arial, sans-serif' }}>
+    <AbsoluteFill style={{ backgroundColor: PAPER, overflow: 'hidden', fontFamily: LATIN }}>
       {/* 録画の画面（あとでカードになる） */}
       {recVisible && (
         <AbsoluteFill
@@ -135,7 +137,7 @@ export const Proto2: React.FC = () => {
         >
           <AbsoluteFill style={{ borderRadius: recRadius, overflow: 'hidden', backgroundColor: INK, opacity: interpolate(pull, [0, 0.35], [0, 1], { extrapolateRight: 'clamp' }), boxShadow: shrink > 0 ? '0 60px 120px rgba(46,58,70,0.3)' : undefined }}>
             <OffthreadVideo src={staticFile('assets/study-timelapse-mosaic.mp4')} muted style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            <div style={{ position: 'absolute', right: 70, top: 150, display: 'flex', alignItems: 'center', gap: 16, color: 'white', fontSize: 84, fontWeight: 800, letterSpacing: -2, textShadow: '0 4px 20px rgba(0,0,0,0.25)', fontVariantNumeric: 'tabular-nums' }}>
+            <div style={{ position: 'absolute', right: 70, top: 150, display: 'flex', alignItems: 'center', gap: 16, color: 'white', fontSize: 84, letterSpacing: -2, textShadow: '0 4px 20px rgba(0,0,0,0.25)', fontVariantNumeric: 'tabular-nums' }}>
               <div style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: RED, opacity: frame >= recordingFrom && Math.floor(frame / 24) % 2 === 0 ? 1 : 0.25 }} />
               {timer}
             </div>
@@ -215,7 +217,7 @@ const CardStream: React.FC = () => {
               }}
             >
               <Img src={staticFile(PHOTOS[i % PHOTOS.length])} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-              <div style={{ position: 'absolute', left: 28, top: 24, color: 'white', fontSize: 46, fontWeight: 800, textShadow: '0 3px 14px rgba(0,0,0,0.35)' }}>{cardDate(i)}</div>
+              <div style={{ position: 'absolute', left: 28, top: 24, color: 'white', fontSize: 46, textShadow: '0 3px 14px rgba(0,0,0,0.35)' }}>{cardDate(i)}</div>
             </div>
           );
         })}
@@ -280,7 +282,7 @@ const Finale: React.FC = () => {
         {afterSlam && <AbsoluteFill style={{ backgroundColor: INK, opacity: 0.45 * slam }} />}
         {/* 左上：その日 */}
         {!afterSlam && (
-          <div style={{ position: 'absolute', left: mix(28, 64, expand), top: mix(24, 150, expand), color: 'white', fontSize: mix(46, 76, expand), fontWeight: 800, textShadow: '0 3px 14px rgba(0,0,0,0.35)' }}>
+          <div style={{ position: 'absolute', left: mix(28, 64, expand), top: mix(24, 150, expand), color: 'white', fontSize: mix(46, 76, expand), textShadow: '0 3px 14px rgba(0,0,0,0.35)' }}>
             {cardDate(CHOSEN)}
           </div>
         )}
@@ -288,7 +290,7 @@ const Finale: React.FC = () => {
 
       {/* 右上：日付が加速してめくれる */}
       {counting && flip && (
-        <div style={{ position: 'absolute', right: 64, top: 150, color: 'white', fontSize: 76, fontWeight: 800, textShadow: '0 3px 14px rgba(0,0,0,0.35)', fontVariantNumeric: 'tabular-nums', transform: `translateY(${(1 - clamp01(sinceFlip / 4)) * -18}px)`, opacity: 0.6 + 0.4 * clamp01(sinceFlip / 3) }}>
+        <div style={{ position: 'absolute', right: 64, top: 130, color: 'white', fontSize: 170, lineHeight: 1, textShadow: '0 3px 14px rgba(0,0,0,0.35)', fontVariantNumeric: 'tabular-nums', transform: `translateY(${(1 - clamp01(sinceFlip / 4)) * -30}px)`, opacity: 0.6 + 0.4 * clamp01(sinceFlip / 3) }}>
           {dayLabel(flip.day)}
         </div>
       )}
@@ -296,8 +298,8 @@ const Finale: React.FC = () => {
       {/* 365 */}
       {afterSlam && (
         <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center' }}>
-          <div style={{ color: 'white', fontSize: 360, fontWeight: 900, letterSpacing: -14, lineHeight: 1, transform: `scale(${mix(2.4, 1, slam)})`, textShadow: '0 10px 60px rgba(0,0,0,0.35)' }}>365</div>
-          <div style={{ color: 'white', fontSize: 54, fontWeight: 800, letterSpacing: 12, marginTop: 10, opacity: s(SLAM_AT - 300 + 14, 30, SOFT), transform: `translateY(${(1 - s(SLAM_AT - 300 + 14, 30, SOFT)) * 30}px)` }}>DAYS, ONE REEL</div>
+          <div style={{ color: 'white', fontSize: 560, letterSpacing: -4, lineHeight: 1, transform: `scale(${mix(2.4, 1, slam)})`, textShadow: '0 10px 60px rgba(0,0,0,0.35)' }}>365</div>
+          <div style={{ color: 'white', fontSize: 64, letterSpacing: 8, marginTop: 10, opacity: s(SLAM_AT - 300 + 14, 30, SOFT), transform: `translateY(${(1 - s(SLAM_AT - 300 + 14, 30, SOFT)) * 30}px)` }}>DAYS, ONE REEL</div>
         </AbsoluteFill>
       )}
       <AbsoluteFill style={{ backgroundColor: 'white', opacity: flash }} />
