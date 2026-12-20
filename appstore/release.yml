@@ -6,8 +6,8 @@
 # アプリのプライバシー（データの収集）と年齢区分は API で変えられないので、App Store Connect の画面で設定する。
 
 app: com.ni.StudyTimerAndVideo
-version: "2.3"
-build: 237            # "latest" にすると、このバージョンで最後に上げたビルド
+version: "2.3.1"
+build: 238            # "latest" にすると、このバージョンで最後に上げたビルド
 release: manual       # manual: 承認されたら自分で公開 / after_approval: 承認されたらすぐ公開
 submit_for_review: true    # true にしてマージすると、反映したあと審査に出す
 withdraw_to_update: true   # 審査待ちのときにスクリーンショットかビルドが変わっていたら、取り下げて差し替えてから出し直す
@@ -68,6 +68,7 @@ localizations:
       ・撮影中に教科を切り替え：教科ごとに記録が分かれます。撮り終わったら「この区間はこれで合っていますか？」と確かめて直せます
       ・前と後ろのカメラの切り替え：撮影画面の左上のボタンで、撮影の途中でも切り替えられます
       ・Vlog に教科と時間帯：動画ごとに教科・時間帯・勉強時間が出ます。出す・出さないも選べます
+      ・初めて開いたときの案内の表記を直しました
   ko:
     whats_new: |
       리뷰에서 받은 요청을 반영한 업데이트예요.
@@ -75,6 +76,7 @@ localizations:
       • 촬영 중 과목 전환: 과목별로 기록이 나뉘어요. 촬영이 끝나면 구간마다 과목을 확인하고 고칠 수 있어요
       • 전면·후면 카메라 전환: 촬영 화면 왼쪽 위 버튼으로 촬영 중에도 바꿀 수 있어요
       • Vlog에 과목과 시간대: 영상마다 과목·시간대·공부 시간이 나와요. 표시 여부도 고를 수 있어요
+      • 처음 열 때 나오는 안내의 문구를 고쳤어요
     name: StudyReel - 공부 타임랩스 기록
     subtitle: 얼굴 모자이크 스터디 브이로그
     keywords: 공부,타이머,타임랩스,스터디윗미,공스타그램,수험생,자격증,캠스터디
@@ -112,6 +114,7 @@ localizations:
       • 拍摄中切换科目：记录会按科目分开。拍完后可以逐段确认并修改科目
       • 前后摄像头切换：用拍摄画面左上角的按钮，拍摄中也能切换
       • Vlog 显示科目和时间段：每段视频显示科目、时间段和学习时间，也可以选择是否显示
+      • 修改了首次打开时引导页的文字
     name: StudyReel - 学习延时摄影记录
     subtitle: 自动打码的学习打卡Vlog
     keywords: 学习,自习,计时器,延时,打卡,专注,考试,倒计时,番茄钟,备考,考研,陪伴
@@ -149,6 +152,7 @@ localizations:
       • 拍攝中切換科目：紀錄會依科目分開。拍完後可以逐段確認並修改科目
       • 前後鏡頭切換：用拍攝畫面左上角的按鈕，拍攝中也能切換
       • Vlog 顯示科目和時段：每支影片顯示科目、時段和讀書時間，也可以選擇是否顯示
+      • 修改了首次開啟時引導頁的文字
     name: StudyReel - 讀書縮時記錄
     subtitle: 臉部自動馬賽克的讀書Vlog
     keywords: 讀書,自習,計時器,縮時,讀書帳,專注,考試,倒數,番茄鐘,學測,國考,陪讀
@@ -222,6 +226,7 @@ localizations:
       • Switch subjects while filming: each subject is saved as its own record. When you finish, check each section and fix the subject if needed
       • Front/back camera switch: use the button at the top left of the filming screen, even mid-session
       • Subjects and times in your vlog: each clip can show the subject, time range and study time, and you choose which to show
+      • Updated the wording on the first-launch guide
 
 review:
   demo_account_required: false
@@ -240,7 +245,8 @@ review:
     - 10-second clips: instead of a photo, a member can share a 10-second clip of their own time-lapse, re-pixelated on device and previewed before sending. Same limits as photos.
     - Siri / Control Center: "Start studying with StudyReel" opens the app; when a session starts from outside the app, a 3-second countdown with a "don't film" option appears before the camera records.
     - School codes: teachers' class view is unlocked by a school code that we issue to cram schools (organizations) under a contract billed outside the app (Guideline 3.1.3(c)). Individuals cannot buy it, and students use the free app. Parents' extra insights are sold only as StudyReel Pro (in-app purchase).
-    - New in 2.3 (on device only): a Break button while recording pauses the timer but keeps filming, and a subject menu splits the session; each section is saved as its own record and the in-app video is split. During a break, Study Buddies stops showing "studying now". The front/back camera can be switched during recording.
+    - 2.3.1: the onboarding button before the camera prompt now says "Next".
+    - New in 2.3 (on device only): a Break button while recording pauses the timer but keeps filming; a subject menu splits the session into separate records. Study Buddies hides "studying now" during a break. The camera can be switched while recording.
     - New in 2.2 (local only): an exam-time timer for past papers, a "Days to Exam" widget (reads the goal the app writes to its App Group) and a pre-exam share card.
     - New in 2.1 — Block apps while recording (Family Controls, approved for distribution): the user opts in under Settings → Focus, grants Screen Time access for themselves (.individual) and picks apps in FamilyActivityPicker. ManagedSettings shields them only while recording. The app never sees which apps were chosen (opaque tokens).
     - Since 2.0 (on device): "time at desk" (Pro) counts time out of frame via Vision, only the total is saved. Gems come only from in-app quests and study days; they cannot be bought and have no cash value.
