@@ -12,7 +12,7 @@ import { GRASS_LEVEL, grassLevel, RecordingScreen, StatusBar, UI, UI_JP, UI_MINC
 // 5. シートを閉じて、撮った日のカードが寄り集まり、Vlog の1本に → 今日・今週・今月・今年（1 → 7 → 31 → 365）
 // 6. 365 マスが1年の草に → 言葉とロゴ
 
-export const PROTO7_FRAMES = 1200;
+export const PROTO7_FRAMES = 1320;
 
 const W = 1080;
 const H = 1920;
@@ -46,7 +46,7 @@ const T = {
   scrollTop: 276, tapShare: 368, sheet: 378, week: 440,
   sheetDown: 520, scrollFeed: 540, gather: 606,
   vlog: 680, week2: 760, month: 800, year: 828,
-  grass: 880, words: 1000, logo: 1076,
+  grass: 880, words: 1000, icon: 1076,
 };
 
 // ---- ホームの中の位置（ホームの上端からの y。スクロールで全体が動く） ----
@@ -380,6 +380,10 @@ const YEAR_CARD: Rect = { x: 80, y: 600, w: 920, h: 660 };
 const GRID = { x: 540 - (53 * 15 - 3) / 2, y: 1080, cell: 12, step: 15 };
 const gridRect = (d: number): Rect => ({ x: GRID.x + Math.floor(d / 7) * GRID.step, y: GRID.y + (d % 7) * GRID.step, w: GRID.cell, h: GRID.cell });
 
+// 最後：1年のカードが縮んで、そのままアプリのアイコンに。名前 → 検索窓に「スタディリール」→ App Store で無料
+const ICON: Rect = { x: 390, y: 590, w: 300, h: 300 };
+const SEARCH = 'スタディリール';
+
 const Year: React.FC = () => {
   const frame = useCurrentFrame();
   const s = useSpring();
@@ -387,40 +391,66 @@ const Year: React.FC = () => {
   const days = Math.round(easeOut(lin(frame, T.grass + 10, 70)) * 247);
   const words = s(T.words, 34, SOFT);
   const words2 = s(T.words + 12, 34, SOFT);
-  const logo = s(T.logo, 40, SOFT);
   const settle = s(T.words - 20, 40, HEAVY);
+  // カード → アイコン：正方形に変わりながら縮み、アイコンの絵に替わる
+  const toIcon = s(T.icon, 42, SOFT);
+  const cardH = mix(YEAR_CARD.h, YEAR_CARD.w, toIcon);
+  const settledScale = mix(1, 0.92, settle);
+  const iconScale = ICON.w / (YEAR_CARD.w * 0.92);
+  const name = s(T.icon + 34, 30, SOFT);
+  const bar = s(T.icon + 50, 30, SNAPPY);
+  const typed = Math.max(0, Math.min(SEARCH.length, Math.floor((frame - (T.icon + 70)) / 5) + 1));
+  const free = s(T.icon + 116, 30, BOUNCY);
+  const caret = frame < T.icon + 70 + SEARCH.length * 5 + 20 ? Math.floor(frame / 16) % 2 === 0 : false;
+  // カードの中心（930）を、アイコンの中心（620）へ
+  const moveY = ((ICON.y + ICON.h / 2) - (768 + (930 - 768) * 0.92 - 160)) / 0.92;
   return (
     <AbsoluteFill>
-      <div style={{ position: 'absolute', inset: 0, transform: `translateY(${-160 * settle}px) scale(${mix(1, 0.92, settle)})`, transformOrigin: '50% 40%' }}>
-        <div style={{ ...box(YEAR_CARD), background: UI.card, borderRadius: 48, boxShadow: '0 40px 90px rgba(46,58,70,0.14)', opacity: card, transform: `translateY(${(1 - card) * 40}px)` }}>
-          <div style={{ position: 'absolute', left: 64, right: 64, top: 56, display: 'flex', justifyContent: 'space-between' }}>
-            <span style={{ fontFamily: UI_MINCHO, fontWeight: 600, fontSize: 48, color: UI.deep }}>StudyReel</span>
-            <span style={{ fontFamily: UI_SANS, fontSize: 38, color: UI.sub }}>2027</span>
-          </div>
-          <div style={{ position: 'absolute', left: 64, top: 170, fontFamily: UI_JP, fontSize: 40, color: UI.sub }}>勉強した日</div>
-          <div style={{ position: 'absolute', left: 58, top: 210, fontFamily: UI_MINCHO, fontWeight: 600, fontSize: 210, color: INK, lineHeight: 1.05, fontVariantNumeric: 'tabular-nums' }}>{days}<span style={{ fontSize: 80 }}>日</span></div>
-        </div>
-        {Array.from({ length: 365 }, (_, d) => {
-          const week = Math.floor(d / 7);
-          const go = easeOut(clamp01((frame - T.grass - week * 0.9) / 34));
-          const r = mixRect(tileRect(d, 365), gridRect(d), go);
-          return (
-            <div key={d} style={{ ...box(r), borderRadius: mix(5, 3, go), overflow: 'hidden', background: GRASS_LEVEL[grassLevel(week, d % 7)] }}>
-              <div style={{ width: '100%', height: '100%', backgroundImage: `url(${staticFile(THUMBS[d % THUMBS.length])})`, backgroundSize: 'cover', backgroundPosition: 'center', opacity: 1 - clamp01(go * 1.6) }} />
+      <div style={{ position: 'absolute', inset: 0, transform: `translateY(${-160 * settle}px) scale(${settledScale})`, transformOrigin: '50% 40%' }}>
+        <div style={{ position: 'absolute', inset: 0, transformOrigin: '540px 930px', transform: `translateY(${moveY * toIcon}px) scale(${mix(1, iconScale, toIcon)})` }}>
+          <div style={{ position: 'absolute', left: YEAR_CARD.x, top: 930 - cardH / 2, width: YEAR_CARD.w, height: cardH, background: UI.card, borderRadius: mix(48, 67 / (iconScale * 0.92), toIcon), boxShadow: '0 40px 90px rgba(46,58,70,0.14)', opacity: card, transform: `translateY(${(1 - card) * 40}px)` }}>
+            <div style={{ position: 'absolute', inset: 0, opacity: 1 - clamp01(toIcon * 2.5) }}>
+              <div style={{ position: 'absolute', left: 64, right: 64, top: 56, display: 'flex', justifyContent: 'space-between' }}>
+                <span style={{ fontFamily: UI_MINCHO, fontWeight: 600, fontSize: 48, color: UI.deep }}>StudyReel</span>
+                <span style={{ fontFamily: UI_SANS, fontSize: 38, color: UI.sub }}>2027</span>
+              </div>
+              <div style={{ position: 'absolute', left: 64, top: 170, fontFamily: UI_JP, fontSize: 40, color: UI.sub }}>勉強した日</div>
+              <div style={{ position: 'absolute', left: 58, top: 210, fontFamily: UI_MINCHO, fontWeight: 600, fontSize: 210, color: INK, lineHeight: 1.05, fontVariantNumeric: 'tabular-nums' }}>{days}<span style={{ fontSize: 80 }}>日</span></div>
             </div>
-          );
-        })}
-      </div>
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 1150, textAlign: 'center', fontFamily: 'Anton, sans-serif', color: INK, fontSize: 150, lineHeight: 1.02 }}>
-        <div style={{ opacity: words * (1 - logo), transform: `translateY(${(1 - words) * 50}px)` }}>ONE YEAR.</div>
-        <div style={{ opacity: words2 * (1 - logo), transform: `translateY(${(1 - words2) * 50}px)` }}>ONE REEL.</div>
-      </div>
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 1210, textAlign: 'center', opacity: logo, transform: `translateY(${(1 - logo) * 40}px)` }}>
-        {/* 文字だけで真ん中にそろえ、赤い丸は文字の左に下げる */}
-        <div style={{ display: 'inline-block', position: 'relative', fontFamily: UI_MINCHO, fontWeight: 600, fontSize: 130, color: INK, lineHeight: 1 }}>
-          StudyReel
-          <div style={{ position: 'absolute', left: -76, top: '50%', marginTop: -25, width: 50, height: 50, borderRadius: 25, background: '#E8463A', transform: `scale(${logo})` }} />
+          </div>
+          {Array.from({ length: 365 }, (_, d) => {
+            const week = Math.floor(d / 7);
+            const go = easeOut(clamp01((frame - T.grass - week * 0.9) / 34));
+            const r = mixRect(tileRect(d, 365), gridRect(d), go);
+            return (
+              <div key={d} style={{ ...box(r), borderRadius: mix(5, 3, go), overflow: 'hidden', background: GRASS_LEVEL[grassLevel(week, d % 7)], opacity: 1 - clamp01(toIcon * 2.5) }}>
+                <div style={{ width: '100%', height: '100%', backgroundImage: `url(${staticFile(THUMBS[d % THUMBS.length])})`, backgroundSize: 'cover', backgroundPosition: 'center', opacity: 1 - clamp01(go * 1.6) }} />
+              </div>
+            );
+          })}
         </div>
+      </div>
+      {/* アプリのアイコン（本物） */}
+      {toIcon > 0.4 && (
+        <div style={{ ...box(ICON), borderRadius: 67, overflow: 'hidden', boxShadow: '0 30px 70px rgba(46,58,70,0.2)', opacity: lin(toIcon, 0.45, 0.4) }}>
+          <div style={{ width: '100%', height: '100%', backgroundImage: `url(${staticFile('assets/app-icon.png')})`, backgroundSize: 'cover' }} />
+        </div>
+      )}
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 1150, textAlign: 'center', fontFamily: 'Anton, sans-serif', color: INK, fontSize: 150, lineHeight: 1.02, opacity: 1 - lin(frame, T.icon, 14) }}>
+        <div style={{ opacity: words, transform: `translateY(${(1 - words) * 50}px)` }}>ONE YEAR.</div>
+        <div style={{ opacity: words2, transform: `translateY(${(1 - words2) * 50}px)` }}>ONE REEL.</div>
+      </div>
+      {/* 名前 */}
+      <div style={{ position: 'absolute', left: 0, right: 0, top: ICON.y + ICON.h + 50, textAlign: 'center', fontFamily: UI_JP, fontWeight: 700, fontSize: 64, color: INK, opacity: name, transform: `translateY(${(1 - name) * 30}px)` }}>スタディリール</div>
+      {/* 検索窓：1文字ずつ打ち込まれる */}
+      <div style={{ position: 'absolute', left: 110, right: 110, top: ICON.y + ICON.h + 190, height: 120, borderRadius: 34, background: 'white', boxShadow: '0 16px 40px rgba(46,58,70,0.1)', display: 'flex', alignItems: 'center', gap: 22, padding: '0 36px', boxSizing: 'border-box', opacity: bar, transform: `translateY(${(1 - bar) * 40}px) scale(${mix(0.94, 1, bar)})` }}>
+        <svg width={50} height={50} viewBox="0 0 40 40" fill="none" stroke={UI.sub} strokeWidth={4} strokeLinecap="round"><circle cx={17} cy={17} r={11} /><path d="M25 25 L34 34" /></svg>
+        <span style={{ fontFamily: UI_JP, fontWeight: 500, fontSize: 52, color: INK }}>{SEARCH.slice(0, frame >= T.icon + 70 ? typed : 0)}</span>
+        <span style={{ width: 4, height: 60, marginLeft: -16, background: UI.deep, opacity: caret ? 1 : 0 }} />
+      </div>
+      {/* App Store で無料 */}
+      <div style={{ position: 'absolute', left: 0, right: 0, top: ICON.y + ICON.h + 380, textAlign: 'center', opacity: clamp01(free * 1.5) }}>
+        <div style={{ display: 'inline-block', padding: '30px 70px', borderRadius: 999, background: INK, color: 'white', fontFamily: UI_JP, fontWeight: 700, fontSize: 52, transform: `scale(${mix(0.7, 1, free)})` }}>App Store で無料</div>
       </div>
     </AbsoluteFill>
   );
