@@ -6,6 +6,8 @@ import Foundation
 enum RecordingSettings {
     static let intervalKey = "capture_interval"
     static let cameraKey = "camera_position"
+    // 背面カメラのレンズ（1倍か0.5倍）。前面カメラでは使わない
+    static let lensKey = "camera_lens"
     static let qualityKey = "video_quality"
     static let showLogoKey = "show_logo"
     static let autoMosaicKey = "auto_mosaic"
@@ -57,6 +59,21 @@ enum RecordingSettings {
     static func showsWatermark(isPro: Bool) -> Bool {
         guard isPro else { return true }
         return UserDefaults.standard.bool(forKey: showLogoKey)
+    }
+}
+
+// 背面カメラのレンズ。0.5倍（超広角）は机全体を写したいときに使う（レビューの要望）
+enum CameraLens: String {
+    case wide
+    case ultraWide
+
+    var toggled: CameraLens { self == .wide ? .ultraWide : .wide }
+
+    // ボタンに出す倍率
+    var title: String { self == .wide ? "1×" : "0.5×" }
+
+    static var stored: CameraLens {
+        CameraLens(rawValue: UserDefaults.standard.string(forKey: RecordingSettings.lensKey) ?? "") ?? .wide
     }
 }
 
