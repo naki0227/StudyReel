@@ -11,6 +11,7 @@ import { FontSpecimen } from './FontSpecimen';
 import { CharacterSheet } from './Character';
 import { StudySceneStill } from './StudyScene';
 import { MochiSheet } from './Mochi';
+import { Proto3, PROTO3_FRAMES } from './Proto3';
 
 // 縦 1080×1920・30fps。言語は --props '{"lang":"en"}' で切り替える
 export const Root: React.FC = () => (
@@ -48,6 +49,7 @@ export const Root: React.FC = () => (
   ))}
   {/* 広告の動きの試作（60fps）。ばねと等速の見比べ */}
   <Composition id="ProtoSpring" component={Proto} durationInFrames={PROTO_FRAMES} fps={60} width={1080} height={1920} defaultProps={{ physics: true }} />
+  <Composition id="Proto3" component={Proto3} durationInFrames={PROTO3_FRAMES} fps={60} width={1080} height={1920} />
   <Still id="MochiSheet" component={MochiSheet} width={1080} height={1920} />
   <Still id="StudyScene" component={StudySceneStill} width={1080} height={1920} />
   <Still id="CharacterSheet" component={CharacterSheet} width={1080} height={1920} />

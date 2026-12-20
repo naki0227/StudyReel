@@ -41,7 +41,7 @@ const Arm: React.FC<{ side: -1 | 1; angle: number }> = ({ side, angle }) => {
   );
 };
 
-export const Mochi: React.FC<{ pose: MochiPose; blink?: boolean; id?: string }> = ({ pose, blink = false, id = 'm' }) => {
+export const Mochi: React.FC<{ pose: MochiPose; blink?: boolean; id?: string; hideDot?: boolean }> = ({ pose, blink = false, id = 'm', hideDot = false }) => {
   const eyes = blink && pose.eyes !== 'closed' ? 'closed' : pose.eyes;
   const lookX = pose.look * 10;
   // 伸び縮みは足元を中心に。体積を保つよう横は逆に
@@ -70,8 +70,12 @@ export const Mochi: React.FC<{ pose: MochiPose; blink?: boolean; id?: string }> 
         <Arm side={-1} angle={pose.armL} />
         <Arm side={1} angle={pose.armR} />
         {/* 頭の録画の赤い丸と、小さな光 */}
-        <circle cx={300} cy={168} r={26} fill={RED} />
-        <circle cx={292} cy={160} r={7} fill="#F59A92" />
+        {!hideDot && (
+          <>
+            <circle cx={300} cy={168} r={26} fill={RED} />
+            <circle cx={292} cy={160} r={7} fill="#F59A92" />
+          </>
+        )}
         {/* ほっぺ */}
         <ellipse cx={222} cy={382} rx={24} ry={13} fill={SKY} opacity={0.75} />
         <ellipse cx={378} cy={382} rx={24} ry={13} fill={SKY} opacity={0.75} />
