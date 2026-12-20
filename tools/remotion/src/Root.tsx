@@ -17,6 +17,7 @@ import { Room3DTest } from './Room3D';
 import { Proto5, PROTO5_FRAMES } from './Proto5';
 import { Proto6, PROTO6_FRAMES } from './Proto6';
 import { Proto7, PROTO7_FRAMES } from './Proto7';
+import { IconConceptsSheet } from './IconConcepts';
 import { MochiRef, RefView } from './MochiRef';
 
 // 縦 1080×1920・30fps。言語は --props '{"lang":"en"}' で切り替える
@@ -57,6 +58,7 @@ export const Root: React.FC = () => (
   <Composition id="ProtoSpring" component={Proto} durationInFrames={PROTO_FRAMES} fps={60} width={1080} height={1920} defaultProps={{ physics: true }} />
   {/* 3D モデルを作るための見本：--props '{"view":"side"}' */}
   <Still id="MochiRef" component={MochiRef} width={2048} height={2048} defaultProps={{ view: 'front' as RefView }} />
+  <Still id="IconConcepts" component={IconConceptsSheet} width={1360} height={1700} />
   <Composition id="Proto7" component={Proto7} durationInFrames={PROTO7_FRAMES} fps={60} width={1080} height={1920} />
   <Composition id="Proto6" component={Proto6} durationInFrames={PROTO6_FRAMES} fps={60} width={1080} height={1920} />
   <Composition id="Proto5" component={Proto5} durationInFrames={PROTO5_FRAMES} fps={60} width={1080} height={1920} />
