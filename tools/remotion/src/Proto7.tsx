@@ -1,6 +1,6 @@
 import React from 'react';
 import { AbsoluteFill, OffthreadVideo, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
-import { GRASS_LEVEL, grassLevel, RecordingScreen, StatusBar, UI, UI_JP, UI_MINCHO, UI_SANS, UI_SERIF, useUIFonts } from './AppUI';
+import { AdLang, AdLangContext, GRASS_LEVEL, grassLevel, RecordingScreen, StatusBar, UI, UI_JP, UI_MINCHO, UI_SANS, UI_SERIF, useCopy, useUIFonts } from './AppUI';
 
 // 広告の試作7（キャラクターなし）：アプリの本当の流れに沿ってつなぐ。縦 1080×1920・60fps・20秒
 // 試作6へのダメ出し：部品が別の場所へ飛んでいくだけで次につながって見えない／モザイクのマスに寄って画面が肌色で埋まる演出が合わない
@@ -67,10 +67,11 @@ const THUMBS = ['assets/tl-morning-mosaic.jpg', 'assets/ev-night-mosaic.jpg', 'a
 const WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DAY_MIN = [145, 50, 98, 72, 120];
 
-export const Proto7: React.FC = () => {
+export const Proto7: React.FC<{ lang?: AdLang }> = ({ lang = 'ja' }) => {
   useUIFonts();
   const frame = useCurrentFrame();
   return (
+    <AdLangContext.Provider value={lang}>
     <AbsoluteFill style={{ background: UI.paper, overflow: 'hidden' }}>
       {frame >= T.home - 4 && frame < T.vlog + 30 && <Home />}
       {frame < T.shrink + 60 && <Recording />}
@@ -78,6 +79,7 @@ export const Proto7: React.FC = () => {
       {frame >= T.gather && frame < T.grass + 10 && <Vlog />}
       {frame >= T.grass - 10 && <Year />}
     </AbsoluteFill>
+    </AdLangContext.Provider>
   );
 };
 
@@ -91,6 +93,7 @@ const useScroll = () => {
 
 // ---- 1〜2. 録画 → 停止 → ホームのカードに縮む ----
 const Recording: React.FC = () => {
+  const c = useCopy();
   const frame = useCurrentFrame();
   const s = useSpring();
   const pop = s(0, 28, BOUNCY);
@@ -131,7 +134,7 @@ const Recording: React.FC = () => {
             </div>
           )}
           <div style={{ position: 'absolute', left: 120, right: 120, top: 980, padding: '30px 40px', borderRadius: 36, background: 'rgba(255,255,255,0.95)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontFamily: UI_JP, fontWeight: 500, fontSize: 40, color: INK, opacity: toggleIn * (1 - lin(frame, T.mosaic + 30, 10)), transform: `translateY(${(1 - toggleIn) * 60}px) scale(${mix(0.9, 1, toggleIn)})`, boxShadow: '0 20px 50px rgba(0,0,0,0.18)' }}>
-            顔にモザイク
+            {c.faceMosaic}
             <div style={{ width: 128, height: 76, borderRadius: 38, background: toggleOn > 0.5 ? UI.acc : '#E3E9EF', position: 'relative' }}>
               <div style={{ position: 'absolute', top: 6, left: mix(6, 58, toggleOn), width: 64, height: 64, borderRadius: 32, background: 'white', boxShadow: '0 3px 8px rgba(0,0,0,0.2)' }} />
             </div>
@@ -148,6 +151,7 @@ const Recording: React.FC = () => {
 
 // ---- 3〜5. ホーム ----
 const Home: React.FC = () => {
+  const c = useCopy();
   const frame = useCurrentFrame();
   const s = useSpring();
   const appear = s(T.home, 34, SOFT);
@@ -172,13 +176,13 @@ const Home: React.FC = () => {
         </div>
         {/* 目標のカード */}
         <div style={{ ...box(HOME.goal), background: UI.card, borderRadius: 40, boxShadow: '0 10px 40px rgba(46,58,70,0.06)' }}>
-          <div style={{ position: 'absolute', left: 50, right: 50, top: 40, display: 'flex', justifyContent: 'space-between', fontFamily: UI_SERIF, fontStyle: 'italic', fontSize: 40, color: UI.sub }}><span>my goal ✦</span><span style={{ fontStyle: 'normal', fontFamily: UI_SANS, fontSize: 32 }}>1/5(火)</span></div>
+          <div style={{ position: 'absolute', left: 50, right: 50, top: 40, display: 'flex', justifyContent: 'space-between', fontFamily: UI_SERIF, fontStyle: 'italic', fontSize: 40, color: UI.sub }}><span>{c.myGoal}</span><span style={{ fontStyle: 'normal', fontFamily: UI_SANS, fontSize: 32 }}>{c.goalDate}</span></div>
           <div style={{ position: 'absolute', left: 46, top: 100, fontFamily: UI_MINCHO, fontWeight: 600, color: UI.deep, lineHeight: 1 }}>
             <span style={{ fontSize: 70 }}>D-</span>
             <span style={{ fontSize: 190, display: 'inline-block', fontVariantNumeric: 'tabular-nums', transform: `scale(${mix(1.12, 1, land)})`, transformOrigin: 'left bottom' }}>{days}</span>
           </div>
-          <div style={{ position: 'absolute', right: 50, top: 170, fontFamily: UI_MINCHO, fontWeight: 600, fontSize: 64, color: INK }}>TOEIC 800点</div>
-          {[{ l: '勉強時間', v: `${Math.round(10 + 96 * bar)} / 300時間`, w: (10 + 96 * bar) / 300, y: 320 }, { l: '過去問の最高点', v: `${Math.round(600 + 115 * bar)} / 800点`, w: (600 + 115 * bar) / 800, y: 410 }].map((row) => (
+          <div style={{ position: 'absolute', right: 50, top: 170, fontFamily: UI_MINCHO, fontWeight: 600, fontSize: 64, color: INK }}>{c.goalName}</div>
+          {[{ l: c.studyTime, v: c.hours(Math.round(10 + 96 * bar), 300), w: (10 + 96 * bar) / 300, y: 320 }, { l: c.bestScore, v: c.points(Math.round(600 + 115 * bar), 800), w: (600 + 115 * bar) / 800, y: 410 }].map((row) => (
             <div key={row.l} style={{ position: 'absolute', left: 50, right: 50, top: row.y }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: UI_JP, fontSize: 32, color: UI.sub }}><span>{row.l}</span><span style={{ color: INK, fontSize: 40, fontVariantNumeric: 'tabular-nums' }}>{row.v}</span></div>
               <div style={{ height: 14, borderRadius: 7, background: UI.line, marginTop: 12 }}><div style={{ width: `${row.w * 100}%`, height: '100%', borderRadius: 7, background: UI.acc }} /></div>
@@ -187,14 +191,14 @@ const Home: React.FC = () => {
         </div>
         {/* 今日・今週・共有する */}
         <div style={{ position: 'absolute', left: 54, right: 54, top: HOME.today.y, display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontFamily: UI_JP, color: INK }}>
-          <span style={{ fontSize: 44 }}>今日 <TodayTime minutes={today} hidden={frame >= T.sheet} /></span>
-          <span style={{ fontSize: 34, color: UI.sub }}>目標 3h 00m</span>
+          <span style={{ fontSize: 44 }}>{c.today} <TodayTime minutes={today} hidden={frame >= T.sheet} /></span>
+          <span style={{ fontSize: 34, color: UI.sub }}>{c.goal} 3h 00m</span>
         </div>
         <div style={{ position: 'absolute', left: 54, right: 54, top: HOME.today.y + 100, height: 10, borderRadius: 5, background: UI.line }}><div style={{ width: `${(today / 180) * 100}%`, height: '100%', borderRadius: 5, background: UI.acc }} /></div>
-        <div style={{ position: 'absolute', left: 54, top: HOME.today.y + 140, fontFamily: UI_JP, fontSize: 34, color: UI.sub }}>今週 5h 45m</div>
-        <div style={{ ...box(HOME.shareLink), display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 12, fontFamily: UI_JP, fontSize: 36, color: UI.deep, transform: `scale(${1 - 0.1 * tap})`, transformOrigin: 'right center' }}>⇪ 共有する</div>
+        <div style={{ position: 'absolute', left: 54, top: HOME.today.y + 140, fontFamily: UI_JP, fontSize: 34, color: UI.sub }}>{c.thisWeekShort} 5h 45m</div>
+        <div style={{ ...box(HOME.shareLink), display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 12, fontFamily: UI_JP, fontSize: 36, color: UI.deep, transform: `scale(${1 - 0.1 * tap})`, transformOrigin: 'right center' }}>⇪ {c.share}</div>
         {/* 教材 */}
-        <div style={{ position: 'absolute', left: 54, top: HOME.books.y, fontFamily: UI_JP, fontSize: 34, color: UI.sub }}>教材</div>
+        <div style={{ position: 'absolute', left: 54, top: HOME.books.y, fontFamily: UI_JP, fontSize: 34, color: UI.sub }}>{c.materials}</div>
         <div style={{ position: 'absolute', left: 54, top: HOME.books.y + 60, display: 'flex', gap: 26 }}>
           {['#D9A441', '#3F8C76', '#D9534F', '#3E5FA8'].map((c, i) => <div key={i} style={{ width: 150, height: 196, borderRadius: 10, background: c, boxShadow: '0 6px 14px rgba(0,0,0,0.12)' }} />)}
         </div>
@@ -236,6 +240,7 @@ const TodayTime: React.FC<{ minutes: number; hidden: boolean }> = ({ minutes, hi
 // ---- 4. 共有のシート ----
 const SHEET_TOP = 300;
 const ShareSheet: React.FC = () => {
+  const c = useCopy();
   const frame = useCurrentFrame();
   const s = useSpring();
   const up = s(T.sheet, 30, SHEET);
@@ -257,18 +262,18 @@ const ShareSheet: React.FC = () => {
     <AbsoluteFill>
       <div style={{ position: 'absolute', left: 0, right: 0, top: y, height: H, background: UI.paper, borderRadius: '56px 56px 0 0', boxShadow: '0 -20px 60px rgba(0,0,0,0.12)' }}>
         <div style={{ position: 'absolute', left: '50%', top: 18, width: 90, height: 10, marginLeft: -45, borderRadius: 5, background: '#C9D2DB' }} />
-        <div style={{ position: 'absolute', left: 0, right: 0, top: 50, textAlign: 'center', fontFamily: UI_JP, fontWeight: 700, fontSize: 44, color: INK }}>共有する</div>
+        <div style={{ position: 'absolute', left: 0, right: 0, top: 50, textAlign: 'center', fontFamily: UI_JP, fontWeight: 700, fontSize: 44, color: INK }}>{c.shareTitle}</div>
         {/* 今日・今週・先週 */}
         <div style={{ position: 'absolute', left: 54, right: 54, top: 140, height: 90, borderRadius: 999, background: UI.line, padding: 8, boxSizing: 'border-box' }}>
           <div style={{ position: 'absolute', top: 8, bottom: 8, left: `calc(8px + ${weekT} * (100% - 16px) / 3)`, width: 'calc((100% - 16px) / 3)', borderRadius: 999, background: 'white' }} />
           <div style={{ position: 'relative', display: 'flex', height: '100%' }}>
-            {['今日', '今週', '先週'].map((p) => <div key={p} style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: UI_JP, fontWeight: 500, fontSize: 36, color: INK }}>{p}</div>)}
+            {c.tabs.map((p) => <div key={p} style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: UI_JP, fontWeight: 500, fontSize: 36, color: INK }}>{p}</div>)}
           </div>
         </div>
         {/* カード */}
         <div style={{ position: 'absolute', left: 54, right: 54, top: 260, height: 1180, background: UI.card, borderRadius: 40 }}>
           <div style={{ position: 'absolute', left: 60, right: 60, top: 50, display: 'flex', justifyContent: 'space-between', fontFamily: UI_MINCHO, fontWeight: 600, fontSize: 40, color: UI.deep }}><span>StudyReel</span><span style={{ fontFamily: UI_SANS, fontWeight: 400, fontSize: 30, color: UI.sub }}>{weekT > 0.5 ? '1/3 – 1/9' : '1/9'}</span></div>
-          <div style={{ position: 'absolute', left: 64, top: 150, fontFamily: UI_JP, fontSize: 36, color: UI.sub }}>{weekT > 0.5 ? '今週の勉強' : '今日の勉強'}</div>
+          <div style={{ position: 'absolute', left: 64, top: 150, fontFamily: UI_JP, fontSize: 36, color: UI.sub }}>{weekT > 0.5 ? c.weeksStudy : c.todaysStudy}</div>
           <div style={{ position: 'absolute', left: 54, right: 54, top: 560, height: 360, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', padding: '0 20px' }}>
             {bars.map((v, i) => {
               const g = weekT > 0 ? s(T.week + 6 + i * 4, 26, BOUNCY) : 0;
@@ -277,12 +282,12 @@ const ShareSheet: React.FC = () => {
               return (
                 <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
                   <div style={{ width: 56, height: 300, borderRadius: 28, background: UI.line, display: 'flex', alignItems: 'flex-end', overflow: 'hidden' }}><div style={{ width: '100%', height: `${hgt * 100}%`, borderRadius: 28, background: i === 6 ? UI.deep : UI.acc }} /></div>
-                  <div style={{ fontFamily: UI_JP, fontSize: 28, color: UI.sub }}>{'日月火水木金土'[i]}</div>
+                  <div style={{ fontFamily: UI_JP, fontSize: 28, color: UI.sub }}>{c.weekdays[i]}</div>
                 </div>
               );
             })}
           </div>
-          {[['数学', '3時間35分'], ['物理', '1時間20分'], ['英語', '50分']].map(([sub, t], i) => (
+          {c.subjects.map(([sub, t], i) => (
             <div key={sub} style={{ position: 'absolute', left: 64, right: 64, top: 960 + i * 64, display: 'flex', justifyContent: 'space-between', fontFamily: UI_JP, fontSize: 36, color: INK, opacity: lin(frame, T.week + 20 + i * 5, 10) }}><span>{sub}</span><span>{t}</span></div>
           ))}
         </div>
@@ -291,7 +296,7 @@ const ShareSheet: React.FC = () => {
       <div style={{ position: 'absolute', left: numX, top: numY, fontFamily: fly < 0.5 ? UI_SANS : UI_MINCHO, fontWeight: 600, fontSize: numSize, color: INK, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
         {fly < 0.5
           ? `${Math.floor(145 / 60)}h ${String(145 % 60).padStart(2, '0')}m`
-          : <>{Math.floor(minutes / 60)}<span style={{ fontSize: numSize * 0.45 }}>時間</span>{minutes % 60}<span style={{ fontSize: numSize * 0.45 }}>分</span></>}
+          : (() => { const t = c.hm(Math.floor(minutes / 60), minutes % 60); return <>{t.h}<span style={{ fontSize: numSize * 0.45 }}>{t.hu}</span>{t.m}<span style={{ fontSize: numSize * 0.45 }}>{t.mu}</span></>; })()}
       </div>
     </AbsoluteFill>
   );
@@ -301,7 +306,6 @@ const ShareSheet: React.FC = () => {
 const THUMB: Rect = { x: 240, y: 470, w: 600, h: 1066 };
 const TILE_AREA = { x: 80, y: 470, w: 920 };
 const COUNTS = [1, 7, 31, 365];
-const PERIODS = ['今日', '今週', '今月', '今年'];
 const tileLayout = (n: number) => {
   if (n === 1) return { cols: 1, w: THUMB.w, h: THUMB.h, x0: THUMB.x, y0: THUMB.y, gap: 0 };
   const cols = n === 7 ? 4 : n === 31 ? 6 : 19;
@@ -315,6 +319,7 @@ const tileRect = (i: number, n: number): Rect => {
 };
 
 const Vlog: React.FC = () => {
+  const c = useCopy();
   const frame = useCurrentFrame();
   const s = useSpring();
   // ホームの撮った日のカード（スクロールした位置）から、真ん中の1本へ。少しずつ遅れて重なる
@@ -349,7 +354,7 @@ const Vlog: React.FC = () => {
       <div style={{ position: 'absolute', left: 80, right: 80, top: 280, height: 110, borderRadius: 999, background: UI.line, padding: 10, boxSizing: 'border-box', opacity: pill * (1 - leave), transform: `translateY(${(1 - pill) * -60}px)` }}>
         <div style={{ position: 'absolute', top: 10, bottom: 10, left: `calc(10px + ${mix(Math.max(0, idx - 1), idx, t)} * (100% - 20px) / 4)`, width: 'calc((100% - 20px) / 4)', borderRadius: 999, background: 'white', boxShadow: '0 4px 14px rgba(0,0,0,0.08)' }} />
         <div style={{ position: 'relative', display: 'flex', height: '100%' }}>
-          {PERIODS.map((p) => <div key={p} style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: UI_JP, fontWeight: 700, fontSize: 42, color: INK }}>{p}</div>)}
+          {c.periods.map((p) => <div key={p} style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: UI_JP, fontWeight: 700, fontSize: 42, color: INK }}>{p}</div>)}
         </div>
       </div>
       {Array.from({ length: n }, (_, i) => {
@@ -369,7 +374,7 @@ const Vlog: React.FC = () => {
           </div>
         );
       })}
-      <div style={{ position: 'absolute', right: 90, top: 1740, fontFamily: UI_MINCHO, fontWeight: 600, fontSize: 64, color: INK, opacity: pill * (1 - leave), fontVariantNumeric: 'tabular-nums' }}>{n}<span style={{ fontSize: 36 }}>日分</span></div>
+      <div style={{ position: 'absolute', right: 90, top: 1740, fontFamily: UI_MINCHO, fontWeight: 600, fontSize: 64, color: INK, opacity: pill * (1 - leave), fontVariantNumeric: 'tabular-nums' }}>{c.days(n).n}<span style={{ fontSize: 36 }}>{c.days(n).u}</span></div>
     </AbsoluteFill>
   );
 };
@@ -382,9 +387,9 @@ const gridRect = (d: number): Rect => ({ x: GRID.x + Math.floor(d / 7) * GRID.st
 
 // 最後：1年のカードが縮んで、そのままアプリのアイコンに。名前 → 検索窓に「スタディリール」→ App Store で無料
 const ICON: Rect = { x: 390, y: 590, w: 300, h: 300 };
-const SEARCH = 'スタディリール';
 
 const Year: React.FC = () => {
+  const c = useCopy();
   const frame = useCurrentFrame();
   const s = useSpring();
   const card = s(T.grass + 10, 30, SOFT);
@@ -399,9 +404,9 @@ const Year: React.FC = () => {
   const iconScale = ICON.w / (YEAR_CARD.w * 0.92);
   const name = s(T.icon + 34, 30, SOFT);
   const bar = s(T.icon + 50, 30, SNAPPY);
-  const typed = Math.max(0, Math.min(SEARCH.length, Math.floor((frame - (T.icon + 70)) / 5) + 1));
+  const typed = Math.max(0, Math.min(c.search.length, Math.floor((frame - (T.icon + 70)) / 5) + 1));
   const free = s(T.icon + 116, 30, BOUNCY);
-  const caret = frame < T.icon + 70 + SEARCH.length * 5 + 20 ? Math.floor(frame / 16) % 2 === 0 : false;
+  const caret = frame < T.icon + 70 + c.search.length * 5 + 20 ? Math.floor(frame / 16) % 2 === 0 : false;
   // カードの中心（930）を、アイコンの中心（620）へ
   const moveY = ((ICON.y + ICON.h / 2) - (768 + (930 - 768) * 0.92 - 160)) / 0.92;
   return (
@@ -414,8 +419,8 @@ const Year: React.FC = () => {
                 <span style={{ fontFamily: UI_MINCHO, fontWeight: 600, fontSize: 48, color: UI.deep }}>StudyReel</span>
                 <span style={{ fontFamily: UI_SANS, fontSize: 38, color: UI.sub }}>2027</span>
               </div>
-              <div style={{ position: 'absolute', left: 64, top: 170, fontFamily: UI_JP, fontSize: 40, color: UI.sub }}>勉強した日</div>
-              <div style={{ position: 'absolute', left: 58, top: 210, fontFamily: UI_MINCHO, fontWeight: 600, fontSize: 210, color: INK, lineHeight: 1.05, fontVariantNumeric: 'tabular-nums' }}>{days}<span style={{ fontSize: 80 }}>日</span></div>
+              <div style={{ position: 'absolute', left: 64, top: 170, fontFamily: UI_JP, fontSize: 40, color: UI.sub }}>{c.studyDays}</div>
+              <div style={{ position: 'absolute', left: 58, top: 210, fontFamily: UI_MINCHO, fontWeight: 600, fontSize: 210, color: INK, lineHeight: 1.05, fontVariantNumeric: 'tabular-nums' }}>{days}<span style={{ fontSize: 80 }}>{c.daysUnit}</span></div>
             </div>
           </div>
           {Array.from({ length: 365 }, (_, d) => {
@@ -441,16 +446,16 @@ const Year: React.FC = () => {
         <div style={{ opacity: words2, transform: `translateY(${(1 - words2) * 50}px)` }}>ONE REEL.</div>
       </div>
       {/* 名前 */}
-      <div style={{ position: 'absolute', left: 0, right: 0, top: ICON.y + ICON.h + 50, textAlign: 'center', fontFamily: UI_JP, fontWeight: 700, fontSize: 64, color: INK, opacity: name, transform: `translateY(${(1 - name) * 30}px)` }}>スタディリール</div>
+      <div style={{ position: 'absolute', left: 0, right: 0, top: ICON.y + ICON.h + 50, textAlign: 'center', fontFamily: UI_JP, fontWeight: 700, fontSize: 64, color: INK, opacity: name, transform: `translateY(${(1 - name) * 30}px)` }}>{c.appName}</div>
       {/* 検索窓：1文字ずつ打ち込まれる */}
       <div style={{ position: 'absolute', left: 110, right: 110, top: ICON.y + ICON.h + 190, height: 120, borderRadius: 34, background: 'white', boxShadow: '0 16px 40px rgba(46,58,70,0.1)', display: 'flex', alignItems: 'center', gap: 22, padding: '0 36px', boxSizing: 'border-box', opacity: bar, transform: `translateY(${(1 - bar) * 40}px) scale(${mix(0.94, 1, bar)})` }}>
         <svg width={50} height={50} viewBox="0 0 40 40" fill="none" stroke={UI.sub} strokeWidth={4} strokeLinecap="round"><circle cx={17} cy={17} r={11} /><path d="M25 25 L34 34" /></svg>
-        <span style={{ fontFamily: UI_JP, fontWeight: 500, fontSize: 52, color: INK }}>{SEARCH.slice(0, frame >= T.icon + 70 ? typed : 0)}</span>
+        <span style={{ fontFamily: UI_JP, fontWeight: 500, fontSize: 52, color: INK }}>{c.search.slice(0, frame >= T.icon + 70 ? typed : 0)}</span>
         <span style={{ width: 4, height: 60, marginLeft: -16, background: UI.deep, opacity: caret ? 1 : 0 }} />
       </div>
       {/* App Store で無料 */}
       <div style={{ position: 'absolute', left: 0, right: 0, top: ICON.y + ICON.h + 380, textAlign: 'center', opacity: clamp01(free * 1.5) }}>
-        <div style={{ display: 'inline-block', padding: '30px 70px', borderRadius: 999, background: INK, color: 'white', fontFamily: UI_JP, fontWeight: 700, fontSize: 52, transform: `scale(${mix(0.7, 1, free)})` }}>App Store で無料</div>
+        <div style={{ display: 'inline-block', padding: '30px 70px', borderRadius: 999, background: INK, color: 'white', fontFamily: UI_JP, fontWeight: 700, fontSize: 52, transform: `scale(${mix(0.7, 1, free)})` }}>{c.free}</div>
       </div>
     </AbsoluteFill>
   );

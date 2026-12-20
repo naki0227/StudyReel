@@ -59,7 +59,7 @@ export const Root: React.FC = () => (
   {/* 3D モデルを作るための見本：--props '{"view":"side"}' */}
   <Still id="MochiRef" component={MochiRef} width={2048} height={2048} defaultProps={{ view: 'front' as RefView }} />
   <Still id="IconConcepts" component={IconConceptsSheet} width={1360} height={1700} />
-  <Composition id="Proto7" component={Proto7} durationInFrames={PROTO7_FRAMES} fps={60} width={1080} height={1920} />
+  <Composition id="Proto7" component={Proto7} durationInFrames={PROTO7_FRAMES} fps={60} width={1080} height={1920} defaultProps={{ lang: 'ja' as const }} />
   <Composition id="Proto6" component={Proto6} durationInFrames={PROTO6_FRAMES} fps={60} width={1080} height={1920} />
   <Composition id="Proto5" component={Proto5} durationInFrames={PROTO5_FRAMES} fps={60} width={1080} height={1920} />
   <Composition id="Room3DTest" component={Room3DTest} durationInFrames={120} fps={60} width={1080} height={1920} />

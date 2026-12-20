@@ -1,8 +1,37 @@
-import React, { useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 import { continueRender, delayRender, staticFile } from 'remotion';
 
 // 広告に出すアプリの画面（Remotion で描き直したもの）。実際のアプリと同じ並び・色・文字にする。
 // 座標は横 1080 の画面で決める（スマホの枠に入れるときは scale で縮める）
+
+// 広告の言語。画面の文字はアプリの日本語版・英語版（Localizable.strings）と同じ言葉にする
+export type AdLang = 'ja' | 'en';
+export const AdLangContext = createContext<AdLang>('ja');
+const COPY = {
+  ja: {
+    ready: '開始前・タイマー・タイムラプス', running: 'タイマー・タイムラプス', modes: ['タイムラプス', '全部録画', '録画なし'],
+    faceMosaic: '顔にモザイク', myGoal: 'my goal ✦', goalDate: '1/5(火)', goalName: 'TOEIC 800点',
+    studyTime: '勉強時間', hours: (a: number, b: number) => `${a} / ${b}時間`, bestScore: '過去問の最高点', points: (a: number, b: number) => `${a} / ${b}点`,
+    today: '今日', goal: '目標', thisWeekShort: '今週', share: '共有する', materials: '教材',
+    shareTitle: '共有する', tabs: ['今日', '今週', '先週'], todaysStudy: '今日の勉強', weeksStudy: '今週の勉強',
+    weekdays: '日月火水木金土', subjects: [['数学', '3時間35分'], ['物理', '1時間20分'], ['英語', '50分']],
+    hm: (h: number, m: number) => ({ h: `${h}`, hu: '時間', m: `${m}`, mu: '分' }),
+    periods: ['今日', '今週', '今月', '今年'], days: (n: number) => ({ n: `${n}`, u: '日分' }),
+    studyDays: '勉強した日', daysUnit: '日', appName: 'スタディリール', search: 'スタディリール', free: 'App Store で無料',
+  },
+  en: {
+    ready: 'Ready · Timer · Time-lapse', running: 'Timer · Time-lapse', modes: ['Time-lapse', 'Full', 'Off'],
+    faceMosaic: 'Face mosaic', myGoal: 'my goal ✦', goalDate: 'Tue 1/5', goalName: 'TOEIC 800',
+    studyTime: 'Study time', hours: (a: number, b: number) => `${a} / ${b} h`, bestScore: 'Best past-paper score', points: (a: number, b: number) => `${a} / ${b}`,
+    today: 'Today', goal: 'Goal', thisWeekShort: 'This week', share: 'Share', materials: 'Materials',
+    shareTitle: 'Share', tabs: ['Today', 'This week', 'Last week'], todaysStudy: "Today's study", weeksStudy: "This week's study",
+    weekdays: 'SMTWTFS', subjects: [['Math', '3h 35m'], ['Physics', '1h 20m'], ['English', '50m']],
+    hm: (h: number, m: number) => ({ h: `${h}`, hu: 'h ', m: `${m}`, mu: 'm' }),
+    periods: ['Today', 'Week', 'Month', 'Year'], days: (n: number) => ({ n: `${n}`, u: n === 1 ? ' day' : ' days' }),
+    studyDays: 'Study days', daysUnit: ' days', appName: 'StudyReel', search: 'StudyReel', free: 'Free on the App Store',
+  },
+};
+export const useCopy = () => COPY[useContext(AdLangContext)];
 
 export const UI = {
   paper: '#F3F6F9', card: '#FFFFFF', ink: '#2E3A46', sub: '#8E9AA6', line: '#E3E9EF',
@@ -69,7 +98,9 @@ export const RecordingScreen: React.FC<{
   morph?: number;
   blink?: boolean;
   children?: React.ReactNode;
-}> = ({ width = 1080, height, recording, timer, press = 0, morph = 0, blink = true, children }) => (
+}> = ({ width = 1080, height, recording, timer, press = 0, morph = 0, blink = true, children }) => {
+  const c = useCopy();
+  return (
   <div style={{ position: 'relative', width, height, overflow: 'hidden', background: '#1E2630', fontFamily: UI_JP }}>
     {children}
     <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 520, background: 'linear-gradient(rgba(20,26,34,0.35), rgba(20,26,34,0))' }} />
@@ -88,12 +119,12 @@ export const RecordingScreen: React.FC<{
         <span style={{ width: 24, height: 24, borderRadius: 12, background: recording ? UI.red : 'rgba(255,255,255,0.6)', opacity: recording && !blink ? 0.3 : 1 }} />
         {timer}
       </div>
-      <div style={{ fontSize: 34, marginTop: 12, opacity: 0.9 }}>{recording ? 'タイマー・タイムラプス' : '開始前・タイマー・タイムラプス'}</div>
+      <div style={{ fontSize: 34, marginTop: 12, opacity: 0.9 }}>{recording ? c.running : c.ready}</div>
     </div>
     {/* 下：撮り方の切り替えと録画ボタン */}
     {!recording && (
       <div style={{ position: 'absolute', left: 0, right: 0, bottom: 380, display: 'flex', justifyContent: 'center', gap: 18 }}>
-        {['タイムラプス', '全部録画', '録画なし'].map((label, i) => (
+        {c.modes.map((label, i) => (
           <div key={label} style={{ padding: '18px 34px', borderRadius: 999, fontSize: 34, fontWeight: 500, background: i === 0 ? 'white' : 'rgba(255,255,255,0.22)', color: i === 0 ? UI.ink : 'white' }}>{label}</div>
         ))}
       </div>
@@ -111,6 +142,7 @@ export const RecordingScreen: React.FC<{
     </div>
   </div>
 );
+};
 
 // ---- ホームの「撮った日」の1行（日付 + サムネイル + 時間の札） ----
 export const DayRow: React.FC<{ day: number; weekday: string; minutes: number; width?: number; children: React.ReactNode }> = ({ day, weekday, minutes, width = 420, children }) => {
