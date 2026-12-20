@@ -41,9 +41,13 @@ struct WeeklyVlogView: View {
         }
     }
 
-    // 休憩は Vlog に入っても、勉強時間の合計には数えない
+    // 休憩は Vlog に入っても、勉強時間の合計には数えない。
+    // 動画のない記録も含めて、その期間の記録をすべて数える（タイトルの合計と同じ数にする。動画がある記録だけだと、1本の中に違う数字が2つ出た）
     private var totalStudy: Int {
-        weekSessions.filter { !$0.isBreak }.reduce(0) { $0 + $1.duration }
+        guard let interval = week.interval() else {
+            return weekSessions.filter { !$0.isBreak }.reduce(0) { $0 + $1.duration }
+        }
+        return sessions.filter { interval.contains($0.date) && !$0.isBreak }.reduce(0) { $0 + $1.duration }
     }
 
     // 動画の下にずっと出す一言。「今日 3時間12分 · 12日連続」
