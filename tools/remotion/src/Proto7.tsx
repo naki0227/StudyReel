@@ -374,8 +374,9 @@ const Vlog: React.FC = () => {
 };
 
 // ---- 6. 1年の草 → 言葉とロゴ ----
-const YEAR_CARD: Rect = { x: 80, y: 600, w: 920, h: 760 };
-const GRID = { x: 540 - (53 * 15 - 3) / 2, y: 1040, cell: 12, step: 15 };
+// カードの中：見出し → 「勉強した日」→ 数字 → 草。草はカードの下の余白と同じだけ数字から離す
+const YEAR_CARD: Rect = { x: 80, y: 600, w: 920, h: 660 };
+const GRID = { x: 540 - (53 * 15 - 3) / 2, y: 1080, cell: 12, step: 15 };
 const gridRect = (d: number): Rect => ({ x: GRID.x + Math.floor(d / 7) * GRID.step, y: GRID.y + (d % 7) * GRID.step, w: GRID.cell, h: GRID.cell });
 
 const Year: React.FC = () => {
@@ -409,14 +410,15 @@ const Year: React.FC = () => {
           );
         })}
       </div>
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 1300, textAlign: 'center', fontFamily: 'Anton, sans-serif', color: INK, fontSize: 150, lineHeight: 1.02 }}>
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 1150, textAlign: 'center', fontFamily: 'Anton, sans-serif', color: INK, fontSize: 150, lineHeight: 1.02 }}>
         <div style={{ opacity: words * (1 - logo), transform: `translateY(${(1 - words) * 50}px)` }}>ONE YEAR.</div>
         <div style={{ opacity: words2 * (1 - logo), transform: `translateY(${(1 - words2) * 50}px)` }}>ONE REEL.</div>
       </div>
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 1420, textAlign: 'center', opacity: logo, transform: `translateY(${(1 - logo) * 40}px)` }}>
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 26 }}>
-          <div style={{ width: 50, height: 50, borderRadius: 25, background: '#E8463A', transform: `scale(${logo})` }} />
-          <div style={{ fontFamily: UI_MINCHO, fontWeight: 600, fontSize: 130, color: INK }}>StudyReel</div>
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 1210, textAlign: 'center', opacity: logo, transform: `translateY(${(1 - logo) * 40}px)` }}>
+        {/* 文字だけで真ん中にそろえ、赤い丸は文字の左に下げる */}
+        <div style={{ display: 'inline-block', position: 'relative', fontFamily: UI_MINCHO, fontWeight: 600, fontSize: 130, color: INK, lineHeight: 1 }}>
+          StudyReel
+          <div style={{ position: 'absolute', left: -76, top: '50%', marginTop: -25, width: 50, height: 50, borderRadius: 25, background: '#E8463A', transform: `scale(${logo})` }} />
         </div>
       </div>
     </AbsoluteFill>
