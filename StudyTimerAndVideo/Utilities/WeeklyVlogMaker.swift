@@ -555,12 +555,14 @@ enum WeeklyVlogMaker {
     }
 
     // 動画を枠に収め、余白は同じ映像をぼかして暗くしたもので埋める
-    private static func fitted(_ source: CIImage, canvasSize: CGSize) -> CIImage {
+    // zoom が 1 より大きいと、そのぶん寄せて、はみ出したところは切る（枠いっぱいより大きくはしない）
+    private static func fitted(_ source: CIImage, canvasSize: CGSize, zoom: CGFloat = 1) -> CIImage {
         let extent = source.extent
         guard extent.width > 0, extent.height > 0 else { return source }
         let bounds = CGRect(origin: .zero, size: canvasSize)
         let fitScale = min(canvasSize.width / extent.width, canvasSize.height / extent.height)
-        let foreground = place(source, scale: fitScale, canvasSize: canvasSize)
+        let fillScale = max(canvasSize.width / extent.width, canvasSize.height / extent.height)
+        let foreground = place(source, scale: min(fitScale * max(zoom, 1), fillScale), canvasSize: canvasSize)
 
         // 縦横比がほぼ同じなら余白は出ない
         let sourceRatio = extent.width / extent.height
@@ -579,12 +581,16 @@ enum WeeklyVlogMaker {
         return (ratio > 1) != (canvasSize.width > canvasSize.height)
     }
 
-    // 枠いっぱいに広げて、はみ出したところは切る。
-    // 上下を切るとき（縦の動画を横の Vlog に）は、手元と机が残るよう下寄りにする（顔は上のほうにあることが多い）。
-    // 左右を切るときは、手元が顔の右か左か分からないので真ん中
+    // 向きが逆の動画を、枠に合わせる。
+    // 縦の動画を横の Vlog に：枠いっぱいに広げて上下を切る。手元と机が残るよう下寄りにする（顔は上のほうにあることが多い）。
+    // 横の動画を縦の Vlog に：枠いっぱいだと横幅の真ん中 1/3 しか残らず、顔ばかりに寄ってしまう。
+    //   そこで収めた大きさから少しだけ寄せ（landscapeZoom 倍）、左右を少し切って、上下の余白はぼかした映像で埋める
     private static func filled(_ source: CIImage, canvasSize: CGSize) -> CIImage {
         let extent = source.extent
         guard extent.width > 0, extent.height > 0 else { return source }
+        if extent.width / extent.height > canvasSize.width / canvasSize.height {
+            return fitted(source, canvasSize: canvasSize, zoom: landscapeZoom)
+        }
         let scale = max(canvasSize.width / extent.width, canvasSize.height / extent.height)
         let scaled = source.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
         let dx = (canvasSize.width - scaled.extent.width) / 2 - scaled.extent.minX
@@ -596,6 +602,8 @@ enum WeeklyVlogMaker {
 
     // 上下を切るときに、どこを残すか（0 は下端に合わせる、0.5 は真ん中）
     static let cropAnchorFromBottom: CGFloat = 0.2
+    // 横の動画を縦の Vlog に入れるとき、収めた大きさから何倍に寄せるか（1.5 倍で横幅の約 2/3 が残る）
+    static let landscapeZoom: CGFloat = 1.5
 
     // その期間に多い向き（同じ数なら縦）。動画の大きさの一覧から決める
     static func majorityOrientation(_ sizes: [CGSize]) -> WeeklyVlogOrientation {
