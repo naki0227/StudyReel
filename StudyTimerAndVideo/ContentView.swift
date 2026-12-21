@@ -845,6 +845,9 @@ struct ContentView: View {
         let elapsedBeforeLaunch = bootstrap?.elapsedSecondsAtLaunch ?? 0
         let startedAt = bootstrap?.startedAt ?? Date()
         sessionStartedAt = startedAt
+        // 3.0：録画中は Reel の素材づくりを止める（録画を最優先にする）
+        RecordingActivity.isActive = true
+        ReelMaterialPreparer.cancel()
 
         Task {
             await StudyNotificationManager.shared.clearPendingQuietReminder()
@@ -1142,6 +1145,7 @@ struct ContentView: View {
         timerModel.stop()
         stopwatchModel.stop()
         isRecording = false
+        RecordingActivity.isActive = false
         isPaused = false
         breakEndsAt = nil
         StudyNotificationManager.shared.clearPomodoro()
@@ -1164,6 +1168,7 @@ struct ContentView: View {
         recorder.cancel()
         music.stop()
         isRecording = false
+        RecordingActivity.isActive = false
         isPaused = false
         segmentMarks = []
         breakEndsAt = nil
