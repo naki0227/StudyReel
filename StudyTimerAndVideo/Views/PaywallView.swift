@@ -428,7 +428,7 @@ enum ProFeature {
             Row(title: L10n.string("顔にモザイク（時間を選んで外せる）"), free: true),
             Row(title: L10n.string("カット・フィルター・BGM 2曲"), free: true),
             // 3.0 から Vlog（今日・週・月・年）はすべて無料
-            Row(title: L10n.string("今年の勉強を1分の Vlog に"), free: true),
+            Row(title: L10n.string("今年の勉強を1本の Vlog に"), free: true),
             Row(title: L10n.string("統計・カレンダー・推移グラフ"), free: true),
             Row(title: L10n.string("iCloud にバックアップ"), free: true),
             Row(title: L10n.format("勉強仲間（グループを1つ作れる・参加は%dまで）", BuddyCloud.joinLimit), free: true),

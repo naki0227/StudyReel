@@ -120,7 +120,7 @@ final class StudyNotificationManager {
             year.hour = 20
             if let date = calendar.date(from: year), date > now {
                 let yearContent = UNMutableNotificationContent()
-                yearContent.title = L10n.string("今年の勉強を1分の Vlog に")
+                yearContent.title = L10n.string("今年の勉強を1本の Vlog に")
                 // 3.0：日ごとにためた素材から作る（週ごとに1本選ぶやり方はやめた）
                 yearContent.body = L10n.string("1年分の撮った日を、1本の Vlog にまとめます。")
                 yearContent.sound = .default
