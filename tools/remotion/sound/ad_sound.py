@@ -161,7 +161,7 @@ def put(frame, sound, gain=1.0):
 
 # Proto7 の T と同じ
 T = dict(pull=24, press=88, rec=96, toggle=136, mosaic=160, stop=204, shrink=214, home=222,
-         scrollTop=276, tapShare=368, sheet=378, week=440, sheetDown=520, scrollFeed=540, gather=606,
+         scrollTop=276, tapShare=368, sheet=378, week=440, sheetDown=520, vlogTap=556, vlogSheet=566,
          vlog=680, week2=760, month=800, year=828, grass=880, words=1000, icon=1076)
 
 put(0, pop(620, 0.16, 0.55))                         # 赤い丸
@@ -192,10 +192,9 @@ put(T["week"], tap(0.3))                             # 今週に切り替え
 for i in range(7):
     put(T["week"] + 6 + i * 4, pop(500 + i * 70, 0.08, 0.22))   # 棒が弾みながら伸びる
 put(T["sheetDown"], whoosh(0.4, 3000, 500, 0.18, 0.3))     # シートが下がる
-put(T["scrollFeed"], whoosh(0.8, 2000, 400, 0.14, 0.5))
-for k in range(5):
-    put(T["gather"] + k * 5, whoosh(0.25, 800, 3000, 0.1, 0.3))  # カードが寄り集まる
-put(T["vlog"] - 2, pop(640, 0.14, 0.45))             # Vlog の1本に
+put(T["vlogTap"], tap(0.3))                           # Vlog のアイコン（3.0 は「Vlogを作る」）を押す
+put(T["vlogSheet"], whoosh(0.45, 400, 3500, 0.2, 0.35, up=True))   # Vlog のシートがせり上がる
+put(T["vlogSheet"] + 26, pop(640, 0.12, 0.35))
 splits = ((T["week2"], 7), (T["month"], 31)) + (((T["year"], 120),) if EDITION == "v3" else ())
 for f, n in splits:
     put(f, tap(0.25))

@@ -44,7 +44,7 @@ const T = {
   pull: 24, press: 88, rec: 96, toggle: 136, mosaic: 160,
   stop: 204, shrink: 214, home: 222,
   scrollTop: 276, tapShare: 368, sheet: 378, week: 440,
-  sheetDown: 520, scrollFeed: 540, gather: 606,
+  sheetDown: 520, vlogTap: 556, vlogSheet: 566,
   vlog: 680, week2: 760, month: 800, year: 828,
   grass: 880, words: 1000, icon: 1076,
 };
@@ -61,7 +61,9 @@ const HOME = {
 const ROWS = 5;
 // スクロール量（ホームの y から画面の y を引く量）
 const SCROLL_FIRST = HOME.rows(0).card.y - 640;   // 撮った日のいちばん上が画面の真ん中あたり
-const SCROLL_FEED = HOME.rows(0).card.y - 300;
+// 3.0 のホームには、今日の勉強時間の上に「Vlogを作る」がある。そのぶん下の部品をずらす
+const V3_BUTTON = { y: HOME.today.y, h: 110 };
+const homeOffset = (edition: AdEdition) => (edition === 'v3' ? V3_BUTTON.h + 40 : 0);
 
 const THUMBS = ['assets/tl-morning-mosaic.jpg', 'assets/ev-night-mosaic.jpg', 'assets/ev-morning-mosaic.jpg', 'assets/ev-stretch-mosaic.jpg', 'assets/photo-home-day-mosaic.jpg'];
 const WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -82,10 +84,10 @@ export const Proto7: React.FC<{ lang?: AdLang; edition?: AdEdition }> = ({ lang 
       {frame >= T.home - 4 && frame < T.vlog + 30 && <Home />}
       {frame < T.shrink + 60 && <Recording />}
       {frame >= T.tapShare && frame < T.sheetDown + 40 && <ShareSheet />}
-      {edition === 'v3' && frame >= T.gather && frame < T.grass + 10 && <Vlog />}
+      {edition === 'v3' && frame >= T.vlogSheet - 4 && frame < T.grass + 10 && <VlogSheet><Vlog /></VlogSheet>}
       {edition === 'v3' && frame >= T.grass - 10 && <Year />}
       {/* 3.0 の前：有料の「今年の Vlog」と1年の草は出さない。今月のあと、1本の Vlog に戻して共有するところを見せる */}
-      {edition === 'pre3' && frame >= T.gather && frame < T.year && <Vlog />}
+      {edition === 'pre3' && frame >= T.vlogSheet - 4 && frame < T.year + 130 && <VlogSheet>{frame < T.year && <Vlog />}</VlogSheet>}
       {edition === 'pre3' && frame >= T.year && <PostPre3 />}
     </AbsoluteFill>
     </EditionContext.Provider>
@@ -97,8 +99,8 @@ const useScroll = () => {
   const frame = useCurrentFrame();
   const s = useSpring();
   const toTop = s(T.scrollTop, 60, HEAVY);
-  const toFeed = s(T.scrollFeed, 56, HEAVY);
-  return mix(mix(SCROLL_FIRST, 0, toTop), SCROLL_FEED, toFeed) + (frame < 0 ? 0 : 0);
+  const off = homeOffset(React.useContext(EditionContext));
+  return mix(SCROLL_FIRST + off, 0, toTop) + (frame < 0 ? 0 : 0);
 };
 
 // ---- 1〜2. 録画 → 停止 → ホームのカードに縮む ----
@@ -175,13 +177,25 @@ const Home: React.FC = () => {
   const tap = s(T.tapShare, 6, SNAPPY) * (1 - s(T.tapShare + 6, 12, BOUNCY));
   // 共有のシートが出ているあいだ、ホームは少し奥へ（iOS のシート）
   const sheet = s(T.sheet, 30, SHEET) * (1 - s(T.sheetDown, 26, SHEET));
-  const gather = s(T.gather, 40, SNAPPY);
+  const edition = React.useContext(EditionContext);
+  const off = homeOffset(edition);
+  const gather = 0;
+  // Vlog を開く：3.0 前は右上の Vlog のアイコン、3.0 はホームの「Vlogを作る」を押す
+  const vlogTap = s(T.vlogTap, 6, SNAPPY) * (1 - s(T.vlogTap + 6, 12, BOUNCY));
+  const vlogSheet = s(T.vlogSheet, 30, SHEET);
+  const ring = edition === 'pre3' ? clamp01((frame - (T.vlogTap - 16)) / 10) * (1 - lin(frame, T.vlogSheet + 4, 10)) : 0;
   return (
-    <AbsoluteFill style={{ opacity: appear * (1 - lin(frame, T.gather + 14, 30)), transform: `scale(${mix(1.06, 1, appear) * (1 - 0.06 * sheet)})`, borderRadius: 60 * sheet, overflow: 'hidden', background: UI.paper, filter: sheet > 0 ? `brightness(${1 - 0.25 * sheet})` : undefined }}>
+    <AbsoluteFill style={{ opacity: appear, transform: `scale(${mix(1.06, 1, appear) * (1 - 0.06 * Math.max(sheet, vlogSheet))})`, borderRadius: 60 * Math.max(sheet, vlogSheet), overflow: 'hidden', background: UI.paper, filter: Math.max(sheet, vlogSheet) > 0 ? `brightness(${1 - 0.25 * Math.max(sheet, vlogSheet)})` : undefined }}>
       <div style={{ position: 'absolute', left: 0, right: 0, top: -scroll }}>
         <div style={{ position: 'absolute', left: 54, top: 150, fontFamily: UI_MINCHO, fontWeight: 600, fontSize: 72, color: INK }}>StudyReel</div>
         <div style={{ position: 'absolute', right: 54, top: 166, display: 'flex', gap: 34 }}>
-          {[0, 1, 2, 3].map((i) => <div key={i} style={{ width: 52, height: 52, borderRadius: 14, border: `4px solid ${UI.sub}`, opacity: 0.6 }} />)}
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} style={{ position: 'relative', width: 56, height: 56, transform: i === 0 ? `scale(${1 - 0.15 * vlogTap})` : undefined }}>
+              {/* 3.0 前：押す前に Vlog のアイコンを丸で示す */}
+              {i === 0 && ring > 0 && <div style={{ position: 'absolute', inset: -18, borderRadius: 46, border: `5px solid ${UI.deep}`, opacity: ring, transform: `scale(${mix(1.4, 1, easeOut(ring))})` }} />}
+              <HeaderIcon kind={i} />
+            </div>
+          ))}
           <div style={{ width: 64, height: 64, marginTop: -6, borderRadius: 32, background: UI.soft, color: UI.deep, fontSize: 50, lineHeight: '60px', textAlign: 'center' }}>＋</div>
         </div>
         {/* 目標のカード */}
@@ -199,9 +213,17 @@ const Home: React.FC = () => {
             </div>
           ))}
         </div>
+        {/* 3.0：今日の勉強時間の上の「Vlogを作る」 */}
+        {edition === 'v3' && (
+          <div style={{ position: 'absolute', left: 54, right: 54, top: V3_BUTTON.y, height: V3_BUTTON.h, borderRadius: 999, background: UI.deep, color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 20, fontFamily: UI_JP, fontWeight: 700, fontSize: 42, transform: `scale(${1 - 0.05 * vlogTap})` }}>
+            <svg viewBox="0 0 40 40" width={50} height={50} fill="none" stroke="white" strokeWidth={2.6} strokeLinejoin="round"><rect x={9} y={13} width={22} height={18} rx={3} /><path d="M12 9 h16 M15 5 h10" strokeLinecap="round" /></svg>
+            {c.makeVlog}
+          </div>
+        )}
+        <div style={{ position: 'absolute', left: 0, right: 0, top: off }}>
         {/* 今日・今週・共有する */}
         <div style={{ position: 'absolute', left: 54, right: 54, top: HOME.today.y, display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontFamily: UI_JP, color: INK }}>
-          <span style={{ fontSize: 44 }}>{c.today} <TodayTime minutes={today} hidden={frame >= T.sheet} /></span>
+          <span style={{ fontSize: 44 }}>{c.today} <TodayTime minutes={today} hidden={frame >= T.sheet && frame < T.sheetDown + 12} /></span>
           <span style={{ fontSize: 34, color: UI.sub }}>{c.goal} 3h 00m</span>
         </div>
         <div style={{ position: 'absolute', left: 54, right: 54, top: HOME.today.y + 100, height: 10, borderRadius: 5, background: UI.line }}><div style={{ width: `${(today / 180) * 100}%`, height: '100%', borderRadius: 5, background: UI.acc }} /></div>
@@ -237,8 +259,41 @@ const Home: React.FC = () => {
             </React.Fragment>
           );
         })}
+        </div>
       </div>
       <StatusBar color={INK} />
+    </AbsoluteFill>
+  );
+};
+
+// ホームの右上のアイコン（SF Symbols の film.stack・chart.bar・calendar・gearshape に寄せた線）
+const HeaderIcon: React.FC<{ kind: number }> = ({ kind }) => (
+  <svg viewBox="0 0 40 40" width={56} height={56} fill="none" stroke={UI.sub} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+    {kind === 0 && <><rect x={8} y={14} width={24} height={19} rx={3} /><path d="M11 10 h18 M14 6 h12" /></>}
+    {kind === 1 && <><path d="M8 33 h24" /><rect x={10} y={20} width={5} height={13} rx={1} /><rect x={18} y={13} width={5} height={20} rx={1} /><rect x={26} y={24} width={5} height={9} rx={1} /></>}
+    {kind === 2 && <><rect x={7} y={9} width={26} height={24} rx={4} /><path d="M7 16 h26 M14 5 v6 M26 5 v6" /></>}
+    {kind === 3 && <><circle cx={20} cy={20} r={5} /><path d="M20 6 v4 M20 30 v4 M6 20 h4 M30 20 h4 M10 10 l3 3 M27 27 l3 3 M10 30 l3 -3 M27 13 l3 -3" /></>}
+  </svg>
+);
+
+// Vlog のシート（iOS のシートの形）。中身は画面の座標で描く
+const VlogSheet: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const frame = useCurrentFrame();
+  const s = useSpring();
+  const c = useCopy();
+  const edition = React.useContext(EditionContext);
+  const up = s(T.vlogSheet, 30, SHEET);
+  const top = 110;
+  const y = mix(H, top, up);
+  const fade = edition === 'v3' ? lin(frame, T.grass - 6, 14) : lin(frame, T.year + 100, 20);
+  return (
+    <AbsoluteFill style={{ transform: `translateY(${y - top}px)` }}>
+      <div style={{ position: 'absolute', left: 0, right: 0, top, height: H, background: UI.paper, borderRadius: '56px 56px 0 0', boxShadow: '0 -20px 60px rgba(0,0,0,0.14)', opacity: 1 - fade }}>
+        <div style={{ position: 'absolute', left: '50%', top: 18, width: 90, height: 10, marginLeft: -45, borderRadius: 5, background: '#C9D2DB' }} />
+        <div style={{ position: 'absolute', left: 54, top: 50, padding: '14px 30px', borderRadius: 999, background: UI.card, fontFamily: UI_JP, fontWeight: 500, fontSize: 36, color: INK }}>{c.close}</div>
+        <div style={{ position: 'absolute', left: 0, right: 0, top: 62, textAlign: 'center', fontFamily: UI_JP, fontWeight: 700, fontSize: 44, color: INK }}>Vlog</div>
+      </div>
+      {children}
     </AbsoluteFill>
   );
 };
@@ -258,7 +313,7 @@ const ShareSheet: React.FC = () => {
   const y = mix(H, SHEET_TOP, up) + (H - SHEET_TOP) * down;
   // 「2h 25m」がホームの位置から、シートの数字の位置へ。途中で「2時間25分」の形に
   const fly = s(T.sheet + 4, 34, SNAPPY);
-  const homeNum = { x: 54 + 100, y: HOME.today.y - 2, size: 70 };
+  const homeNum = { x: 54 + 100, y: HOME.today.y - 2 + homeOffset(React.useContext(EditionContext)), size: 70 };
   // シートのカード（上端 SHEET_TOP + 260）の「今週の勉強」（カードの 150）の下に置く
   const sheetNum = { x: 116, y: SHEET_TOP + 260 + 205, size: 160 };
   const weekT = s(T.week, 14, SNAPPY);
@@ -331,40 +386,24 @@ const tileRect = (i: number, n: number): Rect => {
 // 3.0 の前のアプリの Vlog の期間：今日・今週・先週・今月・先月・今年（今年は Pro）
 const PRE3_TABS = { ja: ['今日', '今週', '先週', '今月', '先月', '今年 Pro'], en: ['Today', 'This week', 'Last week', 'This month', 'Last month', 'This year Pro'] };
 const PRE3_PICK = [0, 1, 3];   // 今日 → 今週 → 今月
+// 3.0 のアプリも同じ6つ（今年も無料なので Pro は付かない）
+const V3_TABS = { ja: ['今日', '今週', '先週', '今月', '先月', '今年'], en: ['Today', 'This week', 'Last week', 'This month', 'Last month', 'This year'] };
+const V3_PICK = [0, 1, 3, 5];   // 今日 → 今週 → 今月 → 今年
 
 const Vlog: React.FC = () => {
   const c = useCopy();
   const edition = React.useContext(EditionContext);
   const lang = React.useContext(AdLangContext);
-  const tabs = edition === 'pre3' ? PRE3_TABS[lang] : c.periods;
-  const tabIndex = (i: number) => (edition === 'pre3' ? PRE3_PICK[Math.min(i, PRE3_PICK.length - 1)] : i);
+  const tabs = edition === 'pre3' ? PRE3_TABS[lang] : V3_TABS[lang];
+  const pick = edition === 'pre3' ? PRE3_PICK : V3_PICK;
+  const tabIndex = (i: number) => pick[Math.min(i, pick.length - 1)];
   const frame = useCurrentFrame();
   const s = useSpring();
-  // ホームの撮った日のカード（スクロールした位置）から、真ん中の1本へ。少しずつ遅れて重なる
-  const homeCard = (i: number): Rect => {
-    const c = HOME.rows(i).card;
-    return { x: c.x, y: c.y - SCROLL_FEED, w: c.w, h: c.h };
-  };
   const marks = [T.vlog, T.week2, T.month, T.year];
-  const idx = frame < T.vlog ? -1 : marks.reduce((acc, at, i) => (frame >= at ? i : acc), 0);
+  const idx = Math.max(0, marks.reduce((acc, at, i) => (frame >= at ? i : acc), 0));
   const t = idx <= 0 ? 1 : s(marks[idx], 14, SNAPPY);
-  const pill = s(T.vlog, 22, SNAPPY);
+  const pill = s(T.vlogSheet + 10, 22, SNAPPY);
   const leave = lin(frame, T.grass - 6, 12);
-  if (idx < 0) {
-    // 寄り集まる：下のカードから順に、重なりながら真ん中へ。縦長に変わる
-    return (
-      <AbsoluteFill>
-        {Array.from({ length: ROWS }, (_, k) => {
-          const i = ROWS - 1 - k;
-          const g = s(T.gather + k * 5, 34, SNAPPY);
-          const r = mixRect(homeCard(i), THUMB, g);
-          return (
-            <div key={i} style={{ ...box(r), borderRadius: mix(34, 44, g), overflow: 'hidden', transform: `rotate(${(1 - g) * 0 + (i - 2) * 2.5 * g * (1 - lin(frame, T.vlog - 10, 10))}deg)`, boxShadow: '0 30px 70px rgba(46,58,70,0.18)', backgroundImage: `url(${staticFile(THUMBS[i % THUMBS.length])})`, backgroundSize: 'cover', backgroundPosition: 'center 30%' }} />
-          );
-        })}
-      </AbsoluteFill>
-    );
-  }
   const n = COUNTS[idx];
   const prevN = COUNTS[Math.max(0, idx - 1)];
   return (
@@ -555,10 +594,6 @@ const PostPre3: React.FC = () => {
           <div style={{ width: 90, height: 90, borderRadius: 45, background: '#CFE0F0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: UI_MINCHO, fontWeight: 600, fontSize: 44, color: UI.deep }}>{sc.friend.slice(0, 1)}</div>
           <div style={{ maxWidth: 680, padding: '28px 36px', borderRadius: 40, borderBottomLeftRadius: 10, background: 'white', fontFamily: UI_JP, fontWeight: 500, fontSize: 44, color: INK, boxShadow: '0 8px 24px rgba(46,58,70,0.08)' }}>{sc.reply}</div>
         </div>
-        {/* 吹き出しへの拍手の反応 */}
-        <div style={{ position: 'absolute', left: BUBBLE.x - 40, top: BUBBLE.y + BUBBLE.h - 60, width: 110, height: 110, borderRadius: 55, background: 'white', boxShadow: '0 10px 26px rgba(46,58,70,0.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', transform: `scale(${clap})`, opacity: clamp01(clap * 2) }}>
-          <ClapMini />
-        </div>
       </AbsoluteFill>
 
       {/* 戻ってくるマス */}
@@ -574,6 +609,10 @@ const PostPre3: React.FC = () => {
           <div style={{ position: 'absolute', inset: 0, backgroundImage: `url(${staticFile('assets/app-icon.png')})`, backgroundSize: 'cover', backgroundPosition: 'center', opacity: lin(toIcon, 0.45, 0.4) }} />
         </div>
       )}
+      {/* 吹き出しへの拍手の反応（動画の吹き出しより手前に） */}
+      <div style={{ position: 'absolute', left: BUBBLE.x - 40, top: BUBBLE.y + BUBBLE.h - 60, width: 110, height: 110, borderRadius: 55, background: 'white', boxShadow: '0 10px 26px rgba(46,58,70,0.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', transform: `scale(${clap})`, opacity: clamp01(clap * 2) }}>
+          <ClapMini />
+      </div>
       {/* 共有ボタン（動画の下） */}
       <div style={{ position: 'absolute', left: 540 - 70, top: THUMB.y + THUMB.h + 50, width: 140, height: 140, borderRadius: 70, background: 'white', boxShadow: '0 14px 34px rgba(46,58,70,0.16)', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: btnIn * (1 - chat), transform: `scale(${mix(0.6, 1, btnIn) * (1 - 0.12 * btnTap)})` }}>
         <ShareIcon size={70} color={UI.deep} />
