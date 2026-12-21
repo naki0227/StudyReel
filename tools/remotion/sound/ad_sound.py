@@ -195,28 +195,36 @@ put(T["sheetDown"], whoosh(0.4, 3000, 500, 0.18, 0.3))     # シートが下が�
 put(T["vlogTap"], tap(0.3))                           # Vlog のアイコン（3.0 は「Vlogを作る」）を押す
 put(T["vlogSheet"], whoosh(0.45, 400, 3500, 0.2, 0.35, up=True))   # Vlog のシートがせり上がる
 put(T["vlogSheet"] + 26, pop(640, 0.12, 0.35))
-splits = ((T["week2"], 7), (T["month"], 31)) + (((T["year"], 120),) if EDITION == "v3" else ())
-for f, n in splits:
+# Vlog の画面：タブの切り替え → Vlogを作る → 作っています → できた
+VT = dict(week=600, month=632, year=660, makePre3=662, makeV3=688)
+tab_times = [VT["week"], VT["month"]] + ([VT["year"]] if EDITION == "v3" else [])
+for f in tab_times:
     put(f, tap(0.25))
-    put(f + 2, sparkle(0.25 if n < 100 else 0.4, min(n, 40), 0.1, seed=n))   # 分かれて増える
+    put(f + 4, sparkle(0.2, 10, 0.07, seed=f))          # サムネイルが流れる
+make = VT["makePre3"] if EDITION == "pre3" else VT["makeV3"]
+put(make, tap(0.32))                                     # Vlogを作る
+at = make + 10
+gap = 9.0
+while at < make + 58:                                    # 作っています（だんだん速く）
+    put(at, tick(0.12))
+    at += gap
+    gap = max(2.5, gap * 0.85)
+put(make + 60, pop(700, 0.16, 0.5))                      # できた
 if EDITION == "v3":
-    put(T["grass"], sparkle(1.0, 60, 0.12, seed=9))      # 365 マスが波のように草へ
+    put(T["grass"], sparkle(1.0, 60, 0.12, seed=9))      # できた1年の Vlog が 365 マスに分かれて草へ
     put(T["words"], thump(0.45))                         # ONE YEAR.
     put(T["words"] + 12, thump(0.35))                    # ONE REEL.
 else:
-    Y = T["year"]
-    put(Y, whoosh(0.35, 3000, 700, 0.18, 0.3))           # 31 マスが1本に戻る
-    put(Y + 22, pop(560, 0.14, 0.4))
-    put(Y + 26, pop(900, 0.08, 0.25))                    # 共有ボタンが出る
-    put(Y + 46, tap(0.3))                                # 共有ボタンを押す
-    put(Y + 54, whoosh(0.45, 400, 3500, 0.2, 0.35, up=True))   # 共有のシートがせり上がる
+    Y = 786                                              # 共有する
+    put(Y, tap(0.3))
+    put(Y + 18, whoosh(0.45, 400, 3500, 0.2, 0.35, up=True))   # 共有のシートがせり上がる
     for i in range(5):
-        put(Y + 62 + i * 4, pop(700 + i * 80, 0.07, 0.2))      # 送り先が並ぶ
-    put(Y + 100, tap(0.3))                               # トークを押す
-    put(Y + 112, whoosh(0.4, 3000, 600, 0.18, 0.3))      # シートが下がり、動画が吹き出しに
-    put(Y + 140, pop(820, 0.1, 0.3))                     # 送った
-    put(Y + 160, pop(640, 0.14, 0.42))                   # 友達の返事
-    put(Y + 196, pop(980, 0.12, 0.4))                    # 拍手の反応
+        put(Y + 26 + i * 4, pop(700 + i * 80, 0.07, 0.2))      # 送り先が並ぶ
+    put(Y + 64, tap(0.3))                                # トークを押す
+    put(Y + 76, whoosh(0.4, 3000, 600, 0.18, 0.3))       # シートが下がり、動画が吹き出しに
+    put(Y + 104, pop(820, 0.1, 0.3))                     # 送った
+    put(Y + 124, pop(640, 0.14, 0.42))                   # 友達の返事
+    put(Y + 160, pop(980, 0.12, 0.4))                    # 拍手の反応
 put(T["icon"], whoosh(0.6, 2500, 600, 0.2, 0.35))    # カードがアイコンに縮む
 put(T["icon"] + 34, pop(820, 0.12, 0.35))
 for k in range(7 if (LANG == "ja" and EDITION == "v3") else 9):          # 検索窓に打ち込む（スタディリール 7 文字・StudyReel 9 文字）
