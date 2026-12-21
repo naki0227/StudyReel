@@ -17,7 +17,7 @@ const COPY = {
     weekdays: '日月火水木金土', subjects: [['数学', '3時間35分'], ['物理', '1時間20分'], ['英語', '50分']],
     hm: (h: number, m: number) => ({ h: `${h}`, hu: '時間', m: `${m}`, mu: '分' }),
     periods: ['今日', '今週', '今月', '今年'], days: (n: number) => ({ n: `${n}`, u: '日分' }),
-    studyDays: '勉強した日', daysUnit: '日', appName: 'スタディリール', search: 'スタディリール', free: 'App Store で無料',
+    studyDays: '勉強した日', daysUnit: '日', appName: 'スタディリール', search: 'スタディリール', free: 'App Store で無料', proNote: '一部の機能は有料（Pro）',
   },
   en: {
     ready: 'Ready · Timer · Time-lapse', running: 'Timer · Time-lapse', modes: ['Time-lapse', 'Full', 'Off'],
@@ -28,7 +28,7 @@ const COPY = {
     weekdays: 'SMTWTFS', subjects: [['Math', '3h 35m'], ['Physics', '1h 20m'], ['English', '50m']],
     hm: (h: number, m: number) => ({ h: `${h}`, hu: 'h ', m: `${m}`, mu: 'm' }),
     periods: ['Today', 'Week', 'Month', 'Year'], days: (n: number) => ({ n: `${n}`, u: n === 1 ? ' day' : ' days' }),
-    studyDays: 'Study days', daysUnit: ' days', appName: 'StudyReel', search: 'StudyReel', free: 'Free on the App Store',
+    studyDays: 'Study days', daysUnit: ' days', appName: 'StudyReel', search: 'StudyReel', free: 'Free on the App Store', proNote: 'Some features require Pro',
   },
 };
 export const useCopy = () => COPY[useContext(AdLangContext)];

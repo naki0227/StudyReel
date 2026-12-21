@@ -67,11 +67,17 @@ const THUMBS = ['assets/tl-morning-mosaic.jpg', 'assets/ev-night-mosaic.jpg', 'a
 const WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DAY_MIN = [145, 50, 98, 72, 120];
 
-export const Proto7: React.FC<{ lang?: AdLang }> = ({ lang = 'ja' }) => {
+// edition：v3 は 3.0 が出てから流す版。pre3 は 3.0 の前に流す版
+// （日本のストアの名前がスタディリールになるのは 3.0 から。今月・今年の Vlog が無料になるのも 3.0 から）
+export type AdEdition = 'v3' | 'pre3';
+const EditionContext = React.createContext<AdEdition>('v3');
+
+export const Proto7: React.FC<{ lang?: AdLang; edition?: AdEdition }> = ({ lang = 'ja', edition = 'v3' }) => {
   useUIFonts();
   const frame = useCurrentFrame();
   return (
     <AdLangContext.Provider value={lang}>
+    <EditionContext.Provider value={edition}>
     <AbsoluteFill style={{ background: UI.paper, overflow: 'hidden' }}>
       {frame >= T.home - 4 && frame < T.vlog + 30 && <Home />}
       {frame < T.shrink + 60 && <Recording />}
@@ -79,6 +85,7 @@ export const Proto7: React.FC<{ lang?: AdLang }> = ({ lang = 'ja' }) => {
       {frame >= T.gather && frame < T.grass + 10 && <Vlog />}
       {frame >= T.grass - 10 && <Year />}
     </AbsoluteFill>
+    </EditionContext.Provider>
     </AdLangContext.Provider>
   );
 };
@@ -320,6 +327,7 @@ const tileRect = (i: number, n: number): Rect => {
 
 const Vlog: React.FC = () => {
   const c = useCopy();
+  const edition = React.useContext(EditionContext);
   const frame = useCurrentFrame();
   const s = useSpring();
   // ホームの撮った日のカード（スクロールした位置）から、真ん中の1本へ。少しずつ遅れて重なる
@@ -374,6 +382,7 @@ const Vlog: React.FC = () => {
           </div>
         );
       })}
+      {edition === 'pre3' && idx >= 2 && <div style={{ position: 'absolute', left: 90, top: 1762, fontFamily: UI_JP, fontSize: 30, color: UI.sub, opacity: 1 - leave }}>{c.proNote}</div>}
       <div style={{ position: 'absolute', right: 90, top: 1740, fontFamily: UI_MINCHO, fontWeight: 600, fontSize: 64, color: INK, opacity: pill * (1 - leave), fontVariantNumeric: 'tabular-nums' }}>{c.days(n).n}<span style={{ fontSize: 36 }}>{c.days(n).u}</span></div>
     </AbsoluteFill>
   );
@@ -389,7 +398,9 @@ const gridRect = (d: number): Rect => ({ x: GRID.x + Math.floor(d / 7) * GRID.st
 const ICON: Rect = { x: 390, y: 590, w: 300, h: 300 };
 
 const Year: React.FC = () => {
-  const c = useCopy();
+  const base = useCopy();
+  const edition = React.useContext(EditionContext);
+  const c = edition === 'pre3' ? { ...base, appName: 'StudyReel', search: 'StudyReel' } : base;
   const frame = useCurrentFrame();
   const s = useSpring();
   const card = s(T.grass + 10, 30, SOFT);
@@ -456,6 +467,7 @@ const Year: React.FC = () => {
       {/* App Store で無料 */}
       <div style={{ position: 'absolute', left: 0, right: 0, top: ICON.y + ICON.h + 380, textAlign: 'center', opacity: clamp01(free * 1.5) }}>
         <div style={{ display: 'inline-block', padding: '30px 70px', borderRadius: 999, background: INK, color: 'white', fontFamily: UI_JP, fontWeight: 700, fontSize: 52, transform: `scale(${mix(0.7, 1, free)})` }}>{c.free}</div>
+        {edition === 'pre3' && <div style={{ marginTop: 26, fontFamily: UI_JP, fontSize: 32, color: UI.sub }}>{c.proNote}</div>}
       </div>
     </AbsoluteFill>
   );
