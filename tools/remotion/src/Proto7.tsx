@@ -82,8 +82,11 @@ export const Proto7: React.FC<{ lang?: AdLang; edition?: AdEdition }> = ({ lang 
       {frame >= T.home - 4 && frame < T.vlog + 30 && <Home />}
       {frame < T.shrink + 60 && <Recording />}
       {frame >= T.tapShare && frame < T.sheetDown + 40 && <ShareSheet />}
-      {frame >= T.gather && frame < T.grass + 10 && <Vlog />}
-      {frame >= T.grass - 10 && <Year />}
+      {edition === 'v3' && frame >= T.gather && frame < T.grass + 10 && <Vlog />}
+      {edition === 'v3' && frame >= T.grass - 10 && <Year />}
+      {/* 3.0 の前：有料の「今年の Vlog」と1年の草は出さない。今月のあと、1本の Vlog に戻して共有するところを見せる */}
+      {edition === 'pre3' && frame >= T.gather && frame < T.year && <Vlog />}
+      {edition === 'pre3' && frame >= T.year && <PostPre3 />}
     </AbsoluteFill>
     </EditionContext.Provider>
     </AdLangContext.Provider>
@@ -327,7 +330,6 @@ const tileRect = (i: number, n: number): Rect => {
 
 const Vlog: React.FC = () => {
   const c = useCopy();
-  const edition = React.useContext(EditionContext);
   const frame = useCurrentFrame();
   const s = useSpring();
   // ホームの撮った日のカード（スクロールした位置）から、真ん中の1本へ。少しずつ遅れて重なる
@@ -382,7 +384,6 @@ const Vlog: React.FC = () => {
           </div>
         );
       })}
-      {edition === 'pre3' && idx >= 2 && <div style={{ position: 'absolute', left: 90, top: 1762, fontFamily: UI_JP, fontSize: 30, color: UI.sub, opacity: 1 - leave }}>{c.proNote}</div>}
       <div style={{ position: 'absolute', right: 90, top: 1740, fontFamily: UI_MINCHO, fontWeight: 600, fontSize: 64, color: INK, opacity: pill * (1 - leave), fontVariantNumeric: 'tabular-nums' }}>{c.days(n).n}<span style={{ fontSize: 36 }}>{c.days(n).u}</span></div>
     </AbsoluteFill>
   );
@@ -398,9 +399,7 @@ const gridRect = (d: number): Rect => ({ x: GRID.x + Math.floor(d / 7) * GRID.st
 const ICON: Rect = { x: 390, y: 590, w: 300, h: 300 };
 
 const Year: React.FC = () => {
-  const base = useCopy();
-  const edition = React.useContext(EditionContext);
-  const c = edition === 'pre3' ? { ...base, appName: 'StudyReel', search: 'StudyReel' } : base;
+  const c = useCopy();
   const frame = useCurrentFrame();
   const s = useSpring();
   const card = s(T.grass + 10, 30, SOFT);
@@ -467,7 +466,85 @@ const Year: React.FC = () => {
       {/* App Store で無料 */}
       <div style={{ position: 'absolute', left: 0, right: 0, top: ICON.y + ICON.h + 380, textAlign: 'center', opacity: clamp01(free * 1.5) }}>
         <div style={{ display: 'inline-block', padding: '30px 70px', borderRadius: 999, background: INK, color: 'white', fontFamily: UI_JP, fontWeight: 700, fontSize: 52, transform: `scale(${mix(0.7, 1, free)})` }}>{c.free}</div>
-        {edition === 'pre3' && <div style={{ marginTop: 26, fontFamily: UI_JP, fontSize: 32, color: UI.sub }}>{c.proNote}</div>}
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+// ---- 3.0 の前の版：今月の Vlog → 1本に戻る → ハッシュタグとハート（勉強垢に載せる）→ アイコン → 名前・検索・App Store ----
+const TAGS = { ja: ['#勉強垢', '#StudyReel', '#タイムラプス'], en: ['#studygram', '#StudyReel', '#timelapse'] };
+const TAG_SPOTS = [{ x: 120, y: 600, r: -6 }, { x: 700, y: 930, r: 5 }, { x: 110, y: 1330, r: 3 }];
+
+const Heart: React.FC<{ size: number; color: string }> = ({ size, color }) => (
+  <svg width={size} height={size} viewBox="0 0 40 40"><path d="M20 35 C 8 26 3 19 3 12.5 A 8.5 8.5 0 0 1 20 9 A 8.5 8.5 0 0 1 37 12.5 C 37 19 32 26 20 35 Z" fill={color} /></svg>
+);
+
+const PostPre3: React.FC = () => {
+  const frame = useCurrentFrame();
+  const s = useSpring();
+  const lang = React.useContext(AdLangContext);
+  const base = useCopy();
+  const c = { ...base, appName: 'StudyReel', search: 'StudyReel' };   // 日本のストアの名前がスタディリールになるのは 3.0 から
+  const Y = T.year;
+  // 31 マスが、真ん中の1本へ戻る（少しずつ遅れて重なる）
+  const videoIn = lin(frame, Y + 16, 10);
+  // アイコンへ
+  const toIcon = s(T.icon, 42, SOFT);
+  const card = mixRect(THUMB, ICON, toIcon);
+  const afterIcon = lin(frame, T.icon, 14);
+  const name = s(T.icon + 34, 30, SOFT);
+  const bar = s(T.icon + 50, 30, SNAPPY);
+  const typed = Math.max(0, Math.min(c.search.length, Math.floor((frame - (T.icon + 70)) / 5) + 1));
+  const free = s(T.icon + 116, 30, BOUNCY);
+  const caret = frame < T.icon + 70 + c.search.length * 5 + 20 ? Math.floor(frame / 16) % 2 === 0 : false;
+  // ハート：だんだん増えて上がっていく
+  const hearts: React.ReactNode[] = [];
+  for (let k = 0; k < 26; k++) {
+    const born = Y + 70 + Math.pow(k / 26, 0.6) * 150;
+    const age = frame - born;
+    if (age < 0 || age > 90) continue;
+    const p = age / 90;
+    const x = 860 + Math.sin(k * 1.7 + age / 12) * 40 - p * 40;
+    const y = 1520 - easeOut(p) * 700;
+    hearts.push(
+      <div key={k} style={{ position: 'absolute', left: x, top: y, opacity: (1 - p) * (1 - afterIcon), transform: `scale(${mix(0.4, 1, clamp01(age / 10))})` }}>
+        <Heart size={56 + (k % 3) * 14} color={k % 4 === 0 ? '#F07A8A' : k % 4 === 1 ? UI.acc : k % 4 === 2 ? '#F4A3B0' : UI.deep} />
+      </div>,
+    );
+  }
+  return (
+    <AbsoluteFill>
+      {/* 戻ってくるマス */}
+      {frame < Y + 30 && Array.from({ length: 31 }, (_, i) => {
+        const g = s(Y + i * 0.5, 22, SNAPPY);
+        const r = mixRect(tileRect(i, 31), THUMB, g);
+        return <div key={i} style={{ ...box(r), borderRadius: mix(14, 44, g), overflow: 'hidden', backgroundImage: `url(${staticFile(THUMBS[i % THUMBS.length])})`, backgroundSize: 'cover', backgroundPosition: 'center', opacity: i === 0 ? 1 : 1 - lin(frame, Y + 18, 8) }} />;
+      })}
+      {/* 1本の Vlog（あとでアイコンに縮む） */}
+      {frame >= Y + 14 && (
+        <div style={{ ...box(card), borderRadius: mix(44, 67, toIcon), overflow: 'hidden', background: UI.deep, opacity: videoIn, boxShadow: '0 30px 70px rgba(46,58,70,0.2)' }}>
+          <OffthreadVideo src={staticFile('assets/study-timelapse-mosaic.mp4')} muted startFrom={120} style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 1 - lin(toIcon, 0.45, 0.35) }} />
+          <div style={{ position: 'absolute', inset: 0, backgroundImage: `url(${staticFile('assets/app-icon.png')})`, backgroundSize: 'cover', opacity: lin(toIcon, 0.45, 0.4) }} />
+        </div>
+      )}
+      {/* ハッシュタグ：ぽんぽんと貼り付く */}
+      {TAGS[lang].map((tag, i) => {
+        const pop = s(Y + 40 + i * 9, 24, BOUNCY);
+        const spot = TAG_SPOTS[i];
+        return (
+          <div key={tag} style={{ position: 'absolute', left: spot.x, top: spot.y, padding: '20px 34px', borderRadius: 999, background: 'white', boxShadow: '0 16px 40px rgba(46,58,70,0.16)', fontFamily: UI_JP, fontWeight: 700, fontSize: 44, color: UI.deep, opacity: clamp01(pop * 2) * (1 - afterIcon), transform: `rotate(${spot.r}deg) scale(${mix(0.3, 1, pop)})` }}>{tag}</div>
+        );
+      })}
+      {hearts}
+      {/* 名前・検索窓・App Store で無料 */}
+      <div style={{ position: 'absolute', left: 0, right: 0, top: ICON.y + ICON.h + 50, textAlign: 'center', fontFamily: UI_JP, fontWeight: 700, fontSize: 64, color: INK, opacity: name, transform: `translateY(${(1 - name) * 30}px)` }}>{c.appName}</div>
+      <div style={{ position: 'absolute', left: 110, right: 110, top: ICON.y + ICON.h + 190, height: 120, borderRadius: 34, background: 'white', boxShadow: '0 16px 40px rgba(46,58,70,0.1)', display: 'flex', alignItems: 'center', gap: 22, padding: '0 36px', boxSizing: 'border-box', opacity: bar, transform: `translateY(${(1 - bar) * 40}px) scale(${mix(0.94, 1, bar)})` }}>
+        <svg width={50} height={50} viewBox="0 0 40 40" fill="none" stroke={UI.sub} strokeWidth={4} strokeLinecap="round"><circle cx={17} cy={17} r={11} /><path d="M25 25 L34 34" /></svg>
+        <span style={{ fontFamily: UI_JP, fontWeight: 500, fontSize: 52, color: INK }}>{c.search.slice(0, frame >= T.icon + 70 ? typed : 0)}</span>
+        <span style={{ width: 4, height: 60, marginLeft: -16, background: UI.deep, opacity: caret ? 1 : 0 }} />
+      </div>
+      <div style={{ position: 'absolute', left: 0, right: 0, top: ICON.y + ICON.h + 380, textAlign: 'center', opacity: clamp01(free * 1.5) }}>
+        <div style={{ display: 'inline-block', padding: '30px 70px', borderRadius: 999, background: INK, color: 'white', fontFamily: UI_JP, fontWeight: 700, fontSize: 52, transform: `scale(${mix(0.7, 1, free)})` }}>{c.free}</div>
       </div>
     </AbsoluteFill>
   );
