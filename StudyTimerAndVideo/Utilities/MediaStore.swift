@@ -1,5 +1,6 @@
 import AVFoundation
 import CoreImage
+import ImageIO
 import UIKit
 
 // アプリ内に残すサムネイルと動画。どちらも端末の中だけに置き、外部には送らない
@@ -31,6 +32,18 @@ enum MediaStore {
         guard let image = UIImage(contentsOfFile: url(for: name).path) else { return nil }
         cache.setObject(image, forKey: name as NSString)
         return image
+    }
+
+    // 画像の大きさだけを読む（中身は読み込まない）。サムネイルから動画の縦横を知るのに使う
+    static func imageSize(named name: String?) -> CGSize? {
+        guard let name,
+              let source = CGImageSourceCreateWithURL(url(for: name) as CFURL, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? CGFloat,
+              let height = properties[kCGImagePropertyPixelHeight] as? CGFloat else { return nil }
+        let orientation = properties[kCGImagePropertyOrientation] as? UInt32 ?? 1
+        // 5〜8 は90度回っている
+        return orientation >= 5 ? CGSize(width: height, height: width) : CGSize(width: width, height: height)
     }
 
     static func videoURL(named name: String?) -> URL? {
