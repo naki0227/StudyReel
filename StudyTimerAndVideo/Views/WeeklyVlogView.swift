@@ -31,6 +31,8 @@ struct WeeklyVlogView: View {
     @State private var player: AVPlayer?
     @State private var showPaywall = false
     @State private var message: String?
+    // 共有カードと同じ設定（「ハッシュタグをつける」）
+    @AppStorage(StudyShareView.hashtagKey) private var addsHashtags = true
 
     private var weekSessions: [StudySession] {
         guard let interval = week.interval() else { return [] }
@@ -55,6 +57,46 @@ struct WeeklyVlogView: View {
         let streak = StudyStreak.count(days: Set(sessions.filter { !$0.isBreak }.map { Calendar.current.startOfDay(for: $0.date) }))
         let total = "\(week.title) \(WeeklyVlogMaker.durationText(totalStudy))"
         return streak >= 2 ? L10n.format("%@ · %d日連続", total, streak) : total
+    }
+
+    // 3.0：共有するとき、動画と一緒に渡す文。共有カード（StudyShareSummary.message）と同じ形。
+    // X のように文章も受け取れるアプリでは、そのまま投稿の文になる（Instagram などは動画だけ）
+    //   今週の勉強（1月3日 – 1月9日）
+    //   合計 5時間45分 · 6日
+    //   数学 3時間35分 / 物理 1時間20分 / 英語 50分
+    //   #勉強垢 #勉強記録 #StudyReel
+    private var shareMessage: String {
+        guard let interval = week.interval() else { return week.headline }
+        let calendar = Calendar.current
+        let studies = sessions.filter { interval.contains($0.date) && !$0.isBreak }
+        let formatter = DateFormatter()
+        formatter.locale = Locale.current
+        let range: String
+        if week == .today {
+            formatter.setLocalizedDateFormatFromTemplate("MMMdEEE")
+            range = formatter.string(from: interval.start)
+        } else {
+            formatter.setLocalizedDateFormatFromTemplate("MMMd")
+            let last = interval.end.addingTimeInterval(-1)
+            range = "\(formatter.string(from: interval.start)) – \(formatter.string(from: last))"
+        }
+        let total = studies.reduce(0) { $0 + $1.duration }
+        var lines = [L10n.format("%@（%@）", week.headline, range)]
+        if week == .today {
+            lines.append(L10n.format("合計 %@", WeeklyVlogMaker.durationText(total)))
+        } else {
+            let days = Set(studies.map { calendar.startOfDay(for: $0.date) }).count
+            lines.append(L10n.format("合計 %@ · %d日", WeeklyVlogMaker.durationText(total), days))
+        }
+        let bySubject = Dictionary(grouping: studies, by: \.subject).mapValues { $0.reduce(0) { $0 + $1.duration } }
+        let top = bySubject.sorted { $0.value > $1.value }.prefix(3)
+        if !top.isEmpty {
+            lines.append(top.map { "\($0.key) \(WeeklyVlogMaker.durationText($0.value))" }.joined(separator: " / "))
+        }
+        if addsHashtags {
+            lines.append(L10n.string("#勉強垢 #勉強記録 #StudyReel"))
+        }
+        return lines.joined(separator: "\n")
     }
 
     var body: some View {
@@ -324,13 +366,17 @@ struct WeeklyVlogView: View {
                 .frame(maxWidth: .infinity)
                 .onAppear { player.play() }
 
-            ShareLink(item: url) {
+            ShareLink(item: url, message: Text(shareMessage)) {
                 Label(L10n.string("共有する"), systemImage: "square.and.arrow.up")
                     .font(ReelTheme.sans(16, weight: .semibold))
                     .foregroundColor(.white)
                     .frame(maxWidth: .infinity, minHeight: 52)
                     .background(Capsule().fill(ReelTheme.accentDeep))
             }
+            Toggle(L10n.string("ハッシュタグをつける"), isOn: $addsHashtags)
+                .font(ReelTheme.sans(14))
+                .foregroundColor(ReelTheme.ink)
+                .tint(ReelTheme.accent)
 
             HStack(spacing: 10) {
                 Button {
