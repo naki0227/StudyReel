@@ -143,7 +143,7 @@ struct SettingsView: View {
                             Toggle("", isOn: $quietReminderEnabled).labelsHidden().tint(ReelTheme.accent)
                         }
                         divider
-                        ReelRow(systemImage: "calendar.badge.clock", title: L10n.string("日曜の夜に今週の振り返り")) {
+                        ReelRow(systemImage: "calendar.badge.clock", title: L10n.string("週の最後の日の夜に今週の振り返り")) {
                             Toggle("", isOn: $weeklySummaryEnabled).labelsHidden().tint(ReelTheme.accent)
                         }
                         divider
