@@ -7,7 +7,7 @@
 
 app: com.ni.StudyTimerAndVideo
 version: "3.0"
-build: 240            # "latest" にすると、このバージョンで最後に上げたビルド
+build: 241            # "latest" にすると、このバージョンで最後に上げたビルド
 release: manual       # manual: 承認されたら自分で公開 / after_approval: 承認されたらすぐ公開
 submit_for_review: true    # true にしてマージすると、反映したあと審査に出す
 withdraw_to_update: true   # 審査待ちのときにスクリーンショットかビルドが変わっていたら、取り下げて差し替えてから出し直す
@@ -65,7 +65,7 @@ localizations:
     privacy_policy_url: https://enludus.com/products/studyreel-privacy
     whats_new: |
       3.0 のアップデートです。
-      ・Vlog が全部無料に：今日・今週・今月・今年の Vlog を、だれでも作れます
+      ・Vlog が全部無料に：今日・今週・今月・今年の Vlog を、だれでも作れます。ホームの「Vlogを作る」からすぐ作れます
       ・1年分の Reel：撮った日ごとに素材を前もって作っておくので、1年分の Vlog もすぐにできます。ホームに「今年の Reel」が何日分たまったかが出ます
       ・顔のモザイクを改善：顔が画面の端にかかっても外れにくくなりました。モザイクの形を丸・四角から選べます
       ・背面カメラの 0.5倍：机全体を写したいときに、撮影の途中でも切り替えられます
@@ -75,7 +75,7 @@ localizations:
   ko:
     whats_new: |
       3.0 업데이트예요.
-      • 브이로그 전부 무료: 오늘·이번 주·이번 달·올해의 브이로그를 누구나 만들 수 있어요
+      • 브이로그 전부 무료: 오늘·이번 주·이번 달·올해의 브이로그를 누구나 만들 수 있어요. 홈의 'Vlog 만들기'에서 바로 만들 수 있어요
       • 1년 치 Reel: 찍은 날마다 소재를 미리 만들어 두어서 1년 치 브이로그도 금방 만들어져요. 홈에 '올해의 Reel'이 며칠 치 쌓였는지 나와요
       • 얼굴 모자이크 개선: 얼굴이 화면 가장자리에 걸려도 잘 풀리지 않아요. 모자이크 모양을 원·사각형 중에서 고를 수 있어요
       • 후면 카메라 0.5배: 책상 전체를 찍고 싶을 때 촬영 중에도 바꿀 수 있어요
@@ -115,7 +115,7 @@ localizations:
   zh-Hans:
     whats_new: |
       3.0 更新。
-      • Vlog 全部免费：今天、本周、本月、今年的 Vlog 谁都能做
+      • Vlog 全部免费：今天、本周、本月、今年的 Vlog 谁都能做。在主页的“制作 Vlog”就能马上做
       • 一年份的 Reel：每个拍摄日都会提前准备好素材，一年份的 Vlog 也能很快做好。主页会显示“今年的 Reel”已经攒了几天
       • 改进脸部马赛克：脸靠近画面边缘时也不容易脱落。马赛克形状可选圆形或方形
       • 后置摄像头 0.5 倍：想拍下整张书桌时，拍摄中也能切换
@@ -155,7 +155,7 @@ localizations:
   zh-Hant:
     whats_new: |
       3.0 更新。
-      • Vlog 全部免費：今天、本週、本月、今年的 Vlog 誰都能做
+      • Vlog 全部免費：今天、本週、本月、今年的 Vlog 誰都能做。在首頁的「製作 Vlog」就能馬上做
       • 一年份的 Reel：每個拍攝日都會先準備好素材，一年份的 Vlog 也能很快做好。首頁會顯示「今年的 Reel」已經累積了幾天
       • 改善臉部馬賽克：臉靠近畫面邊緣時也不容易脫落。馬賽克形狀可選圓形或方形
       • 後鏡頭 0.5 倍：想拍下整張書桌時，拍攝中也能切換
@@ -231,7 +231,7 @@ localizations:
     privacy_policy_url: https://enludus.com/products/studyreel-privacy
     whats_new: |
       StudyReel 3.0
-      • Vlogs are now free: anyone can make a vlog of today, this week, this month or this year
+      • Vlogs are now free: anyone can make a vlog of today, this week, this month or this year, right from Make Vlog on Home
       • A year in one Reel: the app prepares short clips for each day you film, so even a full-year vlog is quick to make. Home shows how many days your Reel has this year
       • Better face mosaic: it stays on faces at the edge of the frame, and you can pick an oval or square shape
       • 0.5x back camera: switch to the ultra-wide lens to show your whole desk, even mid-session

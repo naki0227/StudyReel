@@ -122,6 +122,20 @@ struct StartView: View {
                             .padding(.bottom, 8)
                     }
 
+                    // 3.0：Vlog を作る入口を、今日の勉強時間のすぐ上に。右上のアイコンだけだと、どこにあるか伝わりにくい
+                    Button {
+                        showWeeklyVlog = true
+                    } label: {
+                        Label(L10n.string("Vlogを作る"), systemImage: "film.stack")
+                            .font(ReelTheme.sans(15, weight: .semibold))
+                            .foregroundColor(.white)
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                            .background(Capsule().fill(ReelTheme.accentDeep))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("home.makeVlog")
+                    .padding(.bottom, 14)
+
                     todayStrip
                         .coachMark("home.today")
                         .padding(.bottom, 12)
