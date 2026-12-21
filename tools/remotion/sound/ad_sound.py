@@ -3,7 +3,7 @@
 効果音は numpy で一から作る（サンプルや他人の録音は使わない）。時刻は Proto7.tsx の T（60fps のフレーム）と同じ。
 BGM は StudyTimerAndVideo/Resources/BGM/Morning.m4a（tools/bgm で作った自作の曲、100 BPM）。
 
-使い方：python3 ad_sound.py <出力の m4a> [ja|en]
+使い方：python3 ad_sound.py <出力の m4a> [ja|en] [v3|pre3]
 """
 import math
 import os
@@ -19,6 +19,8 @@ FPS = 60
 DURATION = 1320 / FPS          # 22 秒
 OUT = sys.argv[1] if len(sys.argv) > 1 else "ad_sound.m4a"
 LANG = sys.argv[2] if len(sys.argv) > 2 else "ja"
+# pre3：3.0 の前の版（今年の Vlog と1年の草の代わりに、1本に戻してハッシュタグとハート）。検索窓は StudyReel（9 文字）
+EDITION = sys.argv[3] if len(sys.argv) > 3 else "v3"
 HERE = os.path.dirname(os.path.abspath(__file__))
 BGM = os.path.join(HERE, "../../../StudyTimerAndVideo/Resources/BGM/Morning.m4a")
 
@@ -194,15 +196,25 @@ put(T["scrollFeed"], whoosh(0.8, 2000, 400, 0.14, 0.5))
 for k in range(5):
     put(T["gather"] + k * 5, whoosh(0.25, 800, 3000, 0.1, 0.3))  # カードが寄り集まる
 put(T["vlog"] - 2, pop(640, 0.14, 0.45))             # Vlog の1本に
-for f, n in ((T["week2"], 7), (T["month"], 31), (T["year"], 120)):
+splits = ((T["week2"], 7), (T["month"], 31)) + (((T["year"], 120),) if EDITION == "v3" else ())
+for f, n in splits:
     put(f, tap(0.25))
     put(f + 2, sparkle(0.25 if n < 100 else 0.4, min(n, 40), 0.1, seed=n))   # 分かれて増える
-put(T["grass"], sparkle(1.0, 60, 0.12, seed=9))      # 365 マスが波のように草へ
-put(T["words"], thump(0.45))                         # ONE YEAR.
-put(T["words"] + 12, thump(0.35))                    # ONE REEL.
+if EDITION == "v3":
+    put(T["grass"], sparkle(1.0, 60, 0.12, seed=9))      # 365 マスが波のように草へ
+    put(T["words"], thump(0.45))                         # ONE YEAR.
+    put(T["words"] + 12, thump(0.35))                    # ONE REEL.
+else:
+    Y = T["year"]
+    put(Y, whoosh(0.35, 3000, 700, 0.18, 0.3))           # 31 マスが1本に戻る
+    put(Y + 22, pop(560, 0.14, 0.4))
+    for i in range(3):
+        put(Y + 40 + i * 9, pop(620 + i * 90, 0.12, 0.38))   # ハッシュタグがぽんぽん
+    for k in range(26):                                  # ハートが上がっていく（だんだん増える）
+        put(Y + 70 + (k / 26) ** 0.6 * 150, pop(1100 + (k % 5) * 120, 0.07, 0.12))
 put(T["icon"], whoosh(0.6, 2500, 600, 0.2, 0.35))    # カードがアイコンに縮む
 put(T["icon"] + 34, pop(820, 0.12, 0.35))
-for k in range(7 if LANG == "ja" else 9):          # 検索窓に打ち込む（スタディリール 7 文字・StudyReel 9 文字）
+for k in range(7 if (LANG == "ja" and EDITION == "v3") else 9):          # 検索窓に打ち込む（スタディリール 7 文字・StudyReel 9 文字）
     put(T["icon"] + 70 + k * 5, tap(0.2))
 put(T["icon"] + 116, pop(600, 0.16, 0.5))            # App Store で無料
 put(T["icon"] + 118, chime(0.32))
