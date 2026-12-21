@@ -6,6 +6,8 @@ struct VideoExportOptions {
     var hidesFaces: Bool
     var hideStyle: FaceHideStyle
     var stamp: String
+    // モザイクの形（丸・四角）
+    var maskShape: FaceMaskShape = .stored
     var overlay: VideoOverlayStyle
     var filter: VideoFilter = .none
     var bgm: BGMTrack = .none
@@ -53,7 +55,7 @@ enum VideoExporter {
                 let ciRect = VideoExporter.ciRect(for: rect, canvasSize: canvasSize)
                 switch options.hideStyle {
                 case .mosaic:
-                    image = VideoExporter.mosaic(image, in: ciRect, canvasSize: canvasSize)
+                    image = VideoExporter.mosaic(image, in: ciRect, canvasSize: canvasSize, shape: options.maskShape)
                 case .stamp:
                     let side = Int(max(ciRect.width, ciRect.height) / 16) * 16 + 16
                     if stampCache?.side != side {
@@ -301,16 +303,24 @@ enum VideoExporter {
         ).integral
     }
 
-    // 顔の範囲を楕円（丸）に切り抜いてモザイクをかける。縁は少しだけぼかして自然になじませる
-    static func mosaic(_ image: CIImage, in ciRect: CGRect, canvasSize: CGSize) -> CIImage {
+    // 顔の範囲をモザイクにする。形は丸（楕円）か四角。
+    // 顔が画面の端にかかっているときは、丸でもその側は端まで四角く隠す（楕円の角のすき間から顔が出ないように。レビューの指摘）
+    static func mosaic(_ image: CIImage, in ciRect: CGRect, canvasSize: CGSize, shape: FaceMaskShape = .stored) -> CIImage {
         guard ciRect.width > 0, ciRect.height > 0 else { return image }
+        let bounds = CGRect(origin: .zero, size: canvasSize)
+        let area = ciRect.intersection(bounds)
+        guard !area.isNull, !area.isEmpty else { return image }
 
         let pixellated = image.clampedToExtent()
             .applyingFilter("CIPixellate", parameters: [
                 kCIInputScaleKey: max(canvasSize.width, canvasSize.height) * 0.03,
                 kCIInputCenterKey: CIVector(x: ciRect.midX, y: ciRect.midY)
             ])
-            .cropped(to: ciRect)
+            .cropped(to: area)
+
+        if shape == .rectangle {
+            return pixellated.composited(over: image).cropped(to: image.extent)
+        }
 
         let radius = ciRect.height / 2
         guard let circle = CIFilter(name: "CIRadialGradient", parameters: [
@@ -320,19 +330,42 @@ enum VideoExporter {
             "inputColor0": CIColor(red: 1, green: 1, blue: 1, alpha: 1),
             "inputColor1": CIColor(red: 1, green: 1, blue: 1, alpha: 0)
         ])?.outputImage else {
-            return pixellated.composited(over: image)
+            return pixellated.composited(over: image).cropped(to: image.extent)
         }
 
         // 円を顔の範囲の縦横比に合わせて楕円にする
-        let mask = circle
+        var mask = circle
             .transformed(by: CGAffineTransform(scaleX: ciRect.width / ciRect.height, y: 1))
             .transformed(by: CGAffineTransform(translationX: ciRect.midX, y: ciRect.midY))
             .cropped(to: ciRect)
+        // 端にかかっている側は、楕円の真ん中から外側を四角く足す
+        for fill in edgeFills(ciRect, bounds: bounds) {
+            mask = CIImage(color: CIColor(red: 1, green: 1, blue: 1, alpha: 1)).cropped(to: fill).composited(over: mask)
+        }
 
         return pixellated.applyingFilter("CIBlendWithAlphaMask", parameters: [
             kCIInputBackgroundImageKey: image,
             kCIInputMaskImageKey: mask
-        ])
+        ]).cropped(to: image.extent)
+    }
+
+    // 顔の範囲が画面の端にかかっている（端から少しの所まで来ている）側の、四角く隠す範囲。CIImage の座標（下が原点）
+    static func edgeFills(_ rect: CGRect, bounds: CGRect) -> [CGRect] {
+        let margin = min(bounds.width, bounds.height) * 0.02
+        var fills: [CGRect] = []
+        if rect.minX <= bounds.minX + margin {
+            fills.append(CGRect(x: rect.minX, y: rect.minY, width: rect.width / 2, height: rect.height))
+        }
+        if rect.maxX >= bounds.maxX - margin {
+            fills.append(CGRect(x: rect.midX, y: rect.minY, width: rect.width / 2, height: rect.height))
+        }
+        if rect.minY <= bounds.minY + margin {
+            fills.append(CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height / 2))
+        }
+        if rect.maxY >= bounds.maxY - margin {
+            fills.append(CGRect(x: rect.minX, y: rect.midY, width: rect.width, height: rect.height / 2))
+        }
+        return fills
     }
 
     static func stampImage(_ stamp: String, side: CGFloat) -> CIImage? {
