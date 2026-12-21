@@ -354,6 +354,20 @@ struct ContentView: View {
                         .background(Circle().fill(Color.white.opacity(0.22)))
                 }
                 .accessibilityLabel(L10n.format("%@に切り替える", recorder.cameraPosition.toggled.title))
+
+                // 背面カメラの 0.5倍（机全体を写したいとき）。0.5倍のレンズがある iPhone だけ
+                if recorder.cameraPosition == .back && recorder.hasUltraWide {
+                    Button {
+                        recorder.switchLens(to: recorder.lens.toggled, isLandscape: captureOrientation.isLandscape)
+                    } label: {
+                        Text(recorder.lens.title)
+                            .font(ReelTheme.sans(13, weight: .semibold))
+                            .foregroundColor(.white)
+                            .frame(width: 38, height: 38)
+                            .background(Circle().fill(Color.white.opacity(0.22)))
+                    }
+                    .accessibilityLabel(L10n.format("%@に切り替える", recorder.lens.toggled.title))
+                }
             }
 
             if !isRecording {
