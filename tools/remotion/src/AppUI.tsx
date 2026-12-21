@@ -17,7 +17,7 @@ const COPY = {
     weekdays: '日月火水木金土', subjects: [['数学', '3時間35分'], ['物理', '1時間20分'], ['英語', '50分']],
     hm: (h: number, m: number) => ({ h: `${h}`, hu: '時間', m: `${m}`, mu: '分' }),
     periods: ['今日', '今週', '今月', '今年'], days: (n: number) => ({ n: `${n}`, u: '日分' }),
-    studyDays: '勉強した日', daysUnit: '日', appName: 'スタディリール', search: 'スタディリール', free: 'App Store で無料', makeVlog: 'Vlogを作る', close: '閉じる', proNote: '一部の機能は有料（Pro）',
+    studyDays: '勉強した日', daysUnit: '日', appName: 'スタディリール', search: 'スタディリール', free: 'App Store で無料', makeVlog: 'Vlogを作る', close: '閉じる', vlogTitle: 'Vlog・SNS用の動画', monthsStudy: '今月の勉強', yearsStudy: '今年の勉強', clips: (n: number, t: string) => `${n}本 · 合計 ${t}`, orientation: '向き', orientations: ['縦向き', '横向き'], length: '長さ', lengths: ['おまかせ', '15秒', '30秒', '60秒'], clipText: '動画ごとに出す文字', clipTextItems: ['日付', '教科', '勉強時間'], bgm: 'BGM', none: 'なし', making: 'Vlogを作っています', cancel: 'キャンセル', saveToPhotos: '写真に保存', startOver: '作り直す', proNote: '一部の機能は有料（Pro）',
   },
   en: {
     ready: 'Ready · Timer · Time-lapse', running: 'Timer · Time-lapse', modes: ['Time-lapse', 'Full', 'Off'],
@@ -28,7 +28,7 @@ const COPY = {
     weekdays: 'SMTWTFS', subjects: [['Math', '3h 35m'], ['Physics', '1h 20m'], ['English', '50m']],
     hm: (h: number, m: number) => ({ h: `${h}`, hu: 'h ', m: `${m}`, mu: 'm' }),
     periods: ['Today', 'Week', 'Month', 'Year'], days: (n: number) => ({ n: `${n}`, u: n === 1 ? ' day' : ' days' }),
-    studyDays: 'Study days', daysUnit: ' days', appName: 'StudyReel', search: 'StudyReel', free: 'Free on the App Store', makeVlog: 'Make Vlog', close: 'Close', proNote: 'Some features require Pro',
+    studyDays: 'Study days', daysUnit: ' days', appName: 'StudyReel', search: 'StudyReel', free: 'Free on the App Store', makeVlog: 'Make Vlog', close: 'Close', vlogTitle: 'Vlog & social video', monthsStudy: 'This month’s study', yearsStudy: 'This year’s study', clips: (n: number, t: string) => `${n} clips · ${t} total`, orientation: 'Orientation', orientations: ['Portrait', 'Landscape'], length: 'Length', lengths: ['Auto', '15s', '30s', '60s'], clipText: 'Text on each clip', clipTextItems: ['Date', 'Subject', 'Study time'], bgm: 'Music', none: 'None', making: 'Making your vlog…', cancel: 'Cancel', saveToPhotos: 'Save to Photos', startOver: 'Start over', proNote: 'Some features require Pro',
   },
 };
 export const useCopy = () => COPY[useContext(AdLangContext)];
