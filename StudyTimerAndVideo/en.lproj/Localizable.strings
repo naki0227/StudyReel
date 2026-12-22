@@ -877,7 +877,7 @@
 "記録を iCloud に残す" = "Back up to iCloud";
 "記録を10回つける" = "Log 10 sessions";
 "記録を50回つける" = "Log 50 sessions";
-"週に1日休んでも、続いたことになります。" = "One rest day a week won’t break it.";
+"今日まだでも、昨日まで続いていれば途切れません。" = "If you studied yesterday, your streak holds until today ends.";
 "開く" = "Expand";
 "顔はモザイクで隠せます。" = "Your face can be hidden with a mosaic.";
 
@@ -912,7 +912,7 @@
 "タイトル・教材" = "Title · material";
 "今年" = "This year";
 "今年の勉強" = "This year’s study";
-"今年の勉強を1分の Vlog に" = "Turn this year’s study into a 1-minute vlog";
+"今年の勉強を1本の Vlog に" = "Turn this year’s study into one vlog";
 "今週は記録がありませんでした。来週は5分だけでも始めてみませんか。" = "No study logged this week. How about starting with just 5 minutes next week?";
 "先週より %@ 多い" = "%@ more than last week";
 "先週より %@ 少ない" = "%@ less than last week";
@@ -920,7 +920,7 @@
 "合計 %@・%d日勉強しました" = "%@ in total over %d days";
 "教科ごとの今週の目標" = "This week’s goals by subject";
 "日付・開始時刻・勉強時間・教科・タイトル・教材・机にいた時間・メモを書き出します。" = "Exports date, start time, study time, subject, title, material, time at desk, and notes.";
-"日曜の夜に今週の振り返り" = "Weekly recap on Sunday night";
+"週の最後の日の夜に今週の振り返り" = "Weekly recap on the last night of the week";
 "書き出しは Pro で使えます" = "Export is available with Pro";
 "机にいた" = "At desk";
 "机にいた時間（分）" = "Time at desk (min)";
@@ -931,7 +931,7 @@
 "教科ごとの1週間の目標" = "Weekly goals by subject";
 "ウィジェット：今日の目標まであと何分" = "Widget: minutes left to today’s goal";
 "記録を CSV・PDF で書き出す" = "Export records as CSV or PDF";
-"日曜の振り返りに先週比・よく勉強した時間帯" = "Sunday recap with week-over-week and your best hours";
+"週の振り返りに先週比・よく勉強した時間帯" = "Weekly recap with week-over-week and your best hours";
 
 /* 2.0 時刻の飾りと自分の数字 */
 "0〜9 と「:」の11文字を、指で書くか、紙に書いた字やシールを撮って作ります。動画の時刻がその字になります。" = "Make the 11 characters 0–9 and “:” by drawing them or photographing handwriting or stickers. Your video’s time will use them.";
@@ -1049,3 +1049,13 @@
 "区間の確認" = "Check sections";
 "これで合っている" = "Looks right";
 "直す" = "Edit";
+
+/* 3.0：モザイクの形（顔が端にかかったときの対応と一緒に）*/
+"丸" = "Oval";
+"四角" = "Square";
+"モザイクの形" = "Mosaic shape";
+"%@年の Reel" = "Your %@ Reel";
+"%d日分" = "%d days";
+"撮った日がたまって、年末に1本の Reel になります" = "The days you film add up to one Reel at the end of the year";
+"撮った日がたまっています。年末に1本の Reel になります" = "Your filmed days are adding up. They become one Reel at the end of the year";
+"1年分の撮った日を、1本の Vlog にまとめます。" = "Turn every day you filmed this year into one vlog.";

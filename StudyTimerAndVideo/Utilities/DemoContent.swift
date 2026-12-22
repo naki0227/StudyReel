@@ -76,34 +76,35 @@ enum DemoArt {
         return image
     }
 
-    // 写真を size いっぱいに（はみ出す分は切る）置いたときの枠
-    private static func fillRect(photo: CGSize, in size: CGSize) -> CGRect {
+    // 写真を size いっぱいに（はみ出す分は切る）置いたときの枠。
+    // verticalAnchor は上下を切るときにどこを残すか（0.5 は真ん中、1 に近いほど下＝机と手元）
+    private static func fillRect(photo: CGSize, in size: CGSize, verticalAnchor: CGFloat = 0.5) -> CGRect {
         let scale = max(size.width / photo.width, size.height / photo.height)
         let w = photo.width * scale, h = photo.height * scale
-        return CGRect(x: (size.width - w) / 2, y: (size.height - h) / 2, width: w, height: h)
+        return CGRect(x: (size.width - w) / 2, y: (size.height - h) * verticalAnchor, width: w, height: h)
     }
 
     // 顔のあたり（0〜1、左上原点、size に対して）
-    static func faceRect(for size: CGSize, scene: Scene = scenes[0]) -> CGRect {
+    static func faceRect(for size: CGSize, scene: Scene = scenes[0], verticalAnchor: CGFloat = 0.5) -> CGRect {
         let photoSize = photo(scene.photo)?.size ?? CGSize(width: 720, height: 1280)
-        let r = fillRect(photo: photoSize, in: size)
+        let r = fillRect(photo: photoSize, in: size, verticalAnchor: verticalAnchor)
         let f = scene.face
         return CGRect(x: (r.minX + f.minX * r.width) / size.width, y: (r.minY + f.minY * r.height) / size.height,
                       width: f.width * r.width / size.width, height: f.height * r.height / size.height)
     }
 
-    static func image(size: CGSize, scene: Scene, mosaic: Bool = false) -> UIImage {
+    static func image(size: CGSize, scene: Scene, mosaic: Bool = false, verticalAnchor: CGFloat = 0.5) -> UIImage {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         return UIGraphicsImageRenderer(size: size, format: format).image { context in
             if let image = photo(scene.photo) {
-                image.draw(in: fillRect(photo: image.size, in: size))
+                image.draw(in: fillRect(photo: image.size, in: size, verticalAnchor: verticalAnchor))
             } else {
                 UIColor(red: 0.64, green: 0.69, blue: 0.74, alpha: 1).setFill()
                 context.fill(CGRect(origin: .zero, size: size))
             }
             if mosaic {
-                pixelate(context: context.cgContext, size: size, face: faceRect(for: size, scene: scene))
+                pixelate(context: context.cgContext, size: size, face: faceRect(for: size, scene: scene, verticalAnchor: verticalAnchor))
             }
         }
     }
@@ -156,7 +157,7 @@ enum DemoArt {
     }
 
     // 短い動画（タイムラプス風）を書き出す。写真を順に切り替える
-    static func writeVideo(to url: URL, scenes: [Scene], size: CGSize = CGSize(width: 540, height: 960), frames: Int = 40, mosaic: Bool) -> Bool {
+    static func writeVideo(to url: URL, scenes: [Scene], size: CGSize = CGSize(width: 540, height: 960), frames: Int = 40, mosaic: Bool, verticalAnchor: CGFloat = 0.5) -> Bool {
         try? FileManager.default.removeItem(at: url)
         guard let writer = try? AVAssetWriter(outputURL: url, fileType: .mov) else { return false }
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
@@ -176,7 +177,7 @@ enum DemoArt {
 
         for index in 0..<frames {
             while !input.isReadyForMoreMediaData { usleep(2000) }
-            let image = Self.image(size: size, scene: scene(at: index, frames: frames, of: scenes), mosaic: mosaic)
+            let image = Self.image(size: size, scene: scene(at: index, frames: frames, of: scenes), mosaic: mosaic, verticalAnchor: verticalAnchor)
             guard let pool = adaptor.pixelBufferPool, let cgImage = image.cgImage else { continue }
             var buffer: CVPixelBuffer?
             CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, pool, &buffer)

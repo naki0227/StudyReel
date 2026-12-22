@@ -7,6 +7,7 @@ struct VideoReviewView: View {
     @EnvironmentObject private var storeKit: StoreKitManager
     @AppStorage(OverlayFont.storageKey) private var overlayFontRaw = OverlayFont.defaultFont.rawValue
     @AppStorage(FaceHideStyle.storageKey) private var hideStyleRaw = FaceHideStyle.mosaic.rawValue
+    @AppStorage(FaceMaskShape.storageKey) private var maskShapeRaw = FaceMaskShape.oval.rawValue
     @AppStorage(FaceStamp.storageKey) private var stamp = FaceStamp.defaultStamp
 
     @StateObject private var player: ReviewPlayer
@@ -40,6 +41,10 @@ struct VideoReviewView: View {
         self.onFinish = onFinish
     }
 
+    private var maskShape: FaceMaskShape {
+        FaceMaskShape(rawValue: maskShapeRaw) ?? .oval
+    }
+
     private var hideStyle: FaceHideStyle {
         FaceHideStyle.resolved(rawValue: hideStyleRaw, isPro: storeKit.isProUnlocked)
     }
@@ -62,6 +67,7 @@ struct VideoReviewView: View {
             hidesFaces: showsFaceBox,
             hideStyle: hideStyle,
             stamp: stamp,
+            maskShape: maskShape,
             overlay: overlayStyle,
             filter: filter
         )
@@ -112,6 +118,7 @@ struct VideoReviewView: View {
         .onChange(of: filter) { refreshLook() }
         .onChange(of: saveOption) { refreshLook() }
         .onChange(of: hideStyleRaw) { refreshLook() }
+        .onChange(of: maskShapeRaw) { refreshLook() }
         .onChange(of: stamp) { refreshLook() }
         .onChange(of: bgm) { player.setBGM(bgm) }
         .alert(L10n.string("動画を保存できませんでした"), isPresented: $showExportFailed) {
@@ -170,14 +177,20 @@ struct VideoReviewView: View {
 
                 // モザイクを編集しているときだけ、動かせる枠を出す
                 if tool == .mosaic, showsFaceBox, let rect = displayedFaceRect(in: videoRect) {
-                    Ellipse()
+                    FaceBoxOutline(isOval: hideStyle == .mosaic && maskShape == .oval)
                         .stroke(Color.white, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
-                        .background(Ellipse().fill(Color.white.opacity(0.001)))
+                        .background(FaceBoxOutline(isOval: hideStyle == .mosaic && maskShape == .oval).fill(Color.white.opacity(0.001)))
                         .frame(width: rect.width, height: rect.height)
                         .position(x: rect.midX, y: rect.midY)
                         .gesture(boxGesture(videoRect: videoRect))
                 }
             }
+            // 枠は動画の外にはみ出すことがあるので、動画の範囲で切る
+            .mask(
+                RoundedRectangle(cornerRadius: ReelTheme.cornerRadius, style: .continuous)
+                    .frame(width: videoRect.width, height: videoRect.height)
+                    .position(x: videoRect.midX, y: videoRect.midY)
+            )
             .frame(width: geometry.size.width, height: geometry.size.height)
         }
     }
@@ -389,6 +402,15 @@ struct VideoReviewView: View {
                     }
                 }
                 .pickerStyle(.segmented)
+
+                if hideStyle == .mosaic {
+                    Picker(L10n.string("モザイクの形"), selection: $maskShapeRaw) {
+                        ForEach(FaceMaskShape.allCases) { shape in
+                            Text(shape.title).tag(shape.rawValue)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                }
 
                 if hideStyle == .stamp {
                     HStack(spacing: 8) {
@@ -1100,5 +1122,14 @@ private final class PlayerUIView: UIView {
 
     override class var layerClass: AnyClass {
         AVPlayerLayer.self
+    }
+}
+
+// モザイクの枠の線。丸（楕円）か四角
+private struct FaceBoxOutline: Shape {
+    var isOval: Bool
+
+    func path(in rect: CGRect) -> Path {
+        isOval ? Path(ellipseIn: rect) : Path(rect)
     }
 }

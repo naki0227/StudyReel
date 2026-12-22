@@ -117,12 +117,20 @@ final class FaceTracker {
         CGRect(x: rect.minX, y: 1 - rect.maxY, width: rect.width, height: rect.height)
     }
 
-    // 髪や耳まで隠れるように、顔の枠より広げて少し上にずらす
-    private static func expandFace(_ face: CGRect) -> CGRect {
+    // 髪や耳まで隠れるように、顔の枠より広げて少し上にずらす。
+    // 顔が画面の端にかかっているときは、見えている部分しか検出されない（実際の顔はもっと外まである）ので、その側をさらに広げる
+    static func expandFace(_ face: CGRect) -> CGRect {
         let width = face.width * 1.5
         let height = face.height * 1.7
         let center = CGPoint(x: face.midX, y: face.midY - face.height * 0.1)
-        return FaceTrack.clamp(CGRect(x: center.x - width / 2, y: center.y - height / 2, width: width, height: height))
+        var rect = CGRect(x: center.x - width / 2, y: center.y - height / 2, width: width, height: height)
+        let edge: CGFloat = 0.04
+        let extraX = face.width * 0.5, extraY = face.height * 0.5
+        if face.minX < edge { rect.origin.x -= extraX; rect.size.width += extraX }
+        if face.maxX > 1 - edge { rect.size.width += extraX }
+        if face.minY < edge { rect.origin.y -= extraY; rect.size.height += extraY }
+        if face.maxY > 1 - edge { rect.size.height += extraY }
+        return FaceTrack.clamp(rect)
     }
 
     // 上半身の枠の上側を頭とみなす

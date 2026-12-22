@@ -123,7 +123,7 @@ def state_of(version):
     return attrs.get("appVersionState") or attrs.get("appStoreState")
 
 
-def find_or_create_version(app_id, version_string):
+def find_or_create_version(app_id, version_string, replace_waiting=False):
     versions = api("GET", f"/v1/apps/{app_id}/appStoreVersions",
                    params={"filter[platform]": "IOS", "limit": 50})["data"]
     for v in versions:
@@ -131,6 +131,17 @@ def find_or_create_version(app_id, version_string):
     for v in versions:
         if v["attributes"]["versionString"] == version_string:
             return v, versions
+    # 前のバージョンが審査待ちのままだと新しいバージョンを作れない。
+    # withdraw_to_update: true なら、前のバージョンを取り下げて、それを新しい番号に変えて出し直す
+    # （新しいバージョンは前のバージョンの修正を含んでいる前提。審査中・承認済みのときは取り下げない）
+    if replace_waiting:
+        for v in versions:
+            if state_of(v) == "WAITING_FOR_REVIEW":
+                print(f"審査待ちの {v['attributes']['versionString']} を取り下げて、{version_string} として出し直します")
+                withdraw(app_id, v)
+                if DRY:
+                    v["attributes"]["appVersionState"] = "DEVELOPER_REJECTED"
+                break
     for v in versions:
         if state_of(v) in EDITABLE:
             print(f"編集中のバージョン {v['attributes']['versionString']} を {version_string} に変更")
@@ -614,6 +625,10 @@ def withdraw(app_id, version):
     """審査待ちのバージョンを取り下げて、中身を変えられる状態に戻す"""
     subs = api("GET", "/v1/reviewSubmissions", params={
         "filter[app]": app_id, "filter[platform]": "IOS", "filter[state]": "WAITING_FOR_REVIEW"})["data"]
+    # イベントだけの審査など、このバージョンが入っていない審査は取り下げない
+    subs = [sub for sub in subs if any(
+        ((i.get("relationships") or {}).get("appStoreVersion") or {}).get("data", {}).get("id") == version["id"]
+        for i in api("GET", f"/v1/reviewSubmissions/{sub['id']}/items", params={"include": "appStoreVersion"})["data"])]
     if not subs:
         sys.exit("::error::取り下げられる審査が見つかりません")
     for sub in subs:
@@ -883,7 +898,7 @@ def main():
         ensure_family_sharing(app_id, cfg.get("purchases") or [])
     if DRY:
         show_testflight(app_id, cfg)
-    version, versions = find_or_create_version(app_id, str(cfg["version"]))
+    version, versions = find_or_create_version(app_id, str(cfg["version"]), replace_waiting=bool(cfg.get("withdraw_to_update")))
     state = state_of(version)
     print(f"バージョン {version['attributes']['versionString']}: {state}")
     if RELEASE_NOW:

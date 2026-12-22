@@ -5,6 +5,7 @@ import SwiftData
 struct ManualAddView: View {
     @Environment(\.dismiss) var dismiss
     @Environment(\.modelContext) private var modelContext
+    @EnvironmentObject private var storeKit: StoreKitManager
     @Query(filter: StudySession.studyOnly, sort: \StudySession.date, order: .reverse) private var sessions: [StudySession]
 
     @ObservedObject var subjectManager: SubjectManager
@@ -183,10 +184,7 @@ struct ManualAddView: View {
             recordedAt: Date()
         )
         modelContext.insert(session)
-        let updatedSessions = [session] + sessions
-        Task {
-            await StudyNotificationManager.shared.scheduleQuietReminderIfNeeded(with: updatedSessions)
-        }
+        StudySaveEffects.didSave(inserted: [session], existing: sessions, context: modelContext, isPro: storeKit.isProUnlocked)
         dismiss()
     }
 }

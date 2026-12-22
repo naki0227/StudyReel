@@ -45,7 +45,8 @@ struct SessionSaveView: View {
         subjectManager: SubjectManager,
         duration: Int,
         media: SessionMedia = SessionMedia(),
-        date: Date = Date(),
+        // 記録の日時（始めた時刻）。nil なら撮影を始めた時刻（SessionStart）
+        date: Date? = nil,
         materialID: UUID? = nil,
         recordedFrom: Date? = nil,
         recordedUntil: Date? = nil,
@@ -53,14 +54,15 @@ struct SessionSaveView: View {
     ) {
         self.subjectManager = subjectManager
         self.media = media
-        initialDate = date
+        let start = SessionStart.initialDate(explicit: date, recordedFrom: recordedFrom, duration: duration)
+        initialDate = start
         self.recordedFrom = recordedFrom
         self.recordedUntil = recordedUntil
         self.segments = segments
         _segmentSubjects = State(initialValue: segments.map { $0.subject ?? "" })
         _segmentIsBreak = State(initialValue: segments.map(\.isBreak))
         _duration = State(initialValue: duration)
-        _date = State(initialValue: date)
+        _date = State(initialValue: start)
         _materialID = State(initialValue: materialID)
         // 区切らなかったときは、撮影中に選んだ教科・休憩をそのまま使う
         if segments.count == 1, let only = segments.first {
@@ -334,7 +336,7 @@ struct SessionSaveView: View {
                 continue
             }
             let session = StudySession(
-                date: segment.endedAt,
+                date: SessionStart.date(of: segment),
                 duration: seconds,
                 subject: breakNow ? L10n.string("休憩") : effectiveSubject(at: index),
                 tags: breakNow ? [] : Array(selectedTags),
@@ -359,15 +361,9 @@ struct SessionSaveView: View {
         }
 
         didSave = true
-        CloudBackup.markChanged()
-        CloudBackup.backupIfNeeded(context: modelContext)
+        StudySaveEffects.didSave(inserted: inserted, existing: sessions, context: modelContext, isPro: storeKit.isProUnlocked)
         if studySeconds > 0 {
             ExamDrill.markSaved(seconds: studySeconds)
-            let updatedSessions = inserted.filter { !$0.isBreak } + sessions
-            Task {
-                await StudyNotificationManager.shared.scheduleQuietReminderIfNeeded(with: updatedSessions)
-                await StudyNotificationManager.shared.scheduleWeeklySummary(with: updatedSessions, isPro: storeKit.isProUnlocked)
-            }
         }
         dismiss()
     }
@@ -475,18 +471,11 @@ struct SessionSaveView: View {
         )
         modelContext.insert(session)
         didSave = true
-        CloudBackup.markChanged()
-        CloudBackup.backupIfNeeded(context: modelContext)
-        // 休憩は勉強ではないので、過去問の点数の記録も、勉強のリマインドも動かさない
-        guard !isBreak else {
-            dismiss()
-            return
-        }
-        ExamDrill.markSaved(seconds: duration)
-        let updatedSessions = [session] + sessions
-        Task {
-            await StudyNotificationManager.shared.scheduleQuietReminderIfNeeded(with: updatedSessions)
-            await StudyNotificationManager.shared.scheduleWeeklySummary(with: updatedSessions, isPro: storeKit.isProUnlocked)
+        // 休憩は通知に渡す記録から除かれるので、勉強のリマインドは変わらない
+        StudySaveEffects.didSave(inserted: [session], existing: sessions, context: modelContext, isPro: storeKit.isProUnlocked)
+        // 休憩は勉強ではないので、過去問の点数の記録は動かさない
+        if !isBreak {
+            ExamDrill.markSaved(seconds: duration)
         }
         dismiss()
     }

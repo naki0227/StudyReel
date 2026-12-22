@@ -49,6 +49,9 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
     @Published private(set) var notice: RecorderNotice?
     // 2.3：いま使っているカメラ。撮影前の画面で切り替えられる（設定の奥にしかなく、背面で撮れると気づかれていなかったので）
     @Published private(set) var cameraPosition: CameraPosition = RecordingSettings.camera
+    // 背面カメラのレンズ。0.5倍のレンズがない iPhone では、いつも1倍
+    @Published private(set) var lens: CameraLens = CameraLens.stored
+    let hasUltraWide = AVCaptureDevice.default(.builtInUltraWideCamera, for: .video, position: .back) != nil
 
     private let session = AVCaptureSession()
     private let output = AVCaptureVideoDataOutput()
@@ -188,7 +191,7 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
         // 設定で選んだカメラ（既定は前面）
         let position = cameraPosition.avPosition
         isFrontCamera = position == .front
-        guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position),
+        guard let device = Self.device(position: cameraPosition, lens: lens),
               let input = try? AVCaptureDeviceInput(device: device),
               session.canAddInput(input) else {
             DispatchQueue.main.async {
@@ -229,10 +232,30 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
     // 書き込む動画は決まった大きさに合わせて描くので、途中でカメラが変わっても同じファイルに続けて書ける
     // 切り替えたカメラが使えないときは、いまのカメラのまま
     func switchCamera(to position: CameraPosition, isLandscape: Bool) {
-        guard canCaptureVideo, !isSwitchingCamera, position != cameraPosition else { return }
+        guard position != cameraPosition else { return }
+        switchInput(position: position, lens: lens, isLandscape: isLandscape)
+    }
+
+    // 背面カメラの 1倍と 0.5倍を切り替える。撮影前も撮影中も切り替えられる
+    func switchLens(to newLens: CameraLens, isLandscape: Bool) {
+        guard newLens != lens, cameraPosition == .back, hasUltraWide else { return }
+        switchInput(position: cameraPosition, lens: newLens, isLandscape: isLandscape)
+    }
+
+    // 使うカメラ。0.5倍は背面だけ。0.5倍のレンズがなければ1倍
+    static func device(position: CameraPosition, lens: CameraLens) -> AVCaptureDevice? {
+        if position == .back, lens == .ultraWide,
+           let device = AVCaptureDevice.default(.builtInUltraWideCamera, for: .video, position: .back) {
+            return device
+        }
+        return AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position.avPosition)
+    }
+
+    private func switchInput(position: CameraPosition, lens newLens: CameraLens, isLandscape: Bool) {
+        guard canCaptureVideo, !isSwitchingCamera else { return }
         isSwitchingCamera = true
         DispatchQueue.global(qos: .userInitiated).async {
-            guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position.avPosition),
+            guard let device = Self.device(position: position, lens: newLens),
                   let newInput = try? AVCaptureDeviceInput(device: device) else {
                 DispatchQueue.main.async { self.isSwitchingCamera = false }
                 return
@@ -260,7 +283,9 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
             }
             DispatchQueue.main.async {
                 UserDefaults.standard.set(position.rawValue, forKey: RecordingSettings.cameraKey)
+                UserDefaults.standard.set(newLens.rawValue, forKey: RecordingSettings.lensKey)
                 self.cameraPosition = position
+                self.lens = newLens
                 self.isSwitchingCamera = false
                 // プレビューの向きも合わせ直す
                 self.updateOrientation(isLandscape: isLandscape)

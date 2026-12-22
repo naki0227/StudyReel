@@ -4,7 +4,7 @@ import React from 'react';
 import { AbsoluteFill, Img, staticFile } from 'remotion';
 import { C, F, Fonts, Tape } from './ui';
 
-export type EventKind = 'kimatsu' | 'kyotsu' | 'pomodoro' | 'shingakki' | 'natsu';
+export type EventKind = 'kimatsu' | 'kyotsu' | 'pomodoro' | 'shingakki' | 'natsu' | 'ganjitsu';
 type P = { kind: EventKind; portrait?: boolean };
 
 const PHOTO: Record<EventKind, string> = {
@@ -13,6 +13,7 @@ const PHOTO: Record<EventKind, string> = {
   pomodoro: 'assets/ev-stretch-mosaic.jpg',
   shingakki: 'assets/ev-morning-mosaic.jpg',
   natsu: 'assets/ev-night-mosaic.jpg',
+  ganjitsu: 'assets/ev-morning-mosaic.jpg',
 };
 
 const grid = {
@@ -73,6 +74,21 @@ const Motif: React.FC<{ kind: EventKind }> = ({ kind }) => {
       );
     case 'shingakki':
       return <Card rot={-1.5}><Heat weeks={8} fill={1} cell={52} /><div style={{ marginTop: 26, fontSize: 70 }}>🌱</div></Card>;
+    case 'ganjitsu':
+      // 元日：1年のカード。まだ1日目だけが埋まっている
+      return (
+        <Card rot={-1.5}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', width: 500 }}>
+            <span style={{ fontFamily: F.mincho, fontSize: 120, lineHeight: 1, color: C.ink }}>1/1</span>
+            <span style={{ fontFamily: F.corm, fontSize: 46, color: C.sub }}>2027</span>
+          </div>
+          <div style={{ marginTop: 28 }}><Heat weeks={11} fill={0} cell={36} /></div>
+          <div style={{ position: 'relative', marginTop: -((36 + 36 * 0.22) * 7 - 36 * 0.22) }}>
+            <div style={{ width: 36, height: 36, borderRadius: 36 * 0.22, background: C.deep }} />
+          </div>
+          <div style={{ marginTop: (36 + 36 * 0.22) * 6 + 24, fontFamily: F.mincho, fontSize: 44, color: C.ink }}>1<span style={{ fontSize: 30, color: C.sub }}> / 365</span></div>
+        </Card>
+      );
     case 'natsu':
       return (
         <div style={{ position: 'absolute', display: 'flex', gap: 18, padding: 22, background: '#1e2328', borderRadius: 24, transform: 'rotate(2deg)', boxShadow: '0 26px 60px rgba(46,58,70,.3)' }}>
@@ -109,7 +125,7 @@ export const EventArt: React.FC<P> = ({ kind, portrait }) => (
 
 // Motif は absolute で置くので、大きさを持った箱に入れて並べる
 const MotifBox: React.FC<{ kind: EventKind }> = ({ kind }) => {
-  const size: Record<EventKind, [number, number]> = { kimatsu: [560, 620], kyotsu: [520, 520], pomodoro: [520, 520], shingakki: [620, 560], natsu: [720, 400] };
+  const size: Record<EventKind, [number, number]> = { kimatsu: [560, 620], kyotsu: [520, 520], pomodoro: [520, 520], shingakki: [620, 560], natsu: [720, 400], ganjitsu: [600, 600] };
   const [w, h] = size[kind];
   return <div style={{ position: 'relative', width: w, height: h }}><div style={{ position: 'absolute', left: 0, top: 0 }}><Motif kind={kind} /></div></div>;
 };

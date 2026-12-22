@@ -27,6 +27,27 @@ enum FaceHideStyle: String, CaseIterable, Identifiable {
     }
 }
 
+// モザイクの形。顔が画面の端にかかったときは、どちらでもその側を端まで四角く隠す
+enum FaceMaskShape: String, CaseIterable, Identifiable {
+    case oval
+    case rectangle
+
+    static let storageKey = "face_mask_shape"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .oval: return L10n.string("丸")
+        case .rectangle: return L10n.string("四角")
+        }
+    }
+
+    static var stored: FaceMaskShape {
+        FaceMaskShape(rawValue: UserDefaults.standard.string(forKey: storageKey) ?? "") ?? .oval
+    }
+}
+
 enum FaceStamp {
     static let storageKey = "face_stamp"
     static let options = ["😊", "🐱", "🐻", "📚", "✏️", "⭐️"]
@@ -128,12 +149,14 @@ struct FaceTrack {
         return clamp(CGRect(x: center.x - width / 2, y: center.y - height / 2, width: width, height: height))
     }
 
+    // 枠は画面の外にはみ出してよい（顔が端で切れているとき、枠を内側へ押し戻すと顔の一部が出てしまうため。レビューの指摘）。
+    // 真ん中だけは画面の中に置き、少なくとも半分は画面にかかるようにする
     static func clamp(_ rect: CGRect) -> CGRect {
-        let width = min(max(rect.width, 0.02), 1)
-        let height = min(max(rect.height, 0.02), 1)
-        let x = min(max(rect.minX, 0), 1 - width)
-        let y = min(max(rect.minY, 0), 1 - height)
-        return CGRect(x: x, y: y, width: width, height: height)
+        let width = min(max(rect.width, 0.02), 1.5)
+        let height = min(max(rect.height, 0.02), 1.5)
+        let midX = min(max(rect.midX, 0), 1)
+        let midY = min(max(rect.midY, 0), 1)
+        return CGRect(x: midX - width / 2, y: midY - height / 2, width: width, height: height)
     }
 
     static func lerp(_ a: CGRect, _ b: CGRect, _ t: CGFloat) -> CGRect {

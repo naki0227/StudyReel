@@ -6,11 +6,11 @@
 # アプリのプライバシー（データの収集）と年齢区分は API で変えられないので、App Store Connect の画面で設定する。
 
 app: com.ni.StudyTimerAndVideo
-version: "2.3.1"
-build: 238            # "latest" にすると、このバージョンで最後に上げたビルド
+version: "3.0"
+build: 241            # "latest" にすると、このバージョンで最後に上げたビルド
 release: manual       # manual: 承認されたら自分で公開 / after_approval: 承認されたらすぐ公開
 submit_for_review: true    # true にしてマージすると、反映したあと審査に出す
-withdraw_to_update: true   # 審査待ちのときにスクリーンショットかビルドが変わっていたら、取り下げて差し替えてから出し直す
+withdraw_to_update: true   # 審査待ちのときにスクリーンショットかビルドが変わっていたら、取り下げて差し替えてから出し直す。前のバージョン（2.3.1 など）が審査待ちのままなら、取り下げてこのバージョンとして出し直す
 
 # Pro の課金アイテム（StoreKitManager.swift の productIDs と同じ）。
 # 状態を確かめて、まだ審査に出していないもの（READY_TO_SUBMIT）はバージョンと一緒に審査に出す
@@ -26,9 +26,10 @@ family_sharing: true
 # 名前・サブタイトルは 30 文字まで、キーワードは 100 バイトまで（日本語は1文字3バイト）
 localizations:
   ja:
-    name: StudyReel - 勉強タイムラプス記録
+    # 3.0：日本語の名前はカタカナに（2026-12-21 決定）。英字の StudyReel でも探せるよう、キーワードに入れる
+    name: スタディリール - 勉強タイムラプス記録
     subtitle: 受験生のためのVlog・集中タイマーと過去問管理
-    keywords: 勉強垢,自習,習慣,継続,教材,成績,モザイク,顔出しなし,モチベ,資格,仲間
+    keywords: studyreel,勉強垢,自習,習慣,継続,教材,成績,モザイク,顔出しなし,モチベ,資格
     promotional_text: 勉強してるところをタイムラプスで撮れます。顔は自動でモザイクになるので、そのまま勉強垢に載せられます。
     description: |
       勉強を「撮る」記録アプリ。
@@ -47,7 +48,7 @@ localizations:
       ■ 教材：本のバーコードを読むだけで登録。教材ごとに勉強時間を積み上げ
       ■ 統計とカレンダー：毎日の勉強時間、教科ごとの内訳、推移グラフ
       ■ 勉強仲間：友達と QR コードでグループを作って、いま勉強中の人や今日・今週の勉強時間を見せ合えます。応援はスタンプで（参加はオーナーの許可制、チャットはありません）
-      ■ 1週間の Vlog：1週間分の記録が1本の動画に
+      ■ Vlog（無料）：今日・今週・今月・今年の記録が1本の動画に。撮った日の素材を前もって作っておくので、1年分もすぐ
       ■ 共有カード：今日の記録を画像にして、勉強垢へ
       ■ iCloud バックアップ：記録は自分の iCloud Drive に保存
 
@@ -57,27 +58,31 @@ localizations:
       3. 終わったら動画と記録を見返す
 
       【StudyReel Pro】
-      机にいた時間（本当の勉強時間）、試験日までのペース、記録の CSV・PDF 書き出し、1年の Vlog、時刻の飾りと自分の数字、教科ごとの先週比と集中しやすい時間帯、ロゴなしの動画、勉強仲間のグループを5つまで作れる、全部録画、動画のフォント、顔スタンプ、BGM 全4曲、テーマカラー。月額・年額（1週間の無料体験つき）
+      机にいた時間（本当の勉強時間）、試験日までのペース、記録の CSV・PDF 書き出し、時刻の飾りと自分の数字、教科ごとの先週比と集中しやすい時間帯、ロゴなしの動画、勉強仲間のグループを5つまで作れる、全部録画、動画のフォント、顔スタンプ、BGM 全4曲、テーマカラー。月額・年額（1週間の無料体験つき）
 
       利用規約: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
       プライバシーポリシー: https://enludus.com/products/studyreel-privacy
     privacy_policy_url: https://enludus.com/products/studyreel-privacy
     whats_new: |
-      レビューでいただいたご要望に応えたアップデートです。
-      ・撮影中の休憩ボタン：ご飯中などは「休憩」を押すと、撮影はそのままでタイマーだけ止まります。休憩は勉強時間に数えず、今日の Vlog にだけ入ります
-      ・撮影中に教科を切り替え：教科ごとに記録が分かれます。撮り終わったら「この区間はこれで合っていますか？」と確かめて直せます
-      ・前と後ろのカメラの切り替え：撮影画面の左上のボタンで、撮影の途中でも切り替えられます
-      ・Vlog に教科と時間帯：動画ごとに教科・時間帯・勉強時間が出ます。出す・出さないも選べます
-      ・初めて開いたときの案内の表記を直しました
+      3.0 のアップデートです。
+      ・Vlog が全部無料に：今日・今週・今月・今年の Vlog を、だれでも作れます。ホームの「Vlogを作る」からすぐ作れます
+      ・1年分の Reel：撮った日ごとに素材を前もって作っておくので、1年分の Vlog もすぐにできます。ホームに「今年の Reel」が何日分たまったかが出ます
+      ・顔のモザイクを改善：顔が画面の端にかかっても外れにくくなりました。モザイクの形を丸・四角から選べます
+      ・背面カメラの 0.5倍：机全体を写したいときに、撮影の途中でも切り替えられます
+      ・Vlog を共有するとき、期間と合計の勉強時間・ハッシュタグの文も一緒に送れます（X など文章も受け取れるアプリで）
+      ・連続日数を、休まず続けた日数にそろえました
+      ・勉強時間の数え方や通知の細かいところを直しました
   ko:
     whats_new: |
-      리뷰에서 받은 요청을 반영한 업데이트예요.
-      • 촬영 중 휴식 버튼: 식사 중 등에 '휴식'을 누르면 촬영은 그대로, 타이머만 멈춰요. 휴식은 공부 시간에 포함되지 않고 오늘의 Vlog에만 들어가요
-      • 촬영 중 과목 전환: 과목별로 기록이 나뉘어요. 촬영이 끝나면 구간마다 과목을 확인하고 고칠 수 있어요
-      • 전면·후면 카메라 전환: 촬영 화면 왼쪽 위 버튼으로 촬영 중에도 바꿀 수 있어요
-      • Vlog에 과목과 시간대: 영상마다 과목·시간대·공부 시간이 나와요. 표시 여부도 고를 수 있어요
-      • 처음 열 때 나오는 안내의 문구를 고쳤어요
-    name: StudyReel - 공부 타임랩스 기록
+      3.0 업데이트예요.
+      • 브이로그 전부 무료: 오늘·이번 주·이번 달·올해의 브이로그를 누구나 만들 수 있어요. 홈의 'Vlog 만들기'에서 바로 만들 수 있어요
+      • 1년 치 Reel: 찍은 날마다 소재를 미리 만들어 두어서 1년 치 브이로그도 금방 만들어져요. 홈에 '올해의 Reel'이 며칠 치 쌓였는지 나와요
+      • 얼굴 모자이크 개선: 얼굴이 화면 가장자리에 걸려도 잘 풀리지 않아요. 모자이크 모양을 원·사각형 중에서 고를 수 있어요
+      • 후면 카메라 0.5배: 책상 전체를 찍고 싶을 때 촬영 중에도 바꿀 수 있어요
+      • 브이로그를 공유할 때 기간·총 공부 시간·해시태그 문구도 함께 보낼 수 있어요
+      • 연속 일수를 쉬지 않고 이어간 날수로 통일했어요
+      • 공부 시간 집계와 알림의 세부 사항을 고쳤어요
+    name: 스터디릴 - 공부 타임랩스 기록
     subtitle: 얼굴 모자이크 스터디 브이로그
     keywords: 공부,타이머,타임랩스,스터디윗미,공스타그램,수험생,자격증,캠스터디
     promotional_text: 공부하는 모습을 타임랩스로 찍어요. 얼굴은 자동 모자이크라 그대로 공스타그램에 올릴 수 있어요.
@@ -98,23 +103,25 @@ localizations:
       ■ 교재: 책 바코드만 찍으면 등록. 교재별 공부 시간 기록
       ■ 통계와 캘린더: 매일의 공부 시간, 과목별 비율, 추이 그래프
       ■ 공부 친구: QR 코드로 그룹을 만들고, 지금 공부 중인 사람과 오늘·이번 주 공부 시간을 함께 봐요. 응원은 스탬프로 (참가는 방장 승인제, 채팅 없음)
-      ■ 1주일 브이로그: 1주일 기록이 영상 한 편으로
+      ■ 브이로그(무료): 오늘·이번 주·이번 달·올해의 기록이 영상 한 편으로
       ■ 공유 카드: 오늘 기록을 이미지로 만들어 SNS에
 
       【StudyReel Pro】
-      책상에 있던 시간(진짜 공부 시간), 시험일까지의 페이스, 기록 CSV·PDF 내보내기, 1년 브이로그, 과목별 지난주 대비와 집중이 잘 되는 시간대, 로고 없는 영상, 공부 친구 그룹 최대 5개, 전체 녹화, 영상 폰트, 얼굴 스탬프, BGM 4곡, 테마 컬러. 월간·연간 (1주일 무료 체험)
+      책상에 있던 시간(진짜 공부 시간), 시험일까지의 페이스, 기록 CSV·PDF 내보내기, 과목별 지난주 대비와 집중이 잘 되는 시간대, 로고 없는 영상, 공부 친구 그룹 최대 5개, 전체 녹화, 영상 폰트, 얼굴 스탬프, BGM 4곡, 테마 컬러. 월간·연간 (1주일 무료 체험)
 
       이용약관: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
       개인정보 처리방침: https://enludus.com/products/studyreel-privacy
     privacy_policy_url: https://enludus.com/products/studyreel-privacy
   zh-Hans:
     whats_new: |
-      根据评论中的建议做的更新。
-      • 拍摄中的休息按钮：吃饭等时候按下“休息”，拍摄继续，只有计时器暂停。休息不计入学习时间，只放进今天的 Vlog
-      • 拍摄中切换科目：记录会按科目分开。拍完后可以逐段确认并修改科目
-      • 前后摄像头切换：用拍摄画面左上角的按钮，拍摄中也能切换
-      • Vlog 显示科目和时间段：每段视频显示科目、时间段和学习时间，也可以选择是否显示
-      • 修改了首次打开时引导页的文字
+      3.0 更新。
+      • Vlog 全部免费：今天、本周、本月、今年的 Vlog 谁都能做。在主页的“制作 Vlog”就能马上做
+      • 一年份的 Reel：每个拍摄日都会提前准备好素材，一年份的 Vlog 也能很快做好。主页会显示“今年的 Reel”已经攒了几天
+      • 改进脸部马赛克：脸靠近画面边缘时也不容易脱落。马赛克形状可选圆形或方形
+      • 后置摄像头 0.5 倍：想拍下整张书桌时，拍摄中也能切换
+      • 分享 Vlog 时，可以一起发送时间段、学习总时长和话题标签的文字
+      • 连续天数统一为不间断坚持的天数
+      • 修改了学习时间的统计方式和通知的细节
     name: StudyReel - 学习延时摄影记录
     subtitle: 自动打码的学习打卡Vlog
     keywords: 学习,自习,计时器,延时,打卡,专注,考试,倒计时,番茄钟,备考,考研,陪伴
@@ -136,23 +143,25 @@ localizations:
       ■ 教材：扫书的条形码即可添加，按教材累计学习时间
       ■ 统计与日历：每天的学习时间、各科占比、趋势图
       ■ 学习伙伴：用二维码建群，看到谁正在学习、今天和本周学了多久，用贴纸互相加油（加入需群主同意，没有聊天）
-      ■ 一周Vlog：一周的记录合成一个视频
+      ■ Vlog（免费）：今天、本周、本月、今年的记录合成一个视频
       ■ 分享卡片：把今天的记录做成图片分享
 
       【StudyReel Pro】
-      在桌前的时间（真正的学习时间）、到考试日的进度、记录导出 CSV/PDF、年度Vlog、各科与上周对比和最专注的时段、无水印视频、最多创建5个学习伙伴群、完整录制、视频字体、脸部贴纸、全部4首BGM、主题色。按月或按年订阅（含1周免费试用）
+      在桌前的时间（真正的学习时间）、到考试日的进度、记录导出 CSV/PDF、各科与上周对比和最专注的时段、无水印视频、最多创建5个学习伙伴群、完整录制、视频字体、脸部贴纸、全部4首BGM、主题色。按月或按年订阅（含1周免费试用）
 
       使用条款：https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
       隐私政策：https://enludus.com/products/studyreel-privacy
     privacy_policy_url: https://enludus.com/products/studyreel-privacy
   zh-Hant:
     whats_new: |
-      依照評論中的建議所做的更新。
-      • 拍攝中的休息按鈕：吃飯等時候按下「休息」，拍攝繼續，只有計時器暫停。休息不計入讀書時間，只會放進今天的 Vlog
-      • 拍攝中切換科目：紀錄會依科目分開。拍完後可以逐段確認並修改科目
-      • 前後鏡頭切換：用拍攝畫面左上角的按鈕，拍攝中也能切換
-      • Vlog 顯示科目和時段：每支影片顯示科目、時段和讀書時間，也可以選擇是否顯示
-      • 修改了首次開啟時引導頁的文字
+      3.0 更新。
+      • Vlog 全部免費：今天、本週、本月、今年的 Vlog 誰都能做。在首頁的「製作 Vlog」就能馬上做
+      • 一年份的 Reel：每個拍攝日都會先準備好素材，一年份的 Vlog 也能很快做好。首頁會顯示「今年的 Reel」已經累積了幾天
+      • 改善臉部馬賽克：臉靠近畫面邊緣時也不容易脫落。馬賽克形狀可選圓形或方形
+      • 後鏡頭 0.5 倍：想拍下整張書桌時，拍攝中也能切換
+      • 分享 Vlog 時，可以一起傳送時段、讀書總時數和主題標籤的文字
+      • 連續天數統一為不間斷持續的天數
+      • 修改了讀書時間的計算方式和通知的細節
     name: StudyReel - 讀書縮時記錄
     subtitle: 臉部自動馬賽克的讀書Vlog
     keywords: 讀書,自習,計時器,縮時,讀書帳,專注,考試,倒數,番茄鐘,學測,國考,陪讀
@@ -174,11 +183,11 @@ localizations:
       ■ 教材：掃描書的條碼即可新增，依教材累積讀書時間
       ■ 統計與行事曆：每天的讀書時間、各科比例、趨勢圖
       ■ 讀書夥伴：用 QR Code 建立群組，看到誰正在讀書、今天和本週讀了多久，用貼圖互相打氣（加入需群主同意，沒有聊天）
-      ■ 一週Vlog：一週的紀錄合成一支影片
+      ■ Vlog（免費）：今天、本週、本月、今年的紀錄合成一支影片
       ■ 分享卡片：把今天的紀錄做成圖片分享
 
       【StudyReel Pro】
-      在桌前的時間（真正的讀書時間）、到考試日的進度、紀錄匯出 CSV/PDF、年度Vlog、各科與上週比較和最專注的時段、無浮水印影片、最多建立5個讀書夥伴群組、完整錄影、影片字體、臉部貼圖、全部4首BGM、主題色。月訂閱或年訂閱（含1週免費試用）
+      在桌前的時間（真正的讀書時間）、到考試日的進度、紀錄匯出 CSV/PDF、各科與上週比較和最專注的時段、無浮水印影片、最多建立5個讀書夥伴群組、完整錄影、影片字體、臉部貼圖、全部4首BGM、主題色。月訂閱或年訂閱（含1週免費試用）
 
       使用條款：https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
       隱私權政策：https://enludus.com/products/studyreel-privacy
@@ -205,7 +214,7 @@ localizations:
       ■ Books: scan the barcode to add a book and track time per book
       ■ Stats and calendar: daily time, time by subject, trend charts
       ■ Study Buddies: make a group with friends by QR code and see who's studying now and everyone's time today and this week. Cheer each other on with stamps (owners approve who joins; no chat)
-      ■ Weekly vlog: your week becomes one video
+      ■ Vlogs (free): today, this week, this month or this year becomes one video
       ■ Share cards for your study account
       ■ iCloud backup to your own iCloud Drive
 
@@ -215,19 +224,20 @@ localizations:
       3. Look back at your video and records
 
       STUDYREEL PRO
-      Real time at your desk, exam pace, CSV/PDF export, a yearly vlog, clock styles with your own digits, week-over-week stats by subject and your best focus hours, videos without the logo, up to 5 Study Buddies groups of your own, full-length recording, video fonts, face stickers, all 4 BGM tracks and theme colors. Monthly or yearly, each with a 1-week free trial.
+      Real time at your desk, exam pace, CSV/PDF export, clock styles with your own digits, week-over-week stats by subject and your best focus hours, videos without the logo, up to 5 Study Buddies groups of your own, full-length recording, video fonts, face stickers, all 4 BGM tracks and theme colors. Monthly or yearly, each with a 1-week free trial.
 
       Terms of Use: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
       Privacy Policy: https://enludus.com/products/studyreel-privacy
     privacy_policy_url: https://enludus.com/products/studyreel-privacy
     whats_new: |
-      An update based on your reviews.
-      • Break button while filming: tap Break during meals and the timer pauses while the camera keeps rolling. Breaks don't count as study time and only go into today's vlog
-      • Switch subjects while filming: each subject is saved as its own record. When you finish, check each section and fix the subject if needed
-      • Front/back camera switch: use the button at the top left of the filming screen, even mid-session
-      • Subjects and times in your vlog: each clip can show the subject, time range and study time, and you choose which to show
-      • Updated the wording on the first-launch guide
-
+      StudyReel 3.0
+      • Vlogs are now free: anyone can make a vlog of today, this week, this month or this year, right from Make Vlog on Home
+      • A year in one Reel: the app prepares short clips for each day you film, so even a full-year vlog is quick to make. Home shows how many days your Reel has this year
+      • Better face mosaic: it stays on faces at the edge of the frame, and you can pick an oval or square shape
+      • 0.5x back camera: switch to the ultra-wide lens to show your whole desk, even mid-session
+      • Sharing a vlog now adds a caption with the period, your total time and hashtags (in apps that accept text, like X)
+      • Streaks now count days in a row with no breaks
+      • Fixes to how study time is counted and to notifications
 review:
   demo_account_required: false
   notes: |
@@ -245,11 +255,12 @@ review:
     - 10-second clips: instead of a photo, a member can share a 10-second clip of their own time-lapse, re-pixelated on device and previewed before sending. Same limits as photos.
     - Siri / Control Center: "Start studying with StudyReel" opens the app; when a session starts from outside the app, a 3-second countdown with a "don't film" option appears before the camera records.
     - School codes: teachers' class view is unlocked by a school code that we issue to cram schools (organizations) under a contract billed outside the app (Guideline 3.1.3(c)). Individuals cannot buy it, and students use the free app. Parents' extra insights are sold only as StudyReel Pro (in-app purchase).
+    - New in 3.0 (on device only): all vlogs (today/week/month/year) are free, built from small per-day clips the app prepares from the user's own recordings when idle. The face mosaic follows faces at the frame edge (oval or square). The back camera can use the 0.5x lens.
     - 2.3.1: the onboarding button before the camera prompt now says "Next".
-    - New in 2.3 (on device only): a Break button while recording pauses the timer but keeps filming; a subject menu splits the session into separate records. Study Buddies hides "studying now" during a break. The camera can be switched while recording.
-    - New in 2.2 (local only): an exam-time timer for past papers, a "Days to Exam" widget (reads the goal the app writes to its App Group) and a pre-exam share card.
-    - New in 2.1 — Block apps while recording (Family Controls, approved for distribution): the user opts in under Settings → Focus, grants Screen Time access for themselves (.individual) and picks apps in FamilyActivityPicker. ManagedSettings shields them only while recording. The app never sees which apps were chosen (opaque tokens).
-    - Since 2.0 (on device): "time at desk" (Pro) counts time out of frame via Vision, only the total is saved. Gems come only from in-app quests and study days; they cannot be bought and have no cash value.
+    - 2.3: a Break button pauses the timer while filming; a subject menu splits a session into records; the camera can be switched while recording.
+    - 2.2 (local only): exam-time timer, "Days to Exam" widget (App Group) and a pre-exam share card.
+    - 2.1 Block apps while recording (Family Controls, approved): opt in at Settings → Focus, grant Screen Time for yourself (.individual), pick apps in FamilyActivityPicker; shielded only while recording; the app sees only opaque tokens.
+    - 2.0: "time at desk" (Pro) uses on-device Vision; only the total is saved. Gems come only from quests and study days; they cannot be bought.
     To try it: tap + on Home, pick a timer, press the round shutter; press it again to finish.
 
 # 動画のプレビュー。IPHONE_67 は App Store Connect の「6.9インチ」の枠（886x1920、30秒以内）
@@ -345,6 +356,25 @@ events:
         name: Countdown to Exam Day
         short: See the days left and film your study every day
         long: Keep the exam countdown on your home screen and film your study every day. Share your past-paper progress as a card.
+  # 3.0：元日から1年分の Reel を集める（年の集計は 2027-01-01 から）。3.0 と一緒に審査に出す
+  - ref: ganjitsu-2027
+    badge: NEW_SEASON
+    purpose: ATTRACT_NEW_USERS
+    publish: "2026-12-25T00:00:00+09:00"
+    start: "2027-01-01T00:00:00+09:00"
+    end: "2027-01-31T23:59:00+09:00"
+    submit: true
+    card: appstore/events/ganjitsu-card.jpg
+    detail: appstore/events/ganjitsu-detail.jpg
+    localizations:
+      ja:
+        name: 元旦から、1年分のReel
+        short: 1月1日から毎日撮って、今年1年を1本のVlogにしよう
+        long: 1月1日から、毎日の勉強をタイムラプスで撮ろう。撮った日は1年の草に残り、年末には1年分が1本のVlogに。Vlogは無料で作れます。
+      en-US:
+        name: Your Year in One Reel
+        short: Film from Jan 1 and turn your year into one vlog
+        long: Film your study daily from January 1. Each day fills in your year, and by December it becomes one vlog. Vlogs are free.
   - ref: pomodoro-2027
     badge: CHALLENGE
     purpose: APPROPRIATE_FOR_ALL_USERS
@@ -376,11 +406,11 @@ events:
       ja:
         name: 新学期、記録をはじめよう
         short: 今日から1年の草をつけよう。勉強した日が色で埋まります
-        long: 新学期から、勉強した日を1年の草に残そう。週に1日休んでも連続は途切れません。1年分はカードにして勉強垢に載せられます。
+        long: 新学期から、勉強した日を1年の草に残そう。毎日続けた日数も数えます。1年分はカードにして勉強垢に載せられます。
       en-US:
         name: New Term, New Streak
         short: Start your year. Each day you study fills in
-        long: Start a new term by filling in your year of study, one day at a time. One rest day a week won’t break your streak.
+        long: Start a new term by filling in your year of study, one day at a time, and keep your streak going.
   - ref: natsu-2027
     badge: SPECIAL_EVENT
     purpose: APPROPRIATE_FOR_ALL_USERS
@@ -393,9 +423,9 @@ events:
     localizations:
       ja:
         name: 夏休みの勉強を1本のVlogに
-        short: 毎日撮って、1か月分を60秒のVlogにまとめよう
-        long: 夏休みの毎日の勉強をタイムラプスで撮って、1か月分を60秒のVlogに。顔はモザイクのまま、BGMを付けて投稿できます。
+        short: 毎日撮って、1か月分を1本のVlogにまとめよう
+        long: 夏休みの毎日の勉強をタイムラプスで撮って、1か月分を1本のVlogに。顔はモザイクのまま、BGMを付けて投稿できます。
       en-US:
         name: Your Summer in One Vlog
-        short: Film daily and turn the month into a 60-sec vlog
-        long: Film your summer study every day and turn the whole month into a 60-second vlog, faces pixelated, with music.
+        short: Film daily and turn the month into one vlog
+        long: Film your summer study every day and turn the whole month into one vlog, faces pixelated, with music.

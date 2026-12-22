@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 struct StudyImportView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
+    @EnvironmentObject private var storeKit: StoreKitManager
     @Query private var sessions: [StudySession]
     @ObservedObject var subjectManager: SubjectManager
 
@@ -134,6 +135,7 @@ struct StudyImportView: View {
     }
 
     private func importRows() {
+        var inserted: [StudySession] = []
         for row in newRows {
             let subject = row.subject.isEmpty ? fallbackSubject : row.subject
             subjectManager.add(subject)
@@ -146,9 +148,10 @@ struct StudyImportView: View {
                 memo: row.memo.isEmpty ? nil : row.memo
             )
             modelContext.insert(session)
+            inserted.append(session)
         }
         try? modelContext.save()
-        CloudBackup.markChanged()
+        StudySaveEffects.didSave(inserted: inserted, existing: sessions, context: modelContext, isPro: storeKit.isProUnlocked)
         message = L10n.format("%d件の記録を取り込みました。", newRows.count)
         imported = true
         newRows = []

@@ -22,6 +22,8 @@ struct StartView: View {
     @State private var showPaywall = false
     @State private var showNewSession = false
     @State private var showWeeklyVlog = false
+    // 3.0：ホームの「今年の Reel」から開いたときは、今年を選んだ状態で開く
+    @State private var vlogInitialWeek: WeeklyVlogWeek = .thisWeek
     // 長い目標と過去問
     @State private var showNewGoal = false
     @State private var editingGoal: StudyGoal?
@@ -98,6 +100,13 @@ struct StartView: View {
                     .padding(.top, 6)
                     .padding(.bottom, DemoMode.isActive ? 16 : 10)
 
+                    // 3.0：今年の Reel に何日分たまったか。元旦から1年分ためて、年末に見返す
+                    HomeYearReelRow(sessions: sessions) {
+                        vlogInitialWeek = .thisYear
+                        showWeeklyVlog = true
+                    }
+                    .padding(.bottom, 10)
+
                     // クエスト（スクショ用のデモでは出さない）。「やってみる」でその画面を開く
                     if !DemoMode.isActive {
                         HomeQuestCard(onAction: openQuest, onShop: { showRewardShop = true })
@@ -112,6 +121,20 @@ struct StartView: View {
                         HomeWatchRow { showWatch = true }
                             .padding(.bottom, 8)
                     }
+
+                    // 3.0：Vlog を作る入口を、今日の勉強時間のすぐ上に。右上のアイコンだけだと、どこにあるか伝わりにくい
+                    Button {
+                        showWeeklyVlog = true
+                    } label: {
+                        Label(L10n.string("Vlogを作る"), systemImage: "film.stack")
+                            .font(ReelTheme.sans(15, weight: .semibold))
+                            .foregroundColor(.white)
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                            .background(Capsule().fill(ReelTheme.accentDeep))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("home.makeVlog")
+                    .padding(.bottom, 14)
 
                     todayStrip
                         .coachMark("home.today")
@@ -218,8 +241,8 @@ struct StartView: View {
             .sheet(isPresented: $showStatsView) {
                 StudyStatsView(subjectManager: subjectManager)
             }
-            .sheet(isPresented: $showWeeklyVlog) {
-                WeeklyVlogView()
+            .sheet(isPresented: $showWeeklyVlog, onDismiss: { vlogInitialWeek = .thisWeek }) {
+                WeeklyVlogView(initialWeek: vlogInitialWeek)
                     .onAppear { QuestBook.mark(.weeklyVlog) }
             }
             .sheet(isPresented: $showRewardShop) {
@@ -266,15 +289,19 @@ struct StartView: View {
             .onChange(of: sessions.count) {
                 BuddyCloud.shared.updateTotals(sessions)
                 updateTodayWidget()
+                // 3.0：記録が増えたら、過去の日の Reel の素材を空いているときに作っておく
+                ReelMaterialPreparer.prepare(sessions: sessions)
             }
             .onChange(of: todayGoal?.targetDuration) { updateTodayWidget() }
             .onChange(of: storeKit.isProUnlocked) { updateTodayWidget() }
             .task {
                 BuddyCloud.shared.updateTotals(sessions)
                 updateTodayWidget()
+                // 3.0：過去の日の Reel の素材を、空いているときに前もって作っておく（今年の分はさかのぼって）
+                ReelMaterialPreparer.prepare(sessions: sessions)
                 // 保護者・塾に共有中の表示と、見守っている人の様子
                 await WatchCloud.shared.refresh()
-                // 日曜の夜の「今週の勉強」を、いまの記録で予約し直す
+                // 週の最後の日の夜の「今週の勉強」を、いまの記録で予約し直す
                 await StudyNotificationManager.shared.scheduleWeeklySummary(with: sessions, isPro: storeKit.isProUnlocked)
             }
             .sheet(isPresented: $showCalendar) {
@@ -639,6 +666,10 @@ struct StartView: View {
     }
 
     private func deleteSession(_ session: StudySession) {
+        let sessionID = session.id
+        let sessionDate = session.date
+        // 3.0：Reel の素材からも消す（顔が映っているかもしれない映像を残さない）
+        Task { await ReelMaterialStore.shared.forget(sessionID: sessionID, date: sessionDate) }
         MediaStore.delete(session.thumbnailFileName, session.videoFileName)
         modelContext.delete(session)
     }
