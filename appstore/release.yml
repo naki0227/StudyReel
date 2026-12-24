@@ -357,6 +357,7 @@ events:
         short: See the days left and film your study every day
         long: Keep the exam countdown on your home screen and film your study every day. Share your past-paper progress as a card.
   # 3.0：元日から1年分の Reel を集める（年の集計は 2027-01-01 から）。3.0 と一緒に審査に出す
+  # イベントの文に「無料」「割引」を書かない（2.3.7 で却下された。値段の話は説明文にだけ書ける）
   - ref: ganjitsu-2027
     badge: NEW_SEASON
     purpose: ATTRACT_NEW_USERS
@@ -370,11 +371,11 @@ events:
       ja:
         name: 元旦から、1年分のReel
         short: 1月1日から毎日撮って、今年1年を1本のVlogにしよう
-        long: 1月1日から、毎日の勉強をタイムラプスで撮ろう。撮った日は1年の草に残り、年末には1年分が1本のVlogに。Vlogは無料で作れます。
+        long: 1月1日から、毎日の勉強をタイムラプスで撮ろう。撮った日は1年の草に残り、年末には1年分が1本のVlogに。ホームの「Vlogを作る」からいつでも作れます。
       en-US:
         name: Your Year in One Reel
         short: Film from Jan 1 and turn your year into one vlog
-        long: Film your study daily from January 1. Each day fills in your year, and by December it becomes one vlog. Vlogs are free.
+        long: Film your study daily from January 1. Each day fills in your year, and by December it becomes one vlog. Make one anytime from Make Vlog on Home.
   - ref: pomodoro-2027
     badge: CHALLENGE
     purpose: APPROPRIATE_FOR_ALL_USERS
