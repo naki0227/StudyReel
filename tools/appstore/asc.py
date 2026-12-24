@@ -728,6 +728,19 @@ def upload_event_asset(loc_id, kind, path):
         "type": "appEventScreenshots", "id": shot["id"], "attributes": {"uploaded": True}}})
 
 
+def detach_event_from_review(app_id, event_id, ref):
+    """却下された審査（UNRESOLVED_ISSUES）に入ったままのイベントは文言を直せないので、審査から外す。次に出すときに入れ直す"""
+    subs = api("GET", "/v1/reviewSubmissions", params={
+        "filter[app]": app_id, "filter[platform]": "IOS", "filter[state]": "UNRESOLVED_ISSUES,READY_FOR_REVIEW"})["data"]
+    for sub in subs:
+        for item in api("GET", f"/v1/reviewSubmissions/{sub['id']}/items", params={"include": "appEvent"})["data"]:
+            if (((item.get("relationships") or {}).get("appEvent") or {}).get("data") or {}).get("id") == event_id:
+                print(f"イベント {ref}: 審査（{sub['id']}）から外して直します")
+                if api("DELETE", f"/v1/reviewSubmissionItems/{item['id']}", allow=(409, 403, 405)) is None:
+                    api("PATCH", f"/v1/reviewSubmissionItems/{item['id']}", {"data": {
+                        "type": "reviewSubmissionItems", "id": item["id"], "attributes": {"removed": True}}})
+
+
 def sync_events(app_id, cfg, root):
     """events に書いたイベントを作る・直す。ストアの決まりに合わないものは止める。返すのは審査に出すイベントの id"""
     events = cfg.get("events") or []
@@ -753,12 +766,19 @@ def sync_events(app_id, cfg, root):
             current = api("POST", "/v1/appEvents", {"data": {"type": "appEvents", "attributes": attrs,
                           "relationships": {"app": {"data": {"type": "apps", "id": app_id}}}}})["data"]
         state = (current.get("attributes") or {}).get("eventState") or "DRAFT"
+        if state in EVENT_EDITABLE and current["id"] != "DRY":
+            detach_event_from_review(app_id, current["id"], ev["ref"])
         if state not in EVENT_EDITABLE:
             print(f"イベント {ev['ref']}: {state} なので変えません")
             continue
         if current["id"] != "DRY" and ev["ref"] in existing:
-            api("PATCH", f"/v1/appEvents/{current['id']}", {"data": {"type": "appEvents", "id": current["id"],
-                "attributes": {k: v for k, v in attrs.items() if k != "referenceName"}}})
+            res = api("PATCH", f"/v1/appEvents/{current['id']}", {"data": {"type": "appEvents", "id": current["id"],
+                "attributes": {k: v for k, v in attrs.items() if k != "referenceName"}}}, allow=(409,))
+            if res is None:
+                # 却下されたあとなどは、日程と優先度しか変えられない（文言と画像は別に直せる）
+                print(f"イベント {ev['ref']}: {state} なので日程と優先度だけ更新します")
+                api("PATCH", f"/v1/appEvents/{current['id']}", {"data": {"type": "appEvents", "id": current["id"],
+                    "attributes": {k: attrs[k] for k in ("territorySchedules", "priority")}}})
         locs = {} if current["id"] == "DRY" else {
             l["attributes"]["locale"]: l for l in api_all(f"/v1/appEvents/{current['id']}/localizations")}
         for locale, text in ev["localizations"].items():
