@@ -757,8 +757,13 @@ def sync_events(app_id, cfg, root):
             print(f"イベント {ev['ref']}: {state} なので変えません")
             continue
         if current["id"] != "DRY" and ev["ref"] in existing:
-            api("PATCH", f"/v1/appEvents/{current['id']}", {"data": {"type": "appEvents", "id": current["id"],
-                "attributes": {k: v for k, v in attrs.items() if k != "referenceName"}}})
+            res = api("PATCH", f"/v1/appEvents/{current['id']}", {"data": {"type": "appEvents", "id": current["id"],
+                "attributes": {k: v for k, v in attrs.items() if k != "referenceName"}}}, allow=(409,))
+            if res is None:
+                # 却下されたあとなどは、日程と優先度しか変えられない（文言と画像は別に直せる）
+                print(f"イベント {ev['ref']}: {state} なので日程と優先度だけ更新します")
+                api("PATCH", f"/v1/appEvents/{current['id']}", {"data": {"type": "appEvents", "id": current["id"],
+                    "attributes": {k: attrs[k] for k in ("territorySchedules", "priority")}}})
         locs = {} if current["id"] == "DRY" else {
             l["attributes"]["locale"]: l for l in api_all(f"/v1/appEvents/{current['id']}/localizations")}
         for locale, text in ev["localizations"].items():
