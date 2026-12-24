@@ -650,10 +650,34 @@ def withdraw(app_id, version):
     sys.exit("::error::取り下げが終わりません")
 
 
+def close_unresolved(app_id):
+    """却下された審査（UNRESOLVED_ISSUES）には項目を足せず、そのままでは出し直せないことがある。
+    閉じて（canceled）、新しい審査に入れ直す"""
+    subs = api("GET", "/v1/reviewSubmissions", params={
+        "filter[app]": app_id, "filter[platform]": "IOS", "filter[state]": "UNRESOLVED_ISSUES"})["data"]
+    for sub in subs:
+        print(f"却下された審査（{sub['id']}）を閉じて、新しく出し直します")
+        api("PATCH", f"/v1/reviewSubmissions/{sub['id']}", {"data": {
+            "type": "reviewSubmissions", "id": sub["id"], "attributes": {"canceled": True}}})
+        if DRY:
+            continue
+        deadline = time.time() + 600
+        while time.time() < deadline:
+            state = api("GET", f"/v1/reviewSubmissions/{sub['id']}")["data"]["attributes"].get("state")
+            if state not in ("UNRESOLVED_ISSUES", "CANCELING"):
+                print(f"閉じました（{state}）")
+                break
+            print(f"閉じるのを待っています（{state}）…")
+            time.sleep(15)
+        else:
+            sys.exit("::error::却下された審査を閉じられません")
+
+
 def submit(app_id, version_id, event_ids=()):
+    close_unresolved(app_id)
     subs = api("GET", "/v1/reviewSubmissions", params={
         "filter[app]": app_id, "filter[platform]": "IOS",
-        "filter[state]": "READY_FOR_REVIEW,UNRESOLVED_ISSUES"})["data"]
+        "filter[state]": "READY_FOR_REVIEW"})["data"]
     if subs:
         sub = subs[0]
     else:
