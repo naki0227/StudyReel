@@ -734,7 +734,7 @@ def detach_event_from_review(app_id, event_id, ref):
         "filter[app]": app_id, "filter[platform]": "IOS", "filter[state]": "UNRESOLVED_ISSUES,READY_FOR_REVIEW"})["data"]
     for sub in subs:
         for item in api("GET", f"/v1/reviewSubmissions/{sub['id']}/items", params={"include": "appEvent"})["data"]:
-            if ((item.get("relationships") or {}).get("appEvent") or {}).get("data", {}).get("id") == event_id:
+            if (((item.get("relationships") or {}).get("appEvent") or {}).get("data") or {}).get("id") == event_id:
                 print(f"イベント {ref}: 審査（{sub['id']}）から外して直します")
                 if api("DELETE", f"/v1/reviewSubmissionItems/{item['id']}", allow=(409, 403, 405)) is None:
                     api("PATCH", f"/v1/reviewSubmissionItems/{item['id']}", {"data": {
