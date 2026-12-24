@@ -375,7 +375,7 @@ events:
       en-US:
         name: Your Year in One Reel
         short: Film from Jan 1 and turn your year into one vlog
-        long: Film your study daily from January 1. Each day fills in your year, and by December it becomes one vlog. Make one anytime from Make Vlog on Home.
+        long: Film your study daily from January 1. Each day fills in your year, and by December it all becomes one vlog.
   - ref: pomodoro-2027
     badge: CHALLENGE
     purpose: APPROPRIATE_FOR_ALL_USERS
