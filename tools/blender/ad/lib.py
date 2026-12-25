@@ -392,12 +392,12 @@ def phone(name="phone", screen=None, body="#E9EDF1"):
     return root
 
 
-def stand(name="stand", color="#F1F4F7"):
+def stand(name="stand", color="#F1F4F7", base_y=0.012):
     """L 字のスマホスタンド。置き面は原点、画面は -Y を向く。(root, スマホを置く empty)"""
     root = empty(name)
     m = mat(name + "_m", color, rough=0.42, bump=0.02)
     tilt = math.radians(17)
-    slab(name + "_base", 0.074, 0.082, 0.006, 0.014, m, (0, 0.012, 0.003), bevel=0.0018, parent=root)
+    slab(name + "_base", 0.074, 0.082, 0.006, 0.014, m, (0, base_y, 0.003), bevel=0.0018, parent=root)
     arm = empty(name + "_arm", (0, 0.022, 0.006), root)
     arm.rotation_euler = (math.pi / 2 - tilt, 0, 0)
     slab(name + "_back", 0.050, 0.088, 0.005, 0.012, m, (0, 0.040, 0), bevel=0.0016, parent=arm)
@@ -408,7 +408,8 @@ def stand(name="stand", color="#F1F4F7"):
 
 
 # ---------------------------------------------------------------- 光・カメラ
-def world_hdri(name, strength=1.0, rot=0.0, sat=1.0):
+def world_hdri(name, strength=1.0, rot=0.0, sat=1.0, seen=None):
+    """seen：カメラに直接写る明るさ（照明の強さとは別に決める。ぼけた背景の部屋を明るく見せる）"""
     w = bpy.data.worlds.new("world")
     bpy.context.scene.world = w
     w.use_nodes = True
@@ -426,6 +427,12 @@ def world_hdri(name, strength=1.0, rot=0.0, sat=1.0):
     nt.links.new(env.outputs["Color"], hs.inputs["Color"])
     nt.links.new(hs.outputs["Color"], bg.inputs["Color"])
     bg.inputs["Strength"].default_value = strength
+    if seen is not None:
+        lp = nt.nodes.new("ShaderNodeLightPath")
+        mr = nt.nodes.new("ShaderNodeMapRange")
+        mr.inputs["To Min"].default_value, mr.inputs["To Max"].default_value = strength, seen
+        nt.links.new(lp.outputs["Is Camera Ray"], mr.inputs["Value"])
+        nt.links.new(mr.outputs["Result"], bg.inputs["Strength"])
     return bg
 
 

@@ -10,34 +10,37 @@ import lib
 
 FPS = 30
 T = dict(
-    pull=0,          # 全画面の動画 → 4日目の札（引き始め）
+    pull=4,          # 全画面の動画 → 4日目の札（引き始め）
     tip=40,          # 4日目の札が前へ傾きはじめる
-    hit5=54,         # 5日目に当たる
+    hit5=54,         # 5日目に当たる（曲の1拍目。以後は 15 コマ = 1拍）
     chase=58,
-    rise=208,        # カメラが上へ抜ける
-    top=240,         # 渦の全体
-    slow=286,        # 最後の3枚
-    press=318,       # 12/31 が「Vlogを作る」を押す
-    spin=324,        # リールが回りはじめる
-    dive=352,        # スマホの画面へ
+    rise=204,        # カメラが上へ抜ける
+    top=236,         # 渦の全体
+    slow=282,        # 最後の3枚
+    press=324,       # 12/31 が「Vlogを作る」を押す
+    wave=328,        # 1年分の絵が、渦を伝ってスマホへ流れこむ
+    result=352,      # できた
+    dive=354,        # 画面の動画へ
     full=384,        # 画面いっぱい
-    end=390,
+    end=386,
 )
 LAST = DAYS - 1
-R_IN = 0.112
-PITCH = CW + 0.0095
+R_IN = 0.124
+PITCH = CW + 0.0072
+PAD = 0.0108  # 付箋の束の高さ＝スマホの画面の高さ。最後の札はこの上に立ち、平らに倒れて画面に乗る
 PHONE_AT = (0.0, 0.0)
 
 
 # ホームの「Vlogを作る」の位置（画面の中心からの高さ、メートル）。UI は 1080×2340 で、ボタンの中心は y=BUTTON_PX
-BUTTON_PX = 905
+BUTTON_PX = 1558
 BUTTON_Y = (0.5 - BUTTON_PX / 2340) * SCREEN_H
+VIDEO = (138, 290, 804, 1429)  # できた動画の枠（画面の中の x, y, 幅, 高さ）
 
 
 def layout():
     """渦の点（外→内）。内側の端は、なめらかに曲がって中心のスマホの左の縁へまっすぐ入る。間隔はどこも同じ"""
     b = PITCH / (2 * math.pi)
-    end_a = math.radians(236)  # 渦が終わる場所（位置の角度）
+    end_a = math.radians(222)  # 渦が終わる場所（位置の角度）
     target = Vector((-(PHONE_W / 2) - 0.0035, BUTTON_Y, 0))
 
     def pos(k):  # k: 終わりから外へ向かって測った角度。時計回りに進む
@@ -48,7 +51,7 @@ def layout():
     # 終わりから外へ：スマホ → 曲線 → 渦
     p0 = pos(0)
     d0 = (pos(0) - pos(0.002)).normalized()
-    dist = (target - p0).length * 1.35
+    dist = (target - p0).length * 1.25
     dense = []
     N = 400
     for i in range(N, 0, -1):
@@ -78,8 +81,8 @@ def front_curve():
     """コマ → 倒れている先頭（番号＋進み）。加速して、加速して、最後の3枚だけ1枚ずつ"""
     import bisect
     # (コマ, 1秒あたりの枚数)
-    rate = [(T["tip"], 0.0), (T["tip"] + 1, 1.2), (T["hit5"], 3.0), (T["hit5"] + 34, 6.0), (T["hit5"] + 70, 14), (T["hit5"] + 110, 32),
-            (T["rise"], 62), (T["rise"] + 14, 90), (T["top"], 118), (T["slow"] - 14, 118), (T["slow"], 0)]
+    rate = [(T["tip"], 0.0), (T["tip"] + 1, 1.2), (T["hit5"], 3.0), (T["hit5"] + 34, 6.4), (T["hit5"] + 70, 17), (T["hit5"] + 110, 41),
+            (T["rise"], 72), (T["rise"] + 14, 86), (T["top"], 104), (T["slow"] - 14, 104), (T["slow"], 0)]
     xs = [r[0] for r in rate]
 
     def v(f):
@@ -100,18 +103,17 @@ def front_curve():
     # 4日目（番号3）から 12/29 が倒れ終わる所（LAST-2）まで、ちょうどになるよう全体を合わせる。始めは変えずに後半で合わせる
     want = (LAST - 2) - 3
     for f in out:
-        w = clamp((f - T["hit5"] - 40) / (T["slow"] - T["hit5"] - 40)) ** 1.0
+        w = clamp((f - T["hit5"] - 40) / (T["slow"] - T["hit5"] - 40)) ** 2.0
         out[f] = 3 + out[f] * lerp(1.0, want / total, w)
-    # 最後の3枚：12/29 → 12/30 → 12/31（ためてから倒れる）
+    # 最後の3枚：12/29 → 12/30 → 12/31（1枚ずつ。最後はためてから倒れる）
     s, p = T["slow"], T["press"]
-    keys = [(s, LAST - 2), (s + 9, LAST - 1), (s + 19, LAST)]
     for f in range(s, T["end"] + 40):
-        if f < s + 9:
-            out[f] = LAST - 2 + ease_in((f - s) / 9, 1.3)
-        elif f < s + 19:
-            out[f] = LAST - 1 + ease_in((f - s - 9) / 10, 1.3)
+        if f < s + 12:
+            out[f] = LAST - 2 + ease_in((f - s) / 12, 1.4)
+        elif f < s + 24:
+            out[f] = LAST - 1 + ease_in((f - s - 12) / 12, 1.4)
         else:
-            out[f] = LAST + clamp((f - s - 19) / (p - s - 19))
+            out[f] = LAST + clamp((f - s - 24) / (p - s - 24))
     return out
 
 
@@ -119,7 +121,7 @@ def last_angle(u):
     """12/31：もたれられて少し傾き、戻りかけて、倒れる（u: 0→1）"""
     c = Dominoes(CH, CT, GAP).contact
     a = 0.55 * c * math.sin(math.pi * clamp(u / 0.52)) * math.exp(-1.2 * u) if u < 0.52 else 0.0
-    b = ease_in((u - 0.42) / 0.58, 2.6) * (math.pi / 2 - math.asin(clamp((PHONE_D + 0.0004) / CH)) + 0.0)
+    b = ease_in((u - 0.42) / 0.58, 2.6) * math.pi / 2
     return max(a, b)
 
 
@@ -127,10 +129,10 @@ def build(lang):
     s = bpy.context.scene
     s.frame_start, s.frame_end = 0, T["end"]
     A = lib.ASSETS
-    world_hdri("lythwood_room", 0.42, rot=2.2, sat=0.30)
+    world_hdri("lythwood_room", 0.27, rot=2.2, sat=0.35, seen=1.3)
     desk = tex_mat("desk", "oak_veneer_03", 0.9, bright=1.14, sat=0.62, normal=0.35)
     box("desk", (3.2, 2.6, 0.03), desk, (0, 0, -0.015), 0.003)
-    box("wall", (8, 0.05, 3), mat("wall", "#EDF1F5", rough=0.95, bump=0.12, bump_scale=70), (0, 1.32, 0.9), 0)
+    box("wall", (8, 0.05, 3), mat("wall", "#EDF1F5", rough=0.95, bump=0.12, bump_scale=70), (0, 1.32, 0.9), 0).visible_shadow = False
     props()
 
     # ---- 札
@@ -143,8 +145,8 @@ def build(lang):
     cards = []
     for i, (x, y, h) in enumerate(pts):
         o = bpy.data.objects.new(f"card{i}", body)
-        o.location = (x, y, 0)
-        o.rotation_euler = (0, 0, h)
+        o.location = (x, y, PAD if i >= LAST - 1 else 0)
+        o.rotation_euler = (0, 0, h if i < LAST - 1 else 0)
         link(o, reel)
         near = i < 24 and os.path.exists(f"{A}/cards/b{i:03d}.png")
         if near:
@@ -162,6 +164,10 @@ def build(lang):
         fo["rv"], fo["pt"] = 0.0, 0.0
         cards.append((o, fo))
 
+    x, y, _ = pts[LAST - 1]
+    pad = mat("pad", "#BBD6EB", rough=0.8)
+    slab("pad", 0.0475, 0.052, PAD, 0.0012, pad, (-(PHONE_W / 2) - 0.0030 - 0.0475 / 2, BUTTON_Y + 0.002, PAD / 2), 0.0003, segs=2)
+
     # ---- 倒れる動き
     front = front_curve()
     prev = {}
@@ -175,11 +181,17 @@ def build(lang):
             nxt = th
             for k in range(LAST - 1, LAST - 60, -1):
                 nxt = min(D.behind(max(nxt, 0)), math.pi / 2)
+                if k == LAST - 2:  # 12/29 は、付箋の角で止まる
+                    nxt = min(nxt, math.radians(42))
                 nxt = max(nxt, prev.get(k, 0) - 0.02)
                 ang[k] = nxt
         else:
             ang, _ = D.angles(fr, DAYS)
             ang = {k: v for k, v in ang.items() if k >= 3}
+            if ang.get(LAST - 2, 0) > math.radians(42):
+                nxt = ang[LAST - 2] = math.radians(42)
+                for k in range(LAST - 3, LAST - 40, -1):
+                    nxt = ang[k] = min(ang.get(k, 0), D.behind(nxt))
         rest = math.acos(CT / GAP)
         for k in set(ang) | set(prev):
             v = ang.get(k, rest)
@@ -194,7 +206,8 @@ def build(lang):
         prev = {**{k: rest for k in prev}, **ang}
     for k in range(3):  # 1/1〜1/3 は、もう倒れている（白いまま）
         cards[k][0].rotation_euler.y = rest if k < 2 else 0
-    cards[0][0].hide_render = cards[1][0].hide_render = cards[2][0].hide_render = True
+    for k in range(3):
+        cards[k][0].hide_render = cards[k][1].hide_render = True
 
     # ---- 絵が浮かぶ・空色に染まる
     for k in range(3, DAYS):
@@ -206,8 +219,11 @@ def build(lang):
         for f, v in ((h0 - lead, 0.0), (h0 + lead + 1, 1.0)) if k > 3 else ((0, 1.0),):
             fo["rv"] = v
             fo.keyframe_insert('["rv"]', frame=f)
-        p0 = max(h0 + 10, T["rise"] + 6)
-        for f, v in ((p0, 0.0), (p0 + 16, 0.80)):
+        p0 = h0 + 14 if k > 12 else h0 + 22 if k > 3 else 104
+        if k > LAST - 5:  # 最後の数枚は、日付が読めるように染めない
+            continue
+        w0 = T["wave"] + 22 * (k / LAST) ** 0.62
+        for f, v in ((p0, 0.0), (p0 + 14, 0.86), (w0, 0.86), (w0 + 4, 0.0)):
             fo["pt"] = v
             fo.keyframe_insert('["pt"]', frame=f)
 
@@ -218,11 +234,33 @@ def build(lang):
     ph = phone("ph", SCREEN, "#DCE3EA")
     ph.location = (*PHONE_AT, PHONE_D / 2 + 0.0022)
 
-    # ---- リールが回る（12/31 が押したあと。札だけが回り、スマホは止まっている）
-    for f in range(T["spin"], T["end"] + 2):
-        t = (f - T["spin"]) / FPS
-        reel.rotation_euler.z = -(1.15 * t ** 3.0) * 2.2
-        reel.keyframe_insert("rotation_euler", index=2, frame=f)
+    # スマホが傾いて、札をするっと滑り落とし、浮き上がってカメラを向く
+    last = cards[LAST][0]
+    top = PHONE_D / 2 + 0.0008
+    for f in range(T["press"] + 1, T["end"] + 2):
+        z = PHONE_D / 2 + 0.0022 + rise_at(f)
+        roll = -math.radians(30) * math.sin(math.pi * clamp((f - T["press"] - 6) / 22)) ** 1.2
+        ph.location.z = z
+        ph.rotation_euler = (0, roll, 0)
+        ph.keyframe_insert("location", index=2, frame=f)
+        ph.keyframe_insert("rotation_euler", index=1, frame=f)
+        t = f - T["press"] - 9
+        if t < 0:
+            sl = 0.0
+        else:
+            sl = 0.00085 * t ** 2
+        x0 = -PHONE_W / 2 - 0.0035 - sl
+        p = Matrix.Rotation(roll, 3, "Y") @ Vector((x0, BUTTON_Y, top)) + Vector((0, 0, z))
+        th = math.pi / 2 + roll
+        if sl > 0.052:  # 画面から離れたら、下の札の上へ落ちる
+            n = t - math.sqrt(0.052 / 0.00085)
+            p.z = max(PAD + 0.014, p.z - 0.004 * n * n)
+            th = lerp(th, math.pi / 2, clamp(n / 6))
+            p.x = max(p.x, -0.110)
+        last.location = p
+        last.rotation_euler.y = th
+        last.keyframe_insert("location", frame=f)
+        last.keyframe_insert("rotation_euler", index=1, frame=f)
 
     lights()
     cam(pts, front)
@@ -235,8 +273,8 @@ def build(lang):
 
 def ui_frames(f, lang):
     d = f"{lib.ASSETS}/ui/c_{lang}"
-    if f >= T["press"] - 30 and os.path.isdir(d):
-        n = min(f, T["end"])
+    if os.path.isdir(d):
+        n = max(0, min(f, T["end"]) - (T["press"] - 10))
         p = f"{d}/{n:04d}.jpg"
         if os.path.exists(p):
             set_image(SCREEN, p)
@@ -280,15 +318,21 @@ def props():
 
 
 def sun_dir(f):
+    """日の来る向き。左の奥から低く差し、追うあいだにゆっくり回る"""
     t = clamp(f / T["end"])
-    # 追うあいだに日がゆっくり回る。渦では低い朝の光で影を長く
-    az = math.radians(lerp(-150, -62, ease_io(t, 1.4)))
-    el = math.radians(lerp(34, 40, t))
-    return Vector((math.cos(az) * math.cos(el) * -1, math.sin(az) * math.cos(el) * -1, math.sin(el)))
+    az, el = math.radians(lerp(172, 128, ease_io(t, 1.3))), math.radians(lerp(30, 42, t))
+    return Vector((math.cos(az) * math.cos(el), math.sin(az) * math.cos(el), math.sin(el)))
+
+
+LIFT = 0.16
+
+
+def rise_at(f):
+    return LIFT * ease_io((f - T["press"] - 6) / (T["full"] - T["press"] - 6), 2.0) if f > T["press"] + 6 else 0.0
 
 
 def lights():
-    sun = light("SUN", "sun", energy=3.6, color=(1.0, 0.90, 0.78), angle=math.radians(0.8))
+    sun = light("SUN", "sun", energy=3.0, color=(1.0, 0.94, 0.86), angle=math.radians(0.8))
     sun.rotation_mode = "QUATERNION"
     win = empty("win")
     fm = mat("frame", "#FFFFFF", rough=0.6)
@@ -340,18 +384,19 @@ def cam(pts, front):
         g = max(f, 0)
         fr = front.get(g, LAST)
         # A：札の面から引く
-        k = ease_out((g - T["pull"]) / 40, 3.2)
+        k = clamp((g - T["pull"]) / 40)
+        k = ease_out(k, 3.0) * ease_io(clamp(k * 5), 1.6)
         A_loc = mid - fw * lerp(d0, 0.150, k) + Vector((0, 0, lerp(0, 0.036, k))) + Vector((-fw.y, fw.x, 0)) * lerp(0, 0.020, k)
         A_tgt = mid + fw * lerp(0.0, 0.030, k) + Vector((0, 0, lerp(0, -0.004, k)))
         A_f = lerp(d0, (A_loc - mid).length, 1)
         # B：波の後ろを追う
         t = clamp((g - T["chase"] + 8) / (T["rise"] - T["chase"]))
-        back = lerp(5.4, 9.5, t)
+        back = lerp(4.6, 7.4, t)
         at, h = path_at(pts, max(0, fr - back))
-        ahead, h2 = path_at(pts, fr + lerp(1.5, 4.5, t))
-        side = Vector((-math.sin(h), math.cos(h), 0))
-        B_loc = at + side * lerp(0.020, -0.004, t) + Vector((0, 0, lerp(0.070, 0.112, t)))
-        B_tgt = ahead + Vector((0, 0, lerp(0.022, 0.010, t)))
+        ahead, h2 = path_at(pts, fr + lerp(0.6, 1.6, t))
+        side = Vector((-math.sin(h), math.cos(h), 0))   # 進む向きの左＝渦の外側
+        B_loc = at + side * lerp(0.012, 0.034, t) + Vector((0, 0, lerp(0.092, 0.150, t)))
+        B_tgt = ahead + Vector((0, 0, lerp(0.022, 0.004, t)))
         w = ease_io((g - T["tip"] - 2) / 30, 2.0)
         loc = A_loc.lerp(B_loc, w)
         tgt = A_tgt.lerp(B_tgt, w)
@@ -359,16 +404,18 @@ def cam(pts, front):
             lag = (loc.copy(), tgt.copy())
         q1 = look(loc, tgt, Vector((0, 0, 1)))
         foc = lerp((loc - mid).length, (path_at(pts, fr)[0] + Vector((0, 0, 0.03)) - loc).length, w)
-        # C：真上へ。速く動き出して、ゆっくり止まる
-        r = ease_out((g - T["rise"]) / (T["top"] + 22 - T["rise"]), 3.0) if g > T["rise"] else 0
-        ri = ease_io((g - T["rise"] + 6) / 14, 2) if g > T["rise"] - 6 else 0
+        # C：真上へ。速く動き出して、ゆっくり止まる。いつも渦を見ている
         drift = (g - T["top"]) / 60
         C_loc = Vector((0, -0.26 + 0.02 * drift, 1.50 - 0.03 * drift))
         C_q = look(C_loc, Vector((0, 0.015, 0)), Vector((0, 1, 0)))
         if g > T["rise"]:
-            # 追っていた勢いを残したまま上がる
+            r = (g - T["rise"]) / (T["top"] + 22 - T["rise"])
+            r = ease_out(r, 3.2) * ease_io(clamp(r * 6), 1.5)
+            aim_k = ease_io(clamp((g - T["rise"]) / 26), 1.6)
+            up = Vector((0, 0, 1)).lerp(Vector((0, 1, 0)), ease_io(clamp((g - T["rise"]) / 34), 1.5))
+            tgt2 = tgt.lerp(Vector((0, 0.015, 0)), aim_k)
             loc = loc.lerp(C_loc, r)
-            q = q1.slerp(C_q, ease_io(clamp((g - T["rise"]) / 30), 2.2))
+            q = look(loc, tgt2, up)
             foc = lerp(foc, (C_loc - Vector((0, 0, 0.02))).length, r)
         else:
             q = q1
@@ -383,21 +430,25 @@ def cam(pts, front):
             foc = lerp(foc, (D_loc - btn).length, m)
         # E：押された勢いで少し引いて、リールが回るのを見てから、画面へ飛び込む
         if g > T["press"]:
-            sc = Vector((0, 0, PHONE_D + 0.0026))
-            m = ease_io((g - T["press"]) / 32, 2.2)
-            E_loc = sc + Vector((0, -0.10, 0.92))
-            E_q = look(E_loc, sc + Vector((0, 0.004, 0)), Vector((0, 1, 0)))
+            up = rise_at(g)
+            vy = (0.5 - (VIDEO[1] + VIDEO[3] / 2) / 2340) * SCREEN_H
+            sc = Vector((0, vy, PHONE_D + 0.0026 + up))
+            m = ease_io((g - T["press"]) / 30, 2.0)
+            E_loc = Vector((0, -0.06, 1.02))
+            E_q = look(E_loc, Vector((0, 0.004, 0)), Vector((0, 1, 0)))
             loc = loc.lerp(E_loc, m)
             q = q.slerp(E_q, m)
             foc = lerp(foc, (E_loc - sc).length, m)
             if g > T["dive"]:
-                dd = (SCREEN_W / 2) / (tan * 9 / 16)  # 画面の幅がちょうど画角の幅になる距離
-                n = ease_in((g - T["dive"]) / (T["full"] - T["dive"]), 2.4)
-                F_loc = sc + Vector((0, 0, dd))
+                dd = (SCREEN_W * VIDEO[2] / 1080 / 2) / (tan * 9 / 16)  # 動画の枠がちょうど画面の幅になる距離
+                n = clamp((g - T["dive"]) / (T["full"] - T["dive"]))
+                n = 0.35 * n + 0.65 * ease_in(n, 2.4) if n < 1 else 1.0
+                n *= ease_io(clamp((g - T["dive"]) / 8), 1.5)
                 z = math.exp(lerp(math.log(max(0.02, loc.z - sc.z)), math.log(dd), n))
-                loc = Vector((lerp(loc.x, 0, n), lerp(loc.y, 0, n), sc.z + z))
-                q = q.slerp(look(F_loc, sc, Vector((0, 1, 0))), n)
-                foc = (loc - sc).length
+                k2 = ease_io(n, 1.6)
+                loc = Vector((lerp(loc.x, 0, k2), lerp(loc.y, vy, k2), sc.z + z))
+                q = q.slerp(look(sc + Vector((0, 0, dd)), sc, Vector((0, 1, 0))), k2)
+                foc = z
         if prevq and prevq.dot(q) < 0:
             q.negate()
         prevq = q
@@ -406,7 +457,7 @@ def cam(pts, front):
         c.keyframe_insert("rotation_quaternion", frame=f)
         c.data.dof.focus_distance = max(0.02, foc)
         c.data.dof.keyframe_insert("focus_distance", frame=f)
-        st = lerp(5.6, 2.8, w)
+        st = lerp(5.6, lerp(3.2, 5.0, t), w)
         st = lerp(st, 4.0, ease_io((g - T["rise"]) / 20)) if g > T["rise"] else st
         st = lerp(st, 9.0, ease_io((g - T["dive"]) / 20)) if g > T["dive"] else st
         if g < 12:
