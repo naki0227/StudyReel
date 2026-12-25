@@ -97,11 +97,12 @@ export const RecordingScreen: React.FC<{
   press?: number;
   morph?: number;
   blink?: boolean;
+  bare?: boolean;   // 映像を別に描くとき：背景を透明にする
   children?: React.ReactNode;
-}> = ({ width = 1080, height, recording, timer, press = 0, morph = 0, blink = true, children }) => {
+}> = ({ width = 1080, height, recording, timer, press = 0, morph = 0, blink = true, bare = false, children }) => {
   const c = useCopy();
   return (
-  <div style={{ position: 'relative', width, height, overflow: 'hidden', background: '#1E2630', fontFamily: UI_JP }}>
+  <div style={{ position: 'relative', width, height, overflow: 'hidden', background: bare ? undefined : '#1E2630', fontFamily: UI_JP }}>
     {children}
     <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 520, background: 'linear-gradient(rgba(20,26,34,0.35), rgba(20,26,34,0))' }} />
     <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 620, background: 'linear-gradient(rgba(20,26,34,0), rgba(20,26,34,0.35))' }} />

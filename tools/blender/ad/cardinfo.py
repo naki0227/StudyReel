@@ -36,8 +36,31 @@ def date(i):
     return datetime.date(YEAR, 1, 1) + datetime.timedelta(days=i)
 
 
+TOTAL_MIN = 9320  # 1年で撮った時間：155時間20分（画面・Vlog・札の数字は、全部この表から出す）
+
+
+def _minutes():
+    """5分刻みで、全部足すとちょうど TOTAL_MIN。1/4 は 2時間25分。年の後半ほど少し長い"""
+    days = sorted(STUDIED - {3})
+    w = {i: 0.45 + 1.1 * rnd(i * 31 + 5).random() ** 1.3 + 0.45 * i / DAYS for i in days}
+    units = (TOTAL_MIN - 145) // 5 - 2 * len(days)
+    k = units / sum(w.values())
+    out = {i: 2 + int(w[i] * k) for i in days}
+    rest = (TOTAL_MIN - 145) // 5 - sum(out.values())
+    for i in sorted(days, key=lambda i: -(w[i] * k % 1))[:rest]:
+        out[i] += 1
+    return {3: 145, **{i: u * 5 for i, u in out.items()}}
+
+
+MINUTES = _minutes()
+
+
 def minutes(i):
-    if i == 3:
-        return 145
-    r = rnd(i * 31 + 5)
-    return int(round((40 + 130 * r.random() + 50 * i / DAYS) / 5) * 5)
+    return MINUTES[i]
+
+
+def streak():
+    n = 0
+    while DAYS - 1 - n in STUDIED:
+        n += 1
+    return n

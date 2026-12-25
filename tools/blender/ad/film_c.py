@@ -10,23 +10,24 @@ import lib
 
 FPS = 30
 T = dict(
-    pull=4,          # 全画面の動画 → 4日目の札（引き始め）
-    tip=40,          # 4日目の札が前へ傾きはじめる
-    hit5=54,         # 5日目に当たる（曲の1拍目。以後は 15 コマ = 1拍）
-    chase=58,
-    rise=204,        # カメラが上へ抜ける
-    top=236,         # 渦の全体
-    slow=282,        # 最後の3枚
-    press=324,       # 12/31 が「Vlogを作る」を押す
-    wave=328,        # 1年分の絵が、渦を伝ってスマホへ流れこむ
-    result=352,      # できた
-    dive=354,        # 画面の動画へ
-    full=384,        # 画面いっぱい
-    end=386,
+    pull=4,          # 全画面の映像 → 4日目の札（引き始め）
+    tip=24,          # 4日目の札が前へ傾きはじめる
+    hit5=40,         # 5日目に当たる（曲の1拍目。以後は 15 コマ = 1拍）
+    chase=46,
+    rise=130,        # 波がカメラを追い越し、カメラが上へ抜ける（6拍）
+    top=165,         # 渦の全体
+    slow=253,        # 最後の3枚
+    press=295,       # 12/31 が「Vlogを作る」を押す（17拍）
+    wave=299,        # 1年分の絵が、渦を伝ってスマホへ流れこむ
+    result=323,      # できた
+    dive=325,        # 画面の動画へ
+    full=355,        # 画面いっぱい（21拍）
+    end=357,
 )
 LAST = DAYS - 1
 R_IN = 0.124
-PITCH = CW + 0.0072
+GAP = 0.0262
+PITCH = CW + 0.0085
 PAD = 0.0108  # 付箋の束の高さ＝スマホの画面の高さ。最後の札はこの上に立ち、平らに倒れて画面に乗る
 PHONE_AT = (0.0, 0.0)
 
@@ -34,7 +35,7 @@ PHONE_AT = (0.0, 0.0)
 # ホームの「Vlogを作る」の位置（画面の中心からの高さ、メートル）。UI は 1080×2340 で、ボタンの中心は y=BUTTON_PX
 BUTTON_PX = 1558
 BUTTON_Y = (0.5 - BUTTON_PX / 2340) * SCREEN_H
-VIDEO = (138, 290, 804, 1429)  # できた動画の枠（画面の中の x, y, 幅, 高さ）
+VIDEO = (138, 400, 804, 1429)  # できた動画の枠（画面の中の x, y, 幅, 高さ）
 
 
 def layout():
@@ -81,8 +82,8 @@ def front_curve():
     """コマ → 倒れている先頭（番号＋進み）。加速して、加速して、最後の3枚だけ1枚ずつ"""
     import bisect
     # (コマ, 1秒あたりの枚数)
-    rate = [(T["tip"], 0.0), (T["tip"] + 1, 1.2), (T["hit5"], 3.0), (T["hit5"] + 34, 6.4), (T["hit5"] + 70, 17), (T["hit5"] + 110, 41),
-            (T["rise"], 72), (T["rise"] + 14, 86), (T["top"], 104), (T["slow"] - 14, 104), (T["slow"], 0)]
+    rate = [(T["tip"], 0.0), (T["tip"] + 1, 1.2), (T["hit5"], 3.2), (T["hit5"] + 30, 8), (T["hit5"] + 60, 15), (T["rise"], 30),
+            (T["rise"] + 16, 72), (T["top"], 95), (T["slow"] - 28, 104), (T["slow"] - 13, 90), (T["slow"], 0)]
     xs = [r[0] for r in rate]
 
     def v(f):
@@ -114,6 +115,16 @@ def front_curve():
             out[f] = LAST - 1 + ease_in((f - s - 12) / 12, 1.4)
         else:
             out[f] = LAST + clamp((f - s - 24) / (p - s - 24))
+    return out
+
+
+def follow_curve(front):
+    out, v = {}, 0.0
+    cur = front[0]
+    for f in range(0, T["end"] + 40):
+        gap = front[f] - cur
+        cur += min(gap, 0.44)
+        out[f] = cur
     return out
 
 
@@ -219,7 +230,7 @@ def build(lang):
         for f, v in ((h0 - lead, 0.0), (h0 + lead + 1, 1.0)) if k > 3 else ((0, 1.0),):
             fo["rv"] = v
             fo.keyframe_insert('["rv"]', frame=f)
-        p0 = h0 + 14 if k > 12 else h0 + 22 if k > 3 else 104
+        p0 = h0 + 14 if k > 12 else h0 + 22 if k > 3 else 84
         if k > LAST - 5:  # 最後の数枚は、日付が読めるように染めない
             continue
         w0 = T["wave"] + 22 * (k / LAST) ** 0.62
@@ -294,12 +305,12 @@ def props():
     n.location, n.rotation_euler = (0.17, -0.60, 0), (0, 0, 0.16)
     pc = study.pencil()
     pc.location, pc.rotation_euler = (-0.12, -0.50, 0.0042), (math.pi / 2, 0, math.radians(62))
-    pile = empty("pile", (-0.31, 0.585, 0))
+    pile = empty("pile", (-0.37, 0.80, 0))
     z = 0
     for i in range(5):
         r, t = study.closed_notebook(i + 1, z, pile)
         z += t + 0.0003
-    pot = empty("pot", (0.335, 0.60, 0))
+    pot = empty("pot", (0.39, 0.79, 0))
     for o in asset("potted_plant_04").values():
         if o.parent is None:
             o.parent = pot
@@ -318,9 +329,9 @@ def props():
 
 
 def sun_dir(f):
-    """日の来る向き。左の奥から低く差し、追うあいだにゆっくり回る"""
+    """日の来る向き。追うカメラの斜め後ろから低く差し、追うあいだにゆっくり回る"""
     t = clamp(f / T["end"])
-    az, el = math.radians(lerp(172, 128, ease_io(t, 1.3))), math.radians(lerp(30, 42, t))
+    az, el = math.radians(lerp(357, 328, ease_io(t, 1.3))), math.radians(lerp(30, 41, t))
     return Vector((math.cos(az) * math.cos(el), math.sin(az) * math.cos(el), math.sin(el)))
 
 
@@ -378,13 +389,13 @@ def cam(pts, front):
     fw = Vector((math.cos(h4), math.sin(h4), 0))
     mid = p4 + Vector((0, 0, CH / 2)) - fw * CT
     d0 = (CH / 2) / tan  # 札の面がぴったり画面いっぱいになる距離
-    lag = None
+    follow = follow_curve(front)
     prevq = None
     for f in range(-1, T["end"] + 2):
         g = max(f, 0)
         fr = front.get(g, LAST)
         # A：札の面から引く
-        k = clamp((g - T["pull"]) / 40)
+        k = clamp((g - T["pull"]) / 30)
         k = ease_out(k, 3.0) * ease_io(clamp(k * 5), 1.6)
         A_loc = mid - fw * lerp(d0, 0.150, k) + Vector((0, 0, lerp(0, 0.036, k))) + Vector((-fw.y, fw.x, 0)) * lerp(0, 0.020, k)
         A_tgt = mid + fw * lerp(0.0, 0.030, k) + Vector((0, 0, lerp(0, -0.004, k)))
@@ -392,18 +403,17 @@ def cam(pts, front):
         # B：波の後ろを追う
         t = clamp((g - T["chase"] + 8) / (T["rise"] - T["chase"]))
         back = lerp(4.6, 7.4, t)
-        at, h = path_at(pts, max(0, fr - back))
-        ahead, h2 = path_at(pts, fr + lerp(0.6, 1.6, t))
+        fo = follow[g]
+        at, h = path_at(pts, max(0, fo - back))
+        ahead, h2 = path_at(pts, fo + lerp(0.6, 1.6, t) + 0.45 * (min(fr, fo + 14) - fo))
         side = Vector((-math.sin(h), math.cos(h), 0))   # 進む向きの左＝渦の外側
         B_loc = at + side * lerp(0.012, 0.034, t) + Vector((0, 0, lerp(0.092, 0.150, t)))
         B_tgt = ahead + Vector((0, 0, lerp(0.022, 0.004, t)))
-        w = ease_io((g - T["tip"] - 2) / 30, 2.0)
+        w = ease_io((g - T["tip"]) / 30, 2.0)
         loc = A_loc.lerp(B_loc, w)
         tgt = A_tgt.lerp(B_tgt, w)
-        if lag is None:
-            lag = (loc.copy(), tgt.copy())
         q1 = look(loc, tgt, Vector((0, 0, 1)))
-        foc = lerp((loc - mid).length, (path_at(pts, fr)[0] + Vector((0, 0, 0.03)) - loc).length, w)
+        foc = lerp((loc - mid).length, (path_at(pts, min(fr, fo + 4))[0] + Vector((0, 0, 0.03)) - loc).length, w)
         # C：真上へ。速く動き出して、ゆっくり止まる。いつも渦を見ている
         drift = (g - T["top"]) / 60
         C_loc = Vector((0, -0.26 + 0.02 * drift, 1.50 - 0.03 * drift))

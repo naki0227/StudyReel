@@ -1,7 +1,7 @@
 """冒頭：「2027」→ 1/1 → 1/2 → 1/3 が倒れ、スマホにもたれて止まる → ずるっと滑って録画ボタンを押す → 画面へ飛び込む"""
 from stage import *  # noqa: F401,F403
 
-T = dict(h1=8, h2=19, h3=30, stop=41, slip=62, press=68, dive=69, full=91, end=92)
+T = dict(h1=8, h2=18, h3=27, stop=36, slip=60, press=66, dive=67, full=90, end=91)
 
 
 def poses(f):
@@ -50,22 +50,22 @@ def build(lang):
         k = ease_io((g + 6) / (T["stop"] + 14), 1.7)
         k0 = ease_io(6 / (T["stop"] + 14), 1.7)
         k = (k - k0) / (1 - k0)
-        near = btn + Vector((0.082, -0.165, 0.058))
+        near = btn + Vector((0.098, -0.232, 0.088))
         loc = HERO_LOC.lerp(near, k)
         tgt = HERO_TGT.lerp(btn + Vector((-0.002, 0, 0.010)), k)
         foc = lerp(HERO_FOC, (near - btn).length - 0.006, k)
         w = ease_io((g - T["stop"]) / (T["press"] - T["stop"] + 6), 1.5)
-        close = btn + Vector((0.044, -0.104, 0.040))
+        close = btn + Vector((0.066, -0.196, 0.076))
         loc, tgt = loc.lerp(close, w), tgt.lerp(btn + Vector((0, 0, 0.004)), w)
         foc = lerp(foc, (close - btn).length, w)
         q = look(loc, tgt)
-        stop = lerp(2.8, 2.4, k)
+        stop = lerp(5.6, 5.0, k)
         if g > T["dive"]:
             floc, fp, fup, d = screen_cam(1170, 1080, c.tan)
             n = (g - T["dive"]) / (T["full"] - T["dive"])
             # いったん画面の正面へ回りながら少し下がり、加速して飛び込む
-            m = ease_io(clamp(n * 1.12), 1.9)
-            hump = 0.050 * math.sin(math.pi * clamp(n)) ** 2
+            m = 0.25 * ease_io(n, 1.6) + 0.75 * ease_in(n, 2.3)
+            hump = 0.0
             loc = loc.lerp(floc, m) + out * hump
             q = q.slerp(look(floc, fp, fup), m)
             foc = lerp(foc, d + hump, m)
