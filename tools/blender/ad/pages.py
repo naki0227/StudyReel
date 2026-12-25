@@ -13,7 +13,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 W, H = 1400, 990  # 見開き（A5 を2枚）
-PEN, BLUE, RED = (52, 58, 70), (64, 118, 172), (214, 92, 84)
+PEN, BLUE, RED = (30, 35, 46), (38, 96, 156), (206, 62, 54)
 
 MATH = ["二次関数の最大・最小", "y = x² − 4x + 7", "  = (x − 2)² + 3", "頂点 (2, 3)", "x = 2 のとき 最小値 3", "",
         "例題 3", "y = −2x² + 8x − 5", "  = −2(x − 2)² + 3", "0 ≦ x ≦ 3 のとき", "最大 3  最小 −5", "∴ 定義域に注意！"]
@@ -100,7 +100,7 @@ def draw(seed, lines_l, lines_r, font_path, out, figure=None):
             d = ImageDraw.Draw(layer)
             x = 0
             for ch in text:
-                d.text((x, 14 + rng.uniform(-2, 2)), ch, font=f, fill=(*color, 235))
+                d.text((x, 14 + rng.uniform(-2, 2)), ch, font=f, fill=(*color, 245), stroke_width=1, stroke_fill=(*color, 245))
                 x += d.textlength(ch, font=f) + rng.uniform(-0.6, 1.4)
             layer = layer.rotate(rng.uniform(-0.7, 0.5), resample=Image.BICUBIC, expand=False)
             ink.alpha_composite(layer, (x0, y))

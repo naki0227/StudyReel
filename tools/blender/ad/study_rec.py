@@ -5,6 +5,7 @@ N = 120
 
 
 def build(lang):
+    bpy.context.scene.render.use_motion_blur = False  # タイムラプスは1コマずつくっきり
     st = Study("hero_" + lang)
     bpy.context.scene.frame_start, bpy.context.scene.frame_end = 0, N
 

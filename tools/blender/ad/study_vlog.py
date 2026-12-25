@@ -11,6 +11,7 @@ def day_at(f):
 
 
 def build(lang):
+    bpy.context.scene.render.use_motion_blur = False  # タイムラプスは1コマずつくっきり
     st = Study("hero_ja")
 
     def at(f):
@@ -21,8 +22,8 @@ def build(lang):
     for f in range(-1, N + 1):
         st.set(f, **at(f))
     c = st.cam
-    for f, y, z in ((0, -0.395, 0.430), (N, -0.372, 0.405)):
-        c.location = (0.012, y, z)
+    for f, y, z in ((0, -0.345, 0.440), (N, -0.326, 0.416)):
+        c.location = (0.010, y, z)
         c.keyframe_insert("location", frame=f)
 
     def frame(f):

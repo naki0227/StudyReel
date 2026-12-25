@@ -1,0 +1,422 @@
+"""本編：4日目の札 → 倒れる波を追う → 上がると365日の渦（リール）→ 12/31 が「Vlogを作る」を押す → リールが回る。
+
+コマ 0〜。時刻は T にまとめる（音と文字も同じ数字を使う：timeline.json に書き出す）。
+"""
+import json
+import os
+
+from cards import *  # noqa: F401,F403
+import lib
+
+FPS = 30
+T = dict(
+    pull=0,          # 全画面の動画 → 4日目の札（引き始め）
+    tip=40,          # 4日目の札が前へ傾きはじめる
+    hit5=54,         # 5日目に当たる
+    chase=58,
+    rise=208,        # カメラが上へ抜ける
+    top=240,         # 渦の全体
+    slow=286,        # 最後の3枚
+    press=318,       # 12/31 が「Vlogを作る」を押す
+    spin=324,        # リールが回りはじめる
+    dive=352,        # スマホの画面へ
+    full=384,        # 画面いっぱい
+    end=390,
+)
+LAST = DAYS - 1
+R_IN = 0.112
+PITCH = CW + 0.0095
+PHONE_AT = (0.0, 0.0)
+
+
+# ホームの「Vlogを作る」の位置（画面の中心からの高さ、メートル）。UI は 1080×2340 で、ボタンの中心は y=BUTTON_PX
+BUTTON_PX = 905
+BUTTON_Y = (0.5 - BUTTON_PX / 2340) * SCREEN_H
+
+
+def layout():
+    """渦の点（外→内）。内側の端は、なめらかに曲がって中心のスマホの左の縁へまっすぐ入る。間隔はどこも同じ"""
+    b = PITCH / (2 * math.pi)
+    end_a = math.radians(236)  # 渦が終わる場所（位置の角度）
+    target = Vector((-(PHONE_W / 2) - 0.0035, BUTTON_Y, 0))
+
+    def pos(k):  # k: 終わりから外へ向かって測った角度。時計回りに進む
+        r = R_IN + b * k
+        a = end_a + k
+        return Vector((r * math.cos(a), r * math.sin(a), 0))
+
+    # 終わりから外へ：スマホ → 曲線 → 渦
+    p0 = pos(0)
+    d0 = (pos(0) - pos(0.002)).normalized()
+    dist = (target - p0).length * 1.35
+    dense = []
+    N = 400
+    for i in range(N, 0, -1):
+        t = i / N
+        h00, h10 = 2 * t ** 3 - 3 * t * t + 1, t ** 3 - 2 * t * t + t
+        h01, h11 = -2 * t ** 3 + 3 * t * t, t ** 3 - t * t
+        dense.append(p0 * h00 + d0 * dist * h10 + target * h01 + Vector((1, 0, 0)) * dist * h11)
+    dense += [pos(k * 0.004) for k in range(0, 16000)]
+    out = [(dense[0], 0.0)]
+    acc, last = 0.0, dense[0]
+    for p in dense[1:]:
+        step = (p - last).length
+        while acc + step >= GAP and len(out) < DAYS:
+            q = last.lerp(p, (GAP - acc) / step)
+            d = last - p
+            out.append((q, math.atan2(d.y, d.x)))
+            last, step, acc = q, (p - q).length, 0.0
+        acc += step
+        last = p
+        if len(out) >= DAYS:
+            break
+    out.reverse()
+    return [(p.x, p.y, h) for p, h in out]
+
+
+def front_curve():
+    """コマ → 倒れている先頭（番号＋進み）。加速して、加速して、最後の3枚だけ1枚ずつ"""
+    import bisect
+    # (コマ, 1秒あたりの枚数)
+    rate = [(T["tip"], 0.0), (T["tip"] + 1, 1.2), (T["hit5"], 3.0), (T["hit5"] + 34, 6.0), (T["hit5"] + 70, 14), (T["hit5"] + 110, 32),
+            (T["rise"], 62), (T["rise"] + 14, 90), (T["top"], 118), (T["slow"] - 14, 118), (T["slow"], 0)]
+    xs = [r[0] for r in rate]
+
+    def v(f):
+        if f <= xs[0] or f >= xs[-1]:
+            return 0.0
+        i = bisect.bisect_right(xs, f) - 1
+        t = (f - xs[i]) / (xs[i + 1] - xs[i])
+        t = t * t * (3 - 2 * t)
+        return lerp(rate[i][1], rate[i + 1][1], t)
+
+    steps = 8
+    acc, out = 0.0, {}
+    for f in range(0, T["slow"] + 1):
+        out[f] = acc
+        for s in range(steps):
+            acc += v(f + (s + 0.5) / steps) / FPS / steps
+    total = out[T["slow"]]
+    # 4日目（番号3）から 12/29 が倒れ終わる所（LAST-2）まで、ちょうどになるよう全体を合わせる。始めは変えずに後半で合わせる
+    want = (LAST - 2) - 3
+    for f in out:
+        w = clamp((f - T["hit5"] - 40) / (T["slow"] - T["hit5"] - 40)) ** 1.0
+        out[f] = 3 + out[f] * lerp(1.0, want / total, w)
+    # 最後の3枚：12/29 → 12/30 → 12/31（ためてから倒れる）
+    s, p = T["slow"], T["press"]
+    keys = [(s, LAST - 2), (s + 9, LAST - 1), (s + 19, LAST)]
+    for f in range(s, T["end"] + 40):
+        if f < s + 9:
+            out[f] = LAST - 2 + ease_in((f - s) / 9, 1.3)
+        elif f < s + 19:
+            out[f] = LAST - 1 + ease_in((f - s - 9) / 10, 1.3)
+        else:
+            out[f] = LAST + clamp((f - s - 19) / (p - s - 19))
+    return out
+
+
+def last_angle(u):
+    """12/31：もたれられて少し傾き、戻りかけて、倒れる（u: 0→1）"""
+    c = Dominoes(CH, CT, GAP).contact
+    a = 0.55 * c * math.sin(math.pi * clamp(u / 0.52)) * math.exp(-1.2 * u) if u < 0.52 else 0.0
+    b = ease_in((u - 0.42) / 0.58, 2.6) * (math.pi / 2 - math.asin(clamp((PHONE_D + 0.0004) / CH)) + 0.0)
+    return max(a, b)
+
+
+def build(lang):
+    s = bpy.context.scene
+    s.frame_start, s.frame_end = 0, T["end"]
+    A = lib.ASSETS
+    world_hdri("lythwood_room", 0.42, rot=2.2, sat=0.30)
+    desk = tex_mat("desk", "oak_veneer_03", 0.9, bright=1.14, sat=0.62, normal=0.35)
+    box("desk", (3.2, 2.6, 0.03), desk, (0, 0, -0.015), 0.003)
+    box("wall", (8, 0.05, 3), mat("wall", "#EDF1F5", rough=0.95, bump=0.12, bump_scale=70), (0, 1.32, 0.9), 0)
+    props()
+
+    # ---- 札
+    white = mat("resin", "#F7F9FB", rough=0.38, coat=0.35, sss=0.15)
+    body = body_mesh(white)
+    pts = layout()
+    D = Dominoes(CH, CT, GAP)
+    reel = empty("reel")
+    big = face_mat("faces", f"{A}/cards/photo.jpg", f"{A}/cards/blank.png")
+    cards = []
+    for i, (x, y, h) in enumerate(pts):
+        o = bpy.data.objects.new(f"card{i}", body)
+        o.location = (x, y, 0)
+        o.rotation_euler = (0, 0, h)
+        link(o, reel)
+        near = i < 24 and os.path.exists(f"{A}/cards/b{i:03d}.png")
+        if near:
+            photo = f"{A}/cards/a{i:03d}.jpg"
+            if i not in STUDIED or not os.path.exists(photo):
+                photo = f"{A}/cards/b{i:03d}.png"
+            m = face_mat(f"face{i}", photo, f"{A}/cards/b{i:03d}.png")
+            uv = (0, 0, 1, 1)
+        else:
+            m, uv = big, cell(i)
+        fo = bpy.data.objects.new(f"face{i}", face_mesh(i, m, uv))
+        link(fo, o)
+        lv = rnd(i * 7 + 2).random() * 0.6 + 0.4 * i / DAYS
+        fo.color = (*srgb(BLUES[min(3, int(lv * 4))]), 1)
+        fo["rv"], fo["pt"] = 0.0, 0.0
+        cards.append((o, fo))
+
+    # ---- 倒れる動き
+    front = front_curve()
+    prev = {}
+    hit = {}
+    for f in range(-1, T["end"] + 2):
+        fr = front.get(max(f, 0), LAST + 1)
+        if fr >= LAST:
+            u = clamp(fr - LAST)
+            th = last_angle(u)
+            ang = {LAST: th}
+            nxt = th
+            for k in range(LAST - 1, LAST - 60, -1):
+                nxt = min(D.behind(max(nxt, 0)), math.pi / 2)
+                nxt = max(nxt, prev.get(k, 0) - 0.02)
+                ang[k] = nxt
+        else:
+            ang, _ = D.angles(fr, DAYS)
+            ang = {k: v for k, v in ang.items() if k >= 3}
+        rest = math.acos(CT / GAP)
+        for k in set(ang) | set(prev):
+            v = ang.get(k, rest)
+            if k not in prev and v > 0:
+                cards[k][0].rotation_euler.y = 0
+                cards[k][0].keyframe_insert("rotation_euler", index=1, frame=f - 1)
+                hit[k] = f
+            if k in prev and abs(prev[k] - v) < 1e-5:
+                continue
+            cards[k][0].rotation_euler.y = v
+            cards[k][0].keyframe_insert("rotation_euler", index=1, frame=f)
+        prev = {**{k: rest for k in prev}, **ang}
+    for k in range(3):  # 1/1〜1/3 は、もう倒れている（白いまま）
+        cards[k][0].rotation_euler.y = rest if k < 2 else 0
+    cards[0][0].hide_render = cards[1][0].hide_render = cards[2][0].hide_render = True
+
+    # ---- 絵が浮かぶ・空色に染まる
+    for k in range(3, DAYS):
+        o, fo = cards[k]
+        if k not in STUDIED:
+            continue
+        h0 = hit.get(k, 0) if k > 3 else -10
+        lead = 1 if k > 40 else 4
+        for f, v in ((h0 - lead, 0.0), (h0 + lead + 1, 1.0)) if k > 3 else ((0, 1.0),):
+            fo["rv"] = v
+            fo.keyframe_insert('["rv"]', frame=f)
+        p0 = max(h0 + 10, T["rise"] + 6)
+        for f, v in ((p0, 0.0), (p0 + 16, 0.80)):
+            fo["pt"] = v
+            fo.keyframe_insert('["pt"]', frame=f)
+
+    # ---- 中心のスマホ
+    global SCREEN
+    SCREEN = image_mat("screen", f"{A}/ui/home_{lang}.png", emission=1.0, rough=0.05) if os.path.exists(f"{A}/ui/home_{lang}.png") \
+        else mat("screen", "#F3F6F9", rough=0.05, emit="#F3F6F9", strength=0.9)
+    ph = phone("ph", SCREEN, "#DCE3EA")
+    ph.location = (*PHONE_AT, PHONE_D / 2 + 0.0022)
+
+    # ---- リールが回る（12/31 が押したあと。札だけが回り、スマホは止まっている）
+    for f in range(T["spin"], T["end"] + 2):
+        t = (f - T["spin"]) / FPS
+        reel.rotation_euler.z = -(1.15 * t ** 3.0) * 2.2
+        reel.keyframe_insert("rotation_euler", index=2, frame=f)
+
+    lights()
+    cam(pts, front)
+    dump(front, hit)
+
+    def frame(f):
+        ui_frames(f, lang)
+    return frame
+
+
+def ui_frames(f, lang):
+    d = f"{lib.ASSETS}/ui/c_{lang}"
+    if f >= T["press"] - 30 and os.path.isdir(d):
+        n = min(f, T["end"])
+        p = f"{d}/{n:04d}.jpg"
+        if os.path.exists(p):
+            set_image(SCREEN, p)
+    # 4日目の札の中は、動き続ける動画
+    d = f"{lib.ASSETS}/ui/day4"
+    if f <= T["chase"] + 20 and os.path.isdir(d):
+        p = f"{d}/{f:04d}.jpg"
+        if os.path.exists(p):
+            set_image(bpy.data.materials["face3"], p)
+
+
+def props():
+    """渦のまわり。真上から見たときに、机の上の1枚の絵になるように置く"""
+    import study
+    pg = study.page_mat("pg", "p3")
+    n = study.open_notebook(pg)
+    n.location, n.rotation_euler = (0.17, -0.60, 0), (0, 0, 0.16)
+    pc = study.pencil()
+    pc.location, pc.rotation_euler = (-0.12, -0.50, 0.0042), (math.pi / 2, 0, math.radians(62))
+    pile = empty("pile", (-0.31, 0.585, 0))
+    z = 0
+    for i in range(5):
+        r, t = study.closed_notebook(i + 1, z, pile)
+        z += t + 0.0003
+    pot = empty("pot", (0.335, 0.60, 0))
+    for o in asset("potted_plant_04").values():
+        if o.parent is None:
+            o.parent = pot
+    pot.scale = (0.85,) * 3
+    er = mat("eraser", "#F7F8F9", rough=0.8)
+    sl = mat("sleeve", DEEP, rough=0.45)
+    e = empty("er", (-0.335, -0.47, 0.007))
+    e.rotation_euler = (0, 0, 0.5)
+    box("e1", (0.050, 0.022, 0.013), er, (0, 0, 0), 0.003, parent=e)
+    box("e2", (0.032, 0.0225, 0.0135), sl, (-0.007, 0, 0), 0.0008, parent=e)
+    mug = empty("mug", (-0.30, -0.63, 0))
+    w = mat("mug_m", "#F6F7F8", rough=0.18, coat=0.5)
+    cyl("mug_b", 0.041, 0.085, w, (0, 0, 0.0425), 0.004, mug)
+    cyl("mug_in", 0.037, 0.002, mat("tea", "#6B4022", rough=0.05), (0, 0, 0.0842), 0, mug)
+    tube("mug_h", [(0.040, 0, 0.066), (0.064, 0, 0.060), (0.064, 0, 0.030), (0.040, 0, 0.020)], 0.005, w, mug)
+
+
+def sun_dir(f):
+    t = clamp(f / T["end"])
+    # 追うあいだに日がゆっくり回る。渦では低い朝の光で影を長く
+    az = math.radians(lerp(-150, -62, ease_io(t, 1.4)))
+    el = math.radians(lerp(34, 40, t))
+    return Vector((math.cos(az) * math.cos(el) * -1, math.sin(az) * math.cos(el) * -1, math.sin(el)))
+
+
+def lights():
+    sun = light("SUN", "sun", energy=3.6, color=(1.0, 0.90, 0.78), angle=math.radians(0.8))
+    sun.rotation_mode = "QUATERNION"
+    win = empty("win")
+    fm = mat("frame", "#FFFFFF", rough=0.6)
+    for x in (-0.55, 0.0, 0.55):
+        box("bar", (0.040, 0.02, 3.4), fm, (x, 0, 0), 0.002, parent=win)
+    for z in (-0.9, -0.3, 0.3, 0.9):
+        box("bar", (3.4, 0.02, 0.030), fm, (0, 0, z), 0.002, parent=win)
+    for o in win.children:
+        o.visible_camera = o.visible_glossy = False
+    for f in range(0, T["end"] + 1, 3):
+        d = sun_dir(f)
+        sun.rotation_quaternion = (-d).to_track_quat("-Z", "Y")
+        sun.keyframe_insert("rotation_quaternion", frame=f)
+        win.location = d * 2.6
+        win.rotation_mode = "QUATERNION"
+        win.rotation_quaternion = d.to_track_quat("Y", "Z")
+        win.keyframe_insert("location", frame=f)
+        win.keyframe_insert("rotation_quaternion", frame=f)
+
+
+def path_at(pts, u):
+    u = clamp(u, 0, len(pts) - 1.001)
+    i = int(u)
+    t = u - i
+    a, b = pts[i], pts[i + 1]
+    dh = (b[2] - a[2] + math.pi) % (2 * math.pi) - math.pi
+    return Vector((lerp(a[0], b[0], t), lerp(a[1], b[1], t), 0)), a[2] + dh * t
+
+
+def look(loc, target, up):
+    """カメラの向き（up を指定できる）"""
+    f = (target - loc).normalized()
+    r = f.cross(up).normalized()
+    u = r.cross(f)
+    return Matrix((r, u, -f)).transposed().to_quaternion()
+
+
+def cam(pts, front):
+    c = camera(35, 4.0)
+    c.rotation_mode = "QUATERNION"
+    tan = 18 / 35
+    p4, h4 = path_at(pts, 3)
+    fw = Vector((math.cos(h4), math.sin(h4), 0))
+    mid = p4 + Vector((0, 0, CH / 2)) - fw * CT
+    d0 = (CH / 2) / tan  # 札の面がぴったり画面いっぱいになる距離
+    lag = None
+    prevq = None
+    for f in range(-1, T["end"] + 2):
+        g = max(f, 0)
+        fr = front.get(g, LAST)
+        # A：札の面から引く
+        k = ease_out((g - T["pull"]) / 40, 3.2)
+        A_loc = mid - fw * lerp(d0, 0.150, k) + Vector((0, 0, lerp(0, 0.036, k))) + Vector((-fw.y, fw.x, 0)) * lerp(0, 0.020, k)
+        A_tgt = mid + fw * lerp(0.0, 0.030, k) + Vector((0, 0, lerp(0, -0.004, k)))
+        A_f = lerp(d0, (A_loc - mid).length, 1)
+        # B：波の後ろを追う
+        t = clamp((g - T["chase"] + 8) / (T["rise"] - T["chase"]))
+        back = lerp(5.4, 9.5, t)
+        at, h = path_at(pts, max(0, fr - back))
+        ahead, h2 = path_at(pts, fr + lerp(1.5, 4.5, t))
+        side = Vector((-math.sin(h), math.cos(h), 0))
+        B_loc = at + side * lerp(0.020, -0.004, t) + Vector((0, 0, lerp(0.070, 0.112, t)))
+        B_tgt = ahead + Vector((0, 0, lerp(0.022, 0.010, t)))
+        w = ease_io((g - T["tip"] - 2) / 30, 2.0)
+        loc = A_loc.lerp(B_loc, w)
+        tgt = A_tgt.lerp(B_tgt, w)
+        if lag is None:
+            lag = (loc.copy(), tgt.copy())
+        q1 = look(loc, tgt, Vector((0, 0, 1)))
+        foc = lerp((loc - mid).length, (path_at(pts, fr)[0] + Vector((0, 0, 0.03)) - loc).length, w)
+        # C：真上へ。速く動き出して、ゆっくり止まる
+        r = ease_out((g - T["rise"]) / (T["top"] + 22 - T["rise"]), 3.0) if g > T["rise"] else 0
+        ri = ease_io((g - T["rise"] + 6) / 14, 2) if g > T["rise"] - 6 else 0
+        drift = (g - T["top"]) / 60
+        C_loc = Vector((0, -0.26 + 0.02 * drift, 1.50 - 0.03 * drift))
+        C_q = look(C_loc, Vector((0, 0.015, 0)), Vector((0, 1, 0)))
+        if g > T["rise"]:
+            # 追っていた勢いを残したまま上がる
+            loc = loc.lerp(C_loc, r)
+            q = q1.slerp(C_q, ease_io(clamp((g - T["rise"]) / 30), 2.2))
+            foc = lerp(foc, (C_loc - Vector((0, 0, 0.02))).length, r)
+        else:
+            q = q1
+        # D：中心のスマホへ降りる
+        if g > T["slow"] - 14:
+            btn = Vector((0, BUTTON_Y, PHONE_D + 0.004))
+            m = ease_io((g - T["slow"] + 14) / (T["press"] - T["slow"] + 12), 2.4)
+            D_loc = btn + Vector((-0.055, -0.150, 0.215))
+            D_tgt = btn + Vector((-0.012, -0.004, 0.0))
+            loc = loc.lerp(D_loc, m)
+            q = q.slerp(look(D_loc, D_tgt, Vector((0, 1, 0))), m)
+            foc = lerp(foc, (D_loc - btn).length, m)
+        # E：押された勢いで少し引いて、リールが回るのを見てから、画面へ飛び込む
+        if g > T["press"]:
+            sc = Vector((0, 0, PHONE_D + 0.0026))
+            m = ease_io((g - T["press"]) / 32, 2.2)
+            E_loc = sc + Vector((0, -0.10, 0.92))
+            E_q = look(E_loc, sc + Vector((0, 0.004, 0)), Vector((0, 1, 0)))
+            loc = loc.lerp(E_loc, m)
+            q = q.slerp(E_q, m)
+            foc = lerp(foc, (E_loc - sc).length, m)
+            if g > T["dive"]:
+                dd = (SCREEN_W / 2) / (tan * 9 / 16)  # 画面の幅がちょうど画角の幅になる距離
+                n = ease_in((g - T["dive"]) / (T["full"] - T["dive"]), 2.4)
+                F_loc = sc + Vector((0, 0, dd))
+                z = math.exp(lerp(math.log(max(0.02, loc.z - sc.z)), math.log(dd), n))
+                loc = Vector((lerp(loc.x, 0, n), lerp(loc.y, 0, n), sc.z + z))
+                q = q.slerp(look(F_loc, sc, Vector((0, 1, 0))), n)
+                foc = (loc - sc).length
+        if prevq and prevq.dot(q) < 0:
+            q.negate()
+        prevq = q
+        c.location, c.rotation_quaternion = loc, q
+        c.keyframe_insert("location", frame=f)
+        c.keyframe_insert("rotation_quaternion", frame=f)
+        c.data.dof.focus_distance = max(0.02, foc)
+        c.data.dof.keyframe_insert("focus_distance", frame=f)
+        st = lerp(5.6, 2.8, w)
+        st = lerp(st, 4.0, ease_io((g - T["rise"]) / 20)) if g > T["rise"] else st
+        st = lerp(st, 9.0, ease_io((g - T["dive"]) / 20)) if g > T["dive"] else st
+        if g < 12:
+            st = lerp(22, st, g / 12)
+        c.data.dof.aperture_fstop = st
+        c.data.dof.keyframe_insert("aperture_fstop", frame=f)
+
+
+def dump(front, hit):
+    """音と文字の時刻合わせに使う数字"""
+    p = os.environ.get("AD_DUMP")
+    if p:
+        json.dump(dict(T=T, front=front, hit=hit, rest=[i for i in range(DAYS) if i not in STUDIED]), open(p, "w"))

@@ -145,7 +145,7 @@ class Study:
         world_hdri("lythwood_room", hdri, rot=2.2, sat=0.35)
         self.bg = bpy.context.scene.world.node_tree.nodes["Background"]
         box("desk", (1.8, 0.80, 0.03), tex_mat("desk", "oak_veneer_03", 1.1, bright=1.14, sat=0.62, normal=0.35), (0, 0.02, -0.015), 0.003)
-        box("wall", (4, 0.05, 3), mat("wall", "#EDF1F5", rough=0.95, bump=0.12, bump_scale=70), (0, 0.46, 0.8), 0)
+        box("wall", (4, 0.05, 3), mat("wall", "#EAF0F6", rough=0.95, bump=0.12, bump_scale=70), (0, 0.46, 0.8), 0)
         self.page = page_mat("page", stem)
         self.note = open_notebook(self.page)
         self.note.location = (0.0, -0.045, 0)
@@ -208,8 +208,8 @@ class Study:
             o.visible_camera = False
             o.visible_glossy = False
         self.cam = camera(34, 5.6)
-        self.cam.location = (0.012, -0.395, 0.430)
-        aim(self.cam, (0.004, 0.040, 0.020))
+        self.cam.location = (0.010, -0.345, 0.440)
+        aim(self.cam, (0.002, 0.004, 0.010))
         self.cam.data.dof.focus_distance = 0.56
 
     def _leaf(self, x, y, c, a):
@@ -241,9 +241,9 @@ class Study:
         az = lerp(-72, 20, t)
         el = 28 + 22 * math.sin(math.pi * clamp(t))
         warm = clamp(abs(t - 0.45) / 0.55) ** 2
-        col = [lerp(a, b, warm) for a, b in zip((1.0, 0.955, 0.89), (1.0, 0.70, 0.42))]
+        col = [lerp(a, b, warm) for a, b in zip((1.0, 0.965, 0.915), (1.0, 0.74, 0.48))]
         eve = clamp((hour - 17.5) / 2)
-        return az, el, col, 3.7 * (1 - 0.78 * eve), eve
+        return az, el, col, 3.25 * (1 - 0.72 * eve), eve
 
     def set(self, f, day=3, hour=9, write=1.0, jitter=0.0, pen=True, key=True):
         rng = rnd(int(day) * 7 + 3)
@@ -253,7 +253,8 @@ class Study:
             on = i <= n
             nb.scale = (1, 1, 1) if on else (0.0001,) * 3
             if key:
-                nb.keyframe_insert("scale", frame=f)
+                nb.keyframe_insert("scale", frame=f - 0.49)
+                nb.keyframe_insert("scale", frame=f + 0.49)
         g = lerp(0.42, 1.12, clamp(day / 364) ** 0.8)
         self.leaf.scale = (g, g, g)
         month = day / 30.4
@@ -270,7 +271,7 @@ class Study:
         self.window.rotation_euler = (0, 0, math.radians(az))
         self.sun.data.energy, self.sun.data.color = e, col
         self.lamp.data.energy = 7 * eve
-        self.bg.inputs[1].default_value = lerp(0.42, 0.28, eve)
+        self.bg.inputs[1].default_value = lerp(0.27, 0.22, eve)
         self.page.node_tree.nodes["progress"].outputs[0].default_value = write if write < 1 else 1.5
         x, y = self.pen_at(clamp(write))
         wig = 0.0022 * math.sin(f * 2.4) if write < 1 else 0

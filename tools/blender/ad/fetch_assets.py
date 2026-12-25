@@ -5,6 +5,7 @@
 import json
 import os
 import sys
+import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
@@ -19,8 +20,14 @@ UA = {"User-Agent": "ad-render-script"}
 
 
 def get(url):
-    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=120) as r:
-        return r.read()
+    for i in range(6):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=120) as r:
+                return r.read()
+        except OSError as e:
+            print("retry", url, e)
+            time.sleep(4 * 2 ** i)
+    raise SystemExit("落とせなかった: " + url)
 
 
 def save(url, path):
