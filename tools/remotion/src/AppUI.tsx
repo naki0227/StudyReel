@@ -106,7 +106,7 @@ export const RecordingScreen: React.FC<{
   <div style={{ position: 'relative', width, height, overflow: bare ? 'visible' : 'hidden', background: bare ? undefined : '#1E2630', fontFamily: UI_JP }}>
     {children}
     <div style={{ position: 'absolute', left: 0, right: 0, top: -260, height: 780, background: 'linear-gradient(rgba(20,26,34,0.35), rgba(20,26,34,0.35) 33%, rgba(20,26,34,0))' }} />
-    <div style={{ position: 'absolute', left: 0, right: 0, bottom: -260, height: 880, background: 'linear-gradient(rgba(20,26,34,0), rgba(20,26,34,0.35) 70%, rgba(20,26,34,0.35))' }} />
+    <div style={{ position: 'absolute', left: 0, right: 0, bottom: -760, height: 1380, background: 'linear-gradient(rgba(20,26,34,0), rgba(20,26,34,0.35) 44.6%, rgba(20,26,34,0.35))' }} />
     <StatusBar />
     {/* 左上のボタン */}
     <div style={{ position: 'absolute', left: 60, top: 170, display: 'flex', gap: 22 }}>

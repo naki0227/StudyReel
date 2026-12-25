@@ -133,7 +133,7 @@ class Stage:
         for i, c in enumerate((5, 0, 1, 2)):
             r, t = study.closed_notebook(c, z, pile)
             z += t + 0.0003
-        pot = empty("pot", (-0.090, 0.330, 0))
+        pot = empty("pot", (-0.012, 0.330, 0))   # ことばの後ろに葉が来ない所
         for o in asset("potted_plant_04").values():
             if o.parent is None:
                 o.parent = pot

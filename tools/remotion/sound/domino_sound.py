@@ -199,14 +199,14 @@ def scratch(length):
     x = tt(length)
     y = band(length, 2400, 8200)
     s = np.abs(np.sin(2 * math.pi * 5.2 * x + 1.6 * np.sin(2 * math.pi * 1.3 * x))) ** 1.4
-    return y * s * 0.05
+    return y * s * 0.028
 
 
 # ---------------------------------------------------------------- 冒頭
 DO, RE, MI, FA = 72, 74, 76, 77
 for fr, m, p in ((A["h1"], DO, -0.25), (A["h2"], RE, -0.1), (A["h3"], MI, 0.05)):
-    put(wood(1.15), fr, 0.75, p, 0.35)
-    put(marimba(m), fr, 0.62, p, 0.5)
+    put(wood(1.15), fr, 0.55, p, 0.35)
+    put(marimba(m), fr, 0.42, p, 0.5)
     put(marimba(m - 12), fr, 0.25, p, 0.4)
 put(glass(), A["stop"], 0.62, 0.12, 0.6)
 put(wood(1.4), A["stop"], 0.35, 0.12, 0.3)
@@ -226,11 +226,11 @@ step = 11.0
 k = 0
 while f < rec + 85:
     put(tick(2500 if k % 2 else 3000, 0.005), f, 0.10 + 0.10 * (f - rec) / 86, -0.2 if k % 2 else 0.2, 0.25)
-    put(piano([53, 60, 57, 60][k % 4] + 12, 1.0, 0.9), f, 0.10 + 0.16 * ((f - rec) / 86) ** 2, 0.0, 0.5)
+    put(piano([55, 60, 62, 60][k % 4] + 12, 1.0, 0.9), f, 0.10 + 0.16 * ((f - rec) / 86) ** 2, 0.0, 0.5)
     f += step
     step = max(2.2, step * 0.885)
     k += 1
-put2(pad((53, 60, 65, 69), 2.2, 1.6, 0.25, 900), rec + 18, 0.18)
+put2(pad((48, 55, 62, 67), 2.2, 1.6, 0.25, 900), rec + 18, 0.18)
 put(tick(1700, 0.007), rec + 86, 0.8, 0, 0.2)
 put(tick(1100, 0.009), rec + 88, 0.5, 0, 0.2)
 put(whoosh(0.8, 1700, 260, 0.22), C0 + 1, 0.16, 0, 0.35)
@@ -266,25 +266,27 @@ for c, fr in sorted(times.items()):
         m = FA
     if m not in marims:
         marims[m] = marimba(m, 0.9)
-    put(marims[m], C0 + fr, (0.62 if c == 4 else 0.34) * (v ** 0.8), pan, 0.5)
+    put(marims[m], C0 + fr, (0.78 if c == 4 else 0.34) * (v ** 0.8), pan, 0.5)
 
 # ---------------------------------------------------------------- 曲
 F_, Dm, Bb, Cc, Am = (53, 60, 65, 69), (50, 57, 65, 69), (46, 58, 62, 69), (48, 55, 64, 67), (45, 57, 64, 67)
-# (拍, 長さ, 和音, 低音, 強さ, 明るさ)。全開は 6 拍（上へ抜けて渦が見える）から 14 拍だけ。1年の Vlog は余韻として薄く
-SONG = [(0, 4, F_, 41, .50, 1100), (4, 1, Bb, 34, .64, 1600), (5, 1, Cc, 36, .74, 2100),
-        (6, 4, F_, 29, 1.0, 3000), (10, 2, Dm, 38, .86, 2500), (12, 1.1, Bb, 34, .84, 2300), (13.1, 1.1, Cc, 36, .80, 2000),
-        (17, 2, Bb, 34, .56, 1500), (19, 1.9, Cc, 36, .66, 2000),
-        (21, 1.5, F_, 41, .56, 1700), (22.5, 1.4, Dm, 38, .52, 1500),
-        (24, 2, Bb, 34, .60, 1700), (26, 1.8, Cc, 36, .58, 1700),
-        (28, 3.5, F_, 29, .80, 2100), (31.5, 2, Bb, 34, .52, 1500), (33.5, 1.6, F_, 41, .42, 1200)]
+# (拍, 長さ, 和音, 低音, 強さ, 明るさ)。全開は 6 拍（上へ抜けて渦が見える）からの1回だけ。1年の Vlog と最後は余韻として薄く
+F0 = (C0 + times[4] - G0) / 15       # 4日目の札が当たる、ちょうどその瞬間（木琴のファと同じ時刻）に和音も鳴らす
+P = (C["press"] - C["hit5"]) / 15    # 「Vlogを作る」を押す拍。ここから後は P からの拍で数える
+SONG = [(F0, 4 - F0, F_, 41, .50, 1100), (4, 1, Bb, 34, .64, 1600), (5, 1, Cc, 36, .74, 2100),
+        (6, 2, F_, 41, .86, 5200), (8, 2, Dm, 38, .86, 3000), (10, 1.1, Bb, 34, .84, 2500), (11.1, 1.1, Cc, 36, .80, 2200),
+        (P, 2, Bb, 46, .50, 2000), (P + 2, 1.9, Cc, 48, .46, 2400),
+        (P + 4, 1.5, F_, 41, .34, 2200), (P + 5.5, 1.4, Dm, 38, .32, 2000),
+        (P + 7, 2, Bb, 34, .42, 2200), (P + 9, 1.8, Cc, 36, .42, 2200),
+        (P + 11, 3.5, F_, 41, .50, 2600), (P + 14.5, 2, Bb, 34, .46, 1700), (P + 16.5, 1.6, F_, 41, .40, 1500)]
 for b, ln, ch, lo, v, br in SONG:
-    big = b in (6, 28)
+    big = b == 6
     notes = tuple(ch) + ((72, 79, 81) if big else (72,) if v > .7 else ())
     put2(pad(notes, ln / 2, 0.06 if big else 0.18, 0.7, br), beat(b), 0.50 * v, 0.45)
-    if 1 <= b < 14:
+    if 1 <= b < 13:
         n = max(1, int(round(ln)))
         for j in range(n):
-            put(bass(lo + (12 if lo < 32 and j % 2 else 0), min(0.46, (ln - j) / 2)), beat(b + j), 0.34 * v, 0, 0.05)
+            put(bass(lo + (12 if lo < 32 and j % 2 else 0), min(0.46, (ln - j) / 2)), beat(b + j), 0.20 * v, 0, 0.05)
     else:
         put(bass(lo + (12 if lo < 32 else 0), min(1.9, ln / 2)), beat(b), 0.26 * v, 0, 0.05)
     for j, m in enumerate(ch):
@@ -296,7 +298,7 @@ def groove(b0, b1, v, full):
     while b < b1 - 0.01:
         q = b % 1
         if q == 0:
-            put(kick(), beat(b), 0.62 * v if (b % 2 == 0 or full) else 0.30 * v, 0, 0.03)
+            put(kick(), beat(b), 0.40 * v if (b % 2 == 0 or full) else 0.30 * v, 0, 0.03)
             if b % 2 == 1:
                 put(snap(), beat(b), 0.75 * v, 0.05, 0.3)
         put(hat(0.022 if q else 0.03), beat(b) + (0.9 if q else 0), (0.9 if q == 0.5 else 0.5) * v, 0.25 if q else -0.2, 0.1)
@@ -304,16 +306,15 @@ def groove(b0, b1, v, full):
 
 
 groove(1, 6, 0.50, False)
-groove(6, 14, 0.80, True)
-groove(21, 24, 0.40, False)
+groove(6, 12, 0.80, True)
 
 # 旋律（木琴と鍵盤）：渦が見えた所。最後は、ことばのあとに静かに返す
-MEL = [(6, 77), (6.5, 81), (7, 84), (8, 86), (8.5, 84), (9, 81), (9.5, 84), (10, 86), (10.5, 84), (11, 81), (11.5, 79), (12, 82), (12.5, 81), (13, 79), (13.5, 77),
-       (21, 77), (21.5, 81), (22, 84), (22.75, 82), (23.5, 81),
-       (29.5, 81), (30, 84), (31.5, 82), (32.25, 81), (33.5, 77)]
+MEL = [(6, 77), (6.5, 81), (7, 84), (8, 86), (8.5, 84), (9, 81), (9.5, 79), (10, 82), (10.5, 81), (11, 79), (11.5, 77),
+       (P + 4, 77), (P + 4.5, 81), (P + 5, 84), (P + 5.75, 82), (P + 6.5, 81),
+       (P + 12.5, 81), (P + 13, 84), (P + 14.5, 82), (P + 15.25, 81), (P + 16.5, 77)]
 for b, m in MEL:
-    q = 1.0 if b < 15 else 0.62
-    put(marimba(m, 1.4), beat(b), 0.42 * q, 0.12, 0.6)
+    q = 1.0 if b < 13 else 0.42
+    put(marimba(m, 1.4), beat(b), 0.36 * q, 0.12, 0.5)
     put(piano(m, 2.0, 0.3), beat(b), 0.26 * q, -0.12, 0.5)
     put(piano(m - 12, 2.0, 0.6), beat(b), 0.16 * q, 0.0, 0.4)
 
@@ -333,8 +334,8 @@ put(marimba(FA - 12, 1.6), p, 0.30, 0, 0.5)
 n = 44
 for i in range(n):
     fr = p + 4 + 26 * (i / n) ** 0.72
-    m = penta[i % 5] + 12 * (i // 11)
-    put(marimba(min(m, 101), 0.6), fr, 0.10 + 0.10 * i / n, 0.8 * math.sin(i * 0.7), 0.7)
+    m = penta[i % 5] + 12 * (i // 15)
+    put(marimba(min(m, 101), 0.6), fr, 0.06 + 0.05 * i / n, 0.8 * math.sin(i * 0.7), 0.7)
 put(whoosh(1.1, 400, 5200, 0.8), p + 3, 0.15, 0, 0.5)
 put(blip(84), C0 + C["result"], 0.42, 0, 0.5)
 put(whoosh(0.7, 500, 2400, 0.8), C0 + C["full"] - 20, 0.13, 0, 0.4)
@@ -350,27 +351,27 @@ for i, v in enumerate(D["vlog"]):
 put(whoosh(1.2, 2200, 320, 0.25), E0 - 2, 0.17, 0, 0.5)
 for k, m in enumerate((DO, RE, MI)):
     fr = E0 + E["up"] + 3 + 7.5 * k
-    put(wood(1.0), fr, 0.42, 0.1 - 0.12 * k, 0.4)
-    put(marimba(m, 1.2), fr, 0.42, 0.1 - 0.12 * k, 0.6)
+    put(wood(1.0), fr, 0.30, 0.1 - 0.12 * k, 0.4)
+    put(marimba(m, 1.2), fr, 0.30, 0.1 - 0.12 * k, 0.6)
     put(piano(m, 1.6, 0.3), fr, 0.16, 0.0, 0.5)
 t0 = E0 + E["turn"]
 put(wood(1.5), E0 + E["up"] + 3 + 22.5, 0.34, -0.2, 0.4)
 put(whoosh(0.4, 700, 2200, 0.5), t0, 0.12, -0.1, 0.4)
 put(wood(1.6), t0 + 9, 0.34, -0.1, 0.4)
-for m, v in ((FA, 0.66), (FA - 12, 0.30), (FA + 12, 0.16)):       # 初めて4つ続く：アイコン・ことば・ファが同じ瞬間
-    put(marimba(m, 1.9), beat(28), v, 0.0, 0.65)
-    put(piano(m, 2.8, 0.3), beat(28), v * 0.55, 0.1, 0.5)
+for m, v in ((FA, 0.46), (FA - 12, 0.16), (FA + 12, 0.14)):       # 初めて4つ続く：アイコン・ことば・ファが同じ瞬間
+    put(marimba(m, 1.9), beat(P + 11), v, 0.0, 0.65)
+    put(piano(m, 2.8, 0.3), beat(P + 11), v * 0.55, 0.1, 0.5)
 word, per = ("スタディリール", 2.4) if LANG == "ja" else ("StudyReel", 1.9)
 for i in range(len(word)):
-    put(tick(2300 + 140 * (i % 3), 0.0045), t0 + 41 + (i + 1) * per, 0.20, 0.1, 0.12)
-put(blip(81), t0 + 44 + len(word) * per, 0.30, 0, 0.5)
+    put(tick(2300 + 140 * (i % 3), 0.0045), t0 + 33 + (i + 1) * per, 0.20, 0.1, 0.12)
+put(blip(81), t0 + 36 + len(word) * per, 0.30, 0, 0.5)
 put(whoosh(0.42, 800, 1900, 0.5), E0 + E["back"], 0.09, -0.1, 0.4)
 put(wood(1.6), E0 + E["back"] + 9, 0.22, -0.1, 0.4)
 
 # ---------------------------------------------------------------- 残響と仕上げ
 ln = int(2.4 * SR)
 x = np.arange(ln) / SR
-ir = np.stack([rng.standard_normal(ln), rng.standard_normal(ln)], 1) * (np.exp(-x / 0.42) * np.minimum(x / 0.012, 1))[:, None]
+ir = np.stack([rng.standard_normal(ln), rng.standard_normal(ln)], 1) * (np.exp(-x / 0.24) * np.minimum(x / 0.012, 1))[:, None]
 sp = np.fft.rfft(ir, axis=0)
 fq = np.fft.rfftfreq(ln, 1 / SR)
 ir = np.fft.irfft(sp * (1 / (1 + (fq / 5200) ** 2) / (1 + (180 / np.maximum(fq, 1)) ** 4))[:, None], ln, axis=0)
@@ -378,12 +379,16 @@ ir /= np.sqrt((ir ** 2).sum(0))
 size = len(wet) + ln
 rev = np.fft.irfft(np.fft.rfft(wet, size, axis=0) * np.fft.rfft(ir, size, axis=0), size, axis=0)[:len(wet)]
 room = np.stack([band(len(dry) / SR, 120, 900), band(len(dry) / SR, 120, 900)], 1)[:len(dry)] * 0.0016   # 朝の部屋の空気
-mix = dry + rev * 0.55 + room
+mix = dry + rev * 0.42 + room
+# 朝の空気：2.8kHz から上を開き、55Hz より下は切る
+fq = np.fft.rfftfreq(len(mix), 1 / SR)
+air = (1 + 1.0 / (1 + (2800 / np.maximum(fq, 1)) ** 2)) / (1 + (55 / np.maximum(fq, 1)) ** 4)
+mix = np.fft.irfft(np.fft.rfft(mix, axis=0) * air[:, None], len(mix), axis=0)
 # くり返しの継ぎ目：終わりの余韻を頭に重ねる
 tail = mix[N:N + SR].copy() * np.linspace(1, 0, SR)[:, None]
 mix = mix[:N]
-mix[:SR] += tail * 0.5
-mix = np.tanh(mix / np.max(np.abs(mix)) * 1.9) / np.tanh(1.9) * 0.89
+mix[:SR] += tail
+mix = np.tanh(mix / np.max(np.abs(mix)) * 1.1) / np.tanh(1.1) * 0.89
 with wave.open(sys.argv[1], "wb") as w:
     w.setnchannels(2)
     w.setsampwidth(2)

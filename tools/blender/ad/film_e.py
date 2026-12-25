@@ -34,7 +34,7 @@ def build(lang):
     floc, fp, fup, d = screen_cam(px, VIDEO[2], c.tan)
     _, _, out = screen_point(px)
     a_start = film_a.poses(0)[0]
-    f0, f1, f2, f3, fy = film_a.poses(film_a.T["end"])
+    f0, f1, f2, f3, fy = film_a.poses(film_a.T["end"])[:5]
     for f in range(-1, T["end"] + 1):
         g = max(f, 0)
         tip = a_start * clamp((g - T["tip"]) / (T["end"] - T["tip"])) ** 2.0
@@ -55,7 +55,7 @@ def build(lang):
         rest, rtgt = land.lerp(HERO_LOC, h), LAND_TGT.lerp(HERO_TGT, h)
         rfoc = lerp((land - Vector((0, P0 - TILE_T, 0.040))).length, HERO_FOC, h)
         loc = floc.lerp(rest, k) + out * 0.05 * math.sin(math.pi * k)
-        q = look(floc, fp, fup).slerp(look(rest, rtgt), ease_io(k, 1.3))
+        q = look(floc, fp, fup).slerp(look(rest, rtgt), k ** 0.6)   # 向きは位置より先に。遅らせると、スマホが左へ振れてから右へ戻る
         foc = math.exp(lerp(math.log(d), math.log(rfoc), k))
         c.key(f, loc, q, foc, lerp(8, 5.6, clamp(k * 1.6)))
 

@@ -55,6 +55,7 @@ const timerText = (p: number) => {
 };
 
 // 録画の画面。g は動画全体のコマ。inset：画面の上下が画角からはみ出すぶん、部品を内側へ寄せる
+const UNDER = 450 / 210;   // 全画面では、部品の下端を 1680 に。SNS の説明文に「止める」ボタンが隠れない
 const Rec: React.FC<{ g: number; inset: number; lang: AdLang; uiOpacity?: number }> = ({ g, inset, lang, uiOpacity = 1 }) => {
   const bounce = useBounce();
   const H = 2340;
@@ -65,8 +66,8 @@ const Rec: React.FC<{ g: number; inset: number; lang: AdLang; uiOpacity?: number
   return (
     <div style={{ position: 'absolute', width: 1080, height: H, overflow: 'hidden', background: '#D8CDBF' }}>
       {img}
-      <div style={{ position: 'absolute', left: 0, top: inset, width: 1080, height: H - inset * 2, opacity: uiOpacity }}>
-        <RecordingScreen height={H - inset * 2} recording={recording} timer={timerText(p)} press={press} ripple={lin(p, -1, 17)} morph={recording ? bounce(g, A.press, 12, 240) : 0} blink={Math.floor(g / 10) % 2 === 0} bare />
+      <div style={{ position: 'absolute', left: 0, top: inset, width: 1080, height: H - inset * (1 + UNDER), opacity: uiOpacity }}>
+        <RecordingScreen height={H - inset * (1 + UNDER)} recording={recording} timer={timerText(p)} press={press} ripple={lin(p, -1, 17)} morph={recording ? bounce(g, A.press, 12, 240) : 0} blink={Math.floor(g / 10) % 2 === 0} bare />
       </div>
     </div>
   );
@@ -298,11 +299,11 @@ export const DominoAd: React.FC<{ lang?: AdLang; clean?: boolean; draft?: string
 
   // 録画：飛び込んだ勢いのまま少し寄って落ち着き、止めたら画面の部品だけが消える
   const b = g - A.end;
-  const settle = easeOut(b / 24, 3);
-  const ui = 1 - lin(g, STOP + 4, 6);
-  const label = easeOut(lin(g, STOP + 6, 8), 2);
-  // 縦 2340 の画面いっぱいの映像（くぐった勢いで、もう少しだけ寄る）→ ゆっくり引いて、9:16 の映像ちょうど
-  const cover = mix((2340 / 1920) * (1 + 0.03 * settle), 1, easeIO(lin(b, 10, STOP - A.end - 4), 1.7));
+  const settle = easeOut(b / 22, 3);
+  const ui = 1 - lin(g, STOP + 3, 5);
+  const label = easeOut(lin(g, STOP + 8, 7), 2);
+  // 縦 2340 の画面いっぱいの映像（くぐった勢いで、もう少しだけ寄る）→ 引きはじめ、だんだん速く。9:16 の映像ちょうどになった所で、そのまま 3D の引きへ
+  const cover = mix((2340 / 1920) * (1 + 0.06 * settle), 1, Math.pow(lin(b, 8, data.recLen - 8), 1.7));
   return (
     <RootContext.Provider value="ad2g"><DraftContext.Provider value={draft}><AbsoluteFill style={{ background: UI.paper, overflow: 'hidden' }}>
       {inC && <Frame dir={`c_${lang}`} i={Math.max(0, Math.min(c, C.full))} />}
@@ -322,7 +323,7 @@ export const DominoAd: React.FC<{ lang?: AdLang; clean?: boolean; draft?: string
         </AbsoluteFill>
       )}
       {inE && <Frame dir={`e_${lang}`} i={Math.min(e, E.end - 1)} />}
-      {inD && <AbsoluteFill style={{ opacity: Math.min(lin(d, -1, 3), 1 - lin(e, -1, 3)) }}><VlogFrame v={d + (C.full + 1 - C.result)} lang={lang} /></AbsoluteFill>}
+      {inD && <AbsoluteFill style={{ opacity: Math.min(lin(d, -1, 2), 1 - lin(e, -1, 3)), transform: `scale(${1 + 0.05 * easeOut(d / 16, 2.4) * (1 - easeIO(lin(d, 20, D_LEN - 22), 1.6))})` }}><VlogFrame v={d + (C.full + 1 - C.result)} lang={lang} /></AbsoluteFill>}
 
       {!clean && <>
         {/* 冒頭：ぶつかった衝撃で、言葉も奥へ倒れる */}
@@ -336,8 +337,8 @@ export const DominoAd: React.FC<{ lang?: AdLang; clean?: boolean; draft?: string
         <Words f={c} at={C.top - 12} out={C.slow - 10} x={0} align="center" y={232} size={ja ? 112 : 122} lang={lang} stagger={0.9}>{t.reel}</Words>
         <ReelCount c={c} lang={lang} />
         {/* 引き → 最後 */}
-        {t.free.map((w, i) => <Words key={w} f={e} at={11 + i * 5} out={E.turn - 1 + i} x={HOOK.x} y={lineY(i, lang)} size={i ? (ja ? 176 : 210) : SIZE[lang][0]} lang={lang} stagger={0.6}>{w}</Words>)}
-        {t.end.map((w, i) => <Words key={w} f={e} at={E.turn + 5 + i * 4} out={E.back - 6 + i} x={HOOK.x} y={lineY(i, lang)} size={i ? (ja ? 118 : 150) : SIZE[lang][0]} lang={lang} stagger={0.7} keep={i ? 0 : t.keep} quick>{w}</Words>)}
+        {t.free.map((w, i) => <Words key={w} f={e} at={11 + i * 5} out={E.turn - 1 + i} x={HOOK.x} y={lineY(i, lang)} size={i ? (ja ? 176 : 210) : SIZE[lang][0]} lang={lang} stagger={0.6} quick>{w}</Words>)}
+        {t.end.map((w, i) => <Words key={w} f={e} at={E.turn + 8 + i * 4} out={E.back - 6 + i} x={HOOK.x} y={lineY(i, lang)} size={i ? (ja ? 118 : 150) : SIZE[lang][0]} lang={lang} stagger={0.7} keep={i ? 0 : t.keep} quick>{w}</Words>)}
         <SearchCard f={e} lang={lang} />
         {/* くり返しの継ぎ目：「今年」だけを残して、残りの字が入れ替わる → 0コマ目 */}
         {t.hook.map((w, i) => <Words key={w} f={e} at={E.back + 2 + i * 2} out={9999} x={HOOK.x} y={lineY(i, lang)} size={SIZE[lang][i]} lang={lang} stagger={0.5} from={i ? 0 : t.keep}>{w}</Words>)}
@@ -373,7 +374,7 @@ const RecOverlay: React.FC<{ g: number; lang: AdLang }> = ({ g }) => {
   const press = g >= STOP - 2 ? bounce(g, STOP - 2, 20, 500) * (1 - bounce(g, STOP + 3, 9, 260)) : 0;
   return (
     <div style={{ position: 'absolute', inset: 0 }}>
-      <RecordingScreen height={1920} recording timer={timerText(g - A.press)} press={press} morph={1} blink={Math.floor(g / 10) % 2 === 0} bare />
+      <RecordingScreen height={2340 - 210 * (1 + UNDER)} recording timer={timerText(g - A.press)} press={press} morph={1} blink={Math.floor(g / 10) % 2 === 0} bare />
     </div>
   );
 };

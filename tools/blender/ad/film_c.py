@@ -10,7 +10,7 @@ import lib
 
 FPS = 30
 T = dict(
-    pull=2,          # 全画面だと思っていた映像が、そのまま奥へ倒れはじめる（引く・倒れるを1つの動きに）
+    pull=1,          # 全画面だと思っていた映像が、そのまま奥へ倒れはじめる（引く・倒れるを1つの動きに）
     tip=7,
     hit5=22,         # 5日目に当たる（曲の1拍目。以後は 15 コマ = 1拍）
     chase=28,
@@ -208,10 +208,11 @@ def build(lang):
         rest = math.acos(CT / GAP)
         for k in set(ang) | set(prev):
             v = ang.get(k, rest)
-            if k not in prev and v > 0:
-                cards[k][0].rotation_euler.y = 0
-                cards[k][0].keyframe_insert("rotation_euler", index=1, frame=f - 1)
+            if k not in hit and v > 1e-4:   # 倒れはじめた時（まだ角度 0 の札を数えると、立っているうちから絵が出る）
                 hit[k] = f
+                if k not in prev:
+                    cards[k][0].rotation_euler.y = 0
+                    cards[k][0].keyframe_insert("rotation_euler", index=1, frame=f - 1)
             if k in prev and abs(prev[k] - v) < 1e-5:
                 continue
             cards[k][0].rotation_euler.y = v
@@ -398,8 +399,8 @@ def cam(pts, front):
         g = max(f, 0)
         fr = front.get(g, LAST)
         # A：札の面から引く
-        k = clamp((g - T["pull"]) / 28)
-        k = ease_out(k, 3.0) * ease_io(clamp(k * 5), 1.6)
+        k = clamp((g - T["pull"]) / 32)
+        k = ease_out(k, 2.2) * ease_io(clamp(k * 3), 1.5)
         A_loc = mid - fw * lerp(d0, 0.124, k) + Vector((0, 0, lerp(0, 0.032, k))) + Vector((-fw.y, fw.x, 0)) * lerp(0, 0.020, k)
         A_tgt = mid + fw * lerp(0.0, 0.030, k) + Vector((0, 0, lerp(0, -0.004, k)))
         A_f = lerp(d0, (A_loc - mid).length, 1)
