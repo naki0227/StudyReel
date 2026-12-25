@@ -419,6 +419,8 @@ tail = mix[N:N + SR].copy() * np.linspace(1, 0, SR)[:, None]
 mix = mix[:N]
 mix[:SR] += tail
 mix = np.tanh(mix / np.max(np.abs(mix)) * 1.1) / np.tanh(1.1) * 0.89
+edge = np.minimum(np.arange(len(mix)), np.arange(len(mix))[::-1]) / (0.004 * SR)     # 頭と終わりの 4ms だけ丸めて、プチッと鳴らさない
+mix *= np.minimum(edge, 1)[:, None]
 with wave.open(sys.argv[1], "wb") as w:
     w.setnchannels(2)
     w.setsampwidth(2)

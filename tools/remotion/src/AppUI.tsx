@@ -72,8 +72,10 @@ export const IconPause = (p: { size?: number; color?: string }) => <Icon {...p} 
 export const IconMoon = (p: { size?: number; color?: string }) => <Icon {...p} d={<path d="M27 25 A11 11 0 1 1 18 9 A8.5 8.5 0 0 0 27 25 Z" />} />;
 export const IconRotate = (p: { size?: number; color?: string }) => <Icon {...p} d={<><rect x={12} y={12} width={16} height={22} rx={3} /><path d="M10 9 A10 10 0 0 1 26 6 L24 3 M26 6 L23 8" /></>} />;
 
+// 半透明の親の中では背景のぼかしが効かず、丸いボタンが1コマで暗くなる。部品を薄れさせる場面では、ぼかしを切っておく
+export const GlassBlur = React.createContext(true);
 const Glass: React.FC<{ size?: number; children: React.ReactNode; style?: React.CSSProperties }> = ({ size = 92, children, style }) => (
-  <div style={{ width: size, height: size, borderRadius: size / 2, background: 'rgba(255,255,255,0.24)', backdropFilter: 'blur(12px)', display: 'flex', alignItems: 'center', justifyContent: 'center', ...style }}>{children}</div>
+  <div style={{ width: size, height: size, borderRadius: size / 2, background: 'rgba(255,255,255,0.24)', backdropFilter: React.useContext(GlassBlur) ? 'blur(12px)' : undefined, display: 'flex', alignItems: 'center', justifyContent: 'center', ...style }}>{children}</div>
 );
 
 // iPhone の状態バー
@@ -122,7 +124,7 @@ export const RecordingScreen: React.FC<{
         <span style={{ width: 24, height: 24, borderRadius: 12, background: recording ? UI.red : 'rgba(255,255,255,0.6)', opacity: recording && !blink ? 0.3 : 1 }} />
         {timer}
       </div>
-      <div style={{ fontSize: 34, marginTop: 12, opacity: 0.9 }}>{recording ? c.running : c.ready}</div>
+      <div style={{ fontSize: 34, marginTop: 12, opacity: 0.9 + 0.1 * air, fontWeight: air ? 500 : undefined, textShadow: air ? `0 1px 5px rgba(20,26,34,${0.45 * air}), 0 2px 16px rgba(20,26,34,${0.6 * air})` : undefined }}>{recording ? c.running : c.ready}</div>
     </div>
     {/* 下：撮り方の切り替えと録画ボタン */}
     {!recording && (
