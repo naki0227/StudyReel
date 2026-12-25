@@ -11,8 +11,8 @@ def main(root, icon):
     f = ImageFont.truetype(f"{root}/font/ShipporiMincho-SemiBold.ttf", 400)
     b = d.textbbox((0, 0), "2027", font=f)
     d.text(((n - b[2] - b[0]) / 2, (n - b[3] - b[1]) / 2), "2027", font=f, fill="#2E3A46")
-    im.save("ui/tile2027.png")
-    Image.open(icon).convert("RGB").resize((n, n), Image.LANCZOS).save("ui/tileicon.png")
+    im.save("ui/tile/tile2027.png")
+    Image.open(icon).convert("RGB").resize((n, n), Image.LANCZOS).save("ui/tile/tileicon.png")
 
 
 main(*sys.argv[1:3])

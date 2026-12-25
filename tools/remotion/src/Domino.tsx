@@ -31,7 +31,7 @@ const pad4 = (n: number) => String(Math.round(n)).padStart(4, '0');
 const DraftContext = React.createContext<string | undefined>(undefined);
 const Frame: React.FC<{ dir: string; i: number; style?: React.CSSProperties }> = ({ dir, i, style }) => {
   const draft = React.useContext(DraftContext);
-  const at = draft && !dir.startsWith('rec') ? Math.floor(i / 2) * 2 : i;
+  const at = draft && !/^(rec|days)/.test(dir) ? Math.floor(i / 2) * 2 : i;
   return (
   <Img src={staticFile(`${draft ?? 'ad2'}/${dir}/${pad4(at)}.jpg`)} style={{ position: 'absolute', width: '100%', height: '100%', objectFit: 'cover', ...style }} />
   );
@@ -63,9 +63,7 @@ const Rec: React.FC<{ g: number; inset: number; lang: AdLang; uiOpacity?: number
     <div style={{ position: 'absolute', width: 1080, height: H, overflow: 'hidden', background: '#D8CDBF' }}>
       {img}
       <div style={{ position: 'absolute', left: 0, top: inset, width: 1080, height: H - inset * 2, opacity: uiOpacity }}>
-        <RecordingScreen height={H - inset * 2} recording={recording} timer={timerText(p)} press={press} morph={recording ? bounce(g, A.press, 12, 240) : 0} blink={Math.floor(g / 10) % 2 === 0}>
-          <div style={{ position: 'absolute', left: 0, top: -inset, width: 1080, height: H }}>{img}</div>
-        </RecordingScreen>
+        <RecordingScreen height={H - inset * 2} recording={recording} timer={timerText(p)} press={press} morph={recording ? bounce(g, A.press, 12, 240) : 0} blink={Math.floor(g / 10) % 2 === 0} bare />
       </div>
     </div>
   );
@@ -74,7 +72,7 @@ const Rec: React.FC<{ g: number; inset: number; lang: AdLang; uiOpacity?: number
 const VLOG_VIDEO = { x: 138, y: 400, w: 804, h: 1429 };
 const MONTH_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const hours = (min: number, lang: AdLang) => (lang === 'ja' ? `${min >= 60 ? `${Math.floor(min / 60)}時間` : ''}${min % 60 ? `${min % 60}分` : ''}` : `${min >= 60 ? `${Math.floor(min / 60)}h ` : ''}${min % 60 ? `${min % 60}m` : ''}`.trim());
-const VIDEO_SHADOW = '0 2px 14px rgba(30,38,48,0.55), 0 1px 3px rgba(30,38,48,0.35)';
+const VIDEO_SHADOW = '0 2px 18px rgba(30,38,48,0.62), 0 1px 4px rgba(30,38,48,0.50)';
 
 // 1本ずつの Vlog の左上（アプリの書き出しと同じ：日付と、教科 · 時間）
 const ClipLabel: React.FC<{ lang: AdLang }> = ({ lang }) => (
@@ -118,7 +116,7 @@ const TABS = { ja: ['今日', '今週', '先週', '今月', '先月', '今年'],
 const THUMB_DAYS = [3, 4, 5, 9, 16, 23];
 
 // 「Vlog・SNS用の動画」。f は本編のコマ
-const VlogSheet: React.FC<{ f: number; v: number; lang: AdLang }> = ({ f, v, lang }) => {
+const VlogSheet: React.FC<{ f: number; v: number; lang: AdLang; corner?: number }> = ({ f, v, lang, corner }) => {
   const c = useCopy();
   const bounce = useBounce();
   const making = f >= C.press + 3;
@@ -152,7 +150,7 @@ const VlogSheet: React.FC<{ f: number; v: number; lang: AdLang }> = ({ f, v, lan
         <div style={{ position: 'absolute', left: 54, right: 0, top: 530, height: 170, overflow: 'hidden', display: 'flex', gap: 22 }}>
           {THUMB_DAYS.map((d) => <div key={d} style={{ position: 'relative', flex: '0 0 auto', width: 264, height: 165, borderRadius: 22, overflow: 'hidden' }}><Frame dir={`days_${lang}`} i={d} style={{ objectPosition: '50% 52%' }} /></div>)}
         </div>
-        <div style={{ position: 'absolute', left: 54, right: 54, top: 750, height: 660, borderRadius: 40, background: 'white' }}>
+        <div style={{ position: 'absolute', left: 54, right: 54, top: 744, height: 700, borderRadius: 40, background: 'white' }}>
           <div style={{ ...label, top: 38 }}>{c.orientation}</div>
           <Seg items={c.orientations} y={88} />
           <div style={{ ...label, top: 206 }}>{c.length}</div>
@@ -160,7 +158,7 @@ const VlogSheet: React.FC<{ f: number; v: number; lang: AdLang }> = ({ f, v, lan
           <div style={{ ...label, top: 374 }}>{c.clipText}</div>
           <div style={{ position: 'absolute', left: 48, top: 424, display: 'flex', gap: 14 }}>{c.clipTextItems.map((t) => <Chip key={t} on>✓ {t}</Chip>)}</div>
           <div style={{ ...label, top: 530 }}>{c.bgm}</div>
-          <div style={{ position: 'absolute', left: 48, top: 574, display: 'flex', gap: 14 }}><Chip>{c.none}</Chip><Chip on>Morning</Chip></div>
+          <div style={{ position: 'absolute', left: 48, top: 580, display: 'flex', gap: 14 }}><Chip>{c.none}</Chip><Chip on>Morning</Chip></div>
         </div>
         {!making ? (
           <div style={{ position: 'absolute', left: 54, right: 54, top: 1480, height: 156, borderRadius: 999, background: UI.deep, color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: UI_JP, fontWeight: 700, fontSize: 52, transform: `scale(${1 - 0.05 * tap})` }}>{c.makeVlog}</div>
@@ -172,7 +170,7 @@ const VlogSheet: React.FC<{ f: number; v: number; lang: AdLang }> = ({ f, v, lan
         )}
       </>}
       {done && <>
-        <div style={{ position: 'absolute', left: VLOG_VIDEO.x, top: VLOG_VIDEO.y, width: VLOG_VIDEO.w, height: VLOG_VIDEO.h, borderRadius: 44 * (1 - easeIO(lin(f, C.full - 12, 11))), overflow: 'hidden', transform: `scale(${mix(0.9, 1, appear)})`, background: UI.ink }}>
+        <div style={{ position: 'absolute', left: VLOG_VIDEO.x, top: VLOG_VIDEO.y, width: VLOG_VIDEO.w, height: VLOG_VIDEO.h, borderRadius: 44 * (corner ?? 1 - easeIO(lin(f, C.full - 12, 11))), overflow: 'hidden', transform: `scale(${mix(0.9, 1, appear)})`, background: UI.ink }}>
           <div style={{ position: 'absolute', transform: `scale(${VLOG_VIDEO.w / 1080})`, transformOrigin: '0 0' }}><VlogFrame v={v} lang={lang} /></div>
         </div>
         <div style={{ position: 'absolute', left: 54, right: 54, top: 1862, height: 138, borderRadius: 999, background: UI.deep, color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 18, fontFamily: UI_JP, fontWeight: 700, fontSize: 46 }}>
@@ -204,7 +202,7 @@ export const DominoScreen: React.FC<{ part: 'a' | 'c' | 'e'; lang?: AdLang; draf
         {part === 'a' && <Rec g={n} inset={210 * easeIO(lin(n, A.full - 15, 14))} lang={lang} />}
         {part === 'c' && <VlogSheet f={f} v={f - C.result} lang={lang} />}
         {part === 'e' && <>
-          <VlogSheet f={C.end + 60} v={C.full + 1 - C.result + D_LEN + n} lang={lang} />
+          <VlogSheet f={C.end + 60} v={C.full + 1 - C.result + D_LEN + n} lang={lang} corner={easeIO(lin(n, 3, 9))} />
           {back > 0 && <div style={{ position: 'absolute', inset: 0, transform: `translateY(${(1 - back) * 2340}px)`, borderRadius: 60, overflow: 'hidden' }}><Rec g={0} inset={0} lang={lang} /></div>}
         </>}
       </AbsoluteFill>
@@ -214,8 +212,8 @@ export const DominoScreen: React.FC<{ part: 'a' | 'c' | 'e'; lang?: AdLang; draf
 
 // ---------------------------------------------------------------- ことば（ドミノのように立ち、前へ倒れて去る）
 
-const Words: React.FC<{ f: number; at: number; out: number; x: number; y: number; size: number; lang: AdLang; children: string; color?: string; stagger?: number; instant?: boolean; align?: 'left' | 'center'; shadow?: string; tracking?: number; keep?: number; from?: number }> =
-  ({ f, at, out, x, y, size, lang, children, color = UI.ink, stagger = 1.1, instant, align = 'left', shadow, tracking, keep = 0, from = 0 }) => {
+const Words: React.FC<{ f: number; at: number; out: number; x: number; y: number; size: number; lang: AdLang; children: string; color?: string; stagger?: number; instant?: boolean; align?: 'left' | 'center'; shadow?: string; tracking?: number; keep?: number; from?: number; quick?: boolean }> =
+  ({ f, at, out, x, y, size, lang, children, color = UI.ink, stagger = 1.1, instant, align = 'left', shadow, tracking, keep = 0, from = 0, quick }) => {
     const bounce = useBounce();
     if (f < at || (f > out + 16 && !keep)) return null;
     const ja = lang === 'ja';
@@ -225,7 +223,7 @@ const Words: React.FC<{ f: number; at: number; out: number; x: number; y: number
         <div style={{ display: 'flex', fontFamily: ja ? JAPANESE : LATIN, fontWeight: ja ? 900 : 400, fontSize: size, lineHeight: 1.12, color, letterSpacing: tracking ?? (ja ? -size * 0.02 : size * 0.005), transform: ja ? `scaleX(${JAPANESE_SQUEEZE})` : undefined, transformOrigin: align === 'center' ? '50% 0' : '0 0', textShadow: shadow }}>
           {chars.map((ch, i) => {
             const s = instant ? 1 : bounce(f, at + Math.max(0, i - from) * stagger, 13, 210, 0.6);
-            const fall = i < keep ? 0 : easeIn((f - out - (i - keep) * 0.5) / 7, 2);
+            const fall = i < keep ? 0 : easeIn((f - out - (i - keep) * (quick ? 0.25 : 0.5)) / (quick ? 6 : 7), 2);
             const rx = instant && fall === 0 ? 0 : mix(88, 0, s) - 90 * fall;
             return <span key={i} style={{ display: 'inline-block', transformOrigin: '50% 88%', transform: `rotateX(${rx}deg)`, opacity: i < from ? 0 : clamp01(Math.min(s * 4, (1 - fall) * 3)), marginRight: ja && (ch === '、' || ch === '。') ? -size * 0.42 : 0 }}>{ch}</span>;
           })}
@@ -246,8 +244,8 @@ const T = {
 };
 
 const HOOK = { x: 84, y: 236 };
-const SIZE = { ja: [122, 178], en: [150, 190] } as const;   // 2行のことば：上は小さく、下は大きく
-const lineY = (i: number, lang: AdLang) => HOOK.y + i * (lang === 'ja' ? 140 : 168);
+const SIZE = { ja: [122, 162], en: [150, 186] } as const;   // 2行のことば：上は小さく、下は大きく
+const lineY = (i: number, lang: AdLang) => HOOK.y + i * (lang === 'ja' ? 138 : 168);
 
 const SearchCard: React.FC<{ f: number; lang: AdLang }> = ({ f, lang }) => {
   const bounce = useBounce();
@@ -286,27 +284,27 @@ export const DominoAd: React.FC<{ lang?: AdLang; clean?: boolean; draft?: string
   const t = T[lang];
   const ja = lang === 'ja';
   const c = g - C0, d = g - D0, e = g - E0;
-  const inA = g < A.end + 4, inB = g >= A.end && g < C0 + 5, inC = g >= C0 && g < D0 + 3, inD = g >= D0 && g < E0 + 3, inE = g >= E0;
+  const inA = g < A.end + 4, inB = g >= A.end && g < C0 + 5, inC = g >= C0 - 7 && g < D0 + 3, inD = g >= D0 && g < E0 + 3, inE = g >= E0;
 
   // 録画：飛び込んだ勢いのまま少し寄って落ち着き、止めたら画面の部品だけが消える
   const b = g - A.end;
-  const settle = 1 - easeOut(b / 26, 3);
-  const grow = 1 + 0.035 * easeIO(b / B_LEN, 1.6);
+  const settle = easeOut(b / 24, 3);
   const ui = 1 - lin(g, STOP + 6, 8);
   const label = easeOut(lin(g, STOP + 9, 10), 2);
-  // 縦 2340 の画面いっぱいの映像 → 9:16 の映像ちょうど
-  const cover = mix(2340 / 1920, 1, easeOut(lin(b, 0, 46), 3));
+  // 縦 2340 の画面いっぱいの映像（くぐった勢いで、もう少しだけ寄る）→ ゆっくり引いて、9:16 の映像ちょうど
+  const cover = mix((2340 / 1920) * (1 + 0.03 * settle), 1, easeIO(lin(b, 10, STOP - A.end - 4), 1.7));
   return (
     <DraftContext.Provider value={draft}><AbsoluteFill style={{ background: UI.paper, overflow: 'hidden' }}>
-      {inC && <Frame dir={`c_${lang}`} i={Math.min(c, C.full)} />}
+      {inC && <Frame dir={`c_${lang}`} i={Math.max(0, Math.min(c, C.full))} />}
       {inA && <Frame dir={`a_${lang}`} i={Math.min(g, A.end - 1)} />}
       {inB && (
-        <AbsoluteFill style={{ opacity: Math.min(lin(b, -1, 4), 1 - lin(g, C0, 4)) }}>
-          <div style={{ position: 'absolute', inset: 0, transform: `scale(${mix(grow, 1, easeIO(lin(g, STOP + 4, 16)))})` }}>
+        // 札の角丸が先に現れて、全画面の映像が「札の面」だったと分かる → 3D の札へ
+        <AbsoluteFill style={{ opacity: Math.min(lin(b, -1, 2), 1 - lin(g, C0, 2)), overflow: 'hidden', borderRadius: 100 * easeIO(lin(g, C0 - 7, 7)) }}>
+          <div style={{ position: 'absolute', inset: 0 }}>
             <div style={{ position: 'absolute', inset: 0, transform: `scale(${cover})` }}><Frame dir={`rec_${lang}`} i={Math.min(REC_LAST, g - A.press)} /></div>
           </div>
           <AdLangContext.Provider value={lang}>
-            <div style={{ position: 'absolute', left: 0, top: 0, width: 1080, height: 1920, opacity: ui, transform: `scale(${1 + 0.02 * settle})` }}>
+            <div style={{ position: 'absolute', left: 0, top: 0, width: 1080, height: 1920, opacity: ui, transform: `scale(${1 + 0.015 * settle})` }}>
               <RecOverlay g={g} lang={lang} />
             </div>
           </AdLangContext.Provider>
@@ -318,10 +316,10 @@ export const DominoAd: React.FC<{ lang?: AdLang; clean?: boolean; draft?: string
 
       {!clean && <>
         {/* 冒頭：ぶつかった衝撃で、言葉も奥へ倒れる */}
-        {t.hook.map((w, i) => <Words key={w} f={g} at={0} out={A.stop + i} x={HOOK.x} y={lineY(i, lang)} size={SIZE[lang][i]} lang={lang} instant>{w}</Words>)}
-        <Words f={g} at={A.stop + 4} out={A.slip - 3} x={HOOK.x} y={HOOK.y} size={ja ? 236 : 200} lang={lang} stagger={0.6}>{t.day3}</Words>
+        {t.hook.map((w, i) => <Words key={w} f={g} at={0} out={A.stop - 2 + i} x={HOOK.x} y={lineY(i, lang)} size={SIZE[lang][i]} lang={lang} instant quick>{w}</Words>)}
+        <Words f={g} at={A.stop + 5} out={A.slip - 2} x={HOOK.x} y={HOOK.y} size={ja ? 214 : 170} lang={lang} stagger={0.6}>{t.day3}</Words>
         {/* 録画 */}
-        {t.lapse.map((w, i) => <Words key={w} f={g} at={A.end + 10 + i * 8} out={STOP - 6 + i * 2} x={84} y={560 + i * (ja ? 156 : 186)} size={ja ? (i ? 146 : 146) : 178} lang={lang} shadow="0 0 44px rgba(255,248,238,0.85), 0 0 12px rgba(255,248,238,0.6)">{w}</Words>)}
+        {t.lapse.map((w, i) => <Words key={w} f={g} at={A.end + 10 + i * 8} out={STOP - 6 + i * 2} x={84} y={502 + i * (ja ? 150 : 172)} size={ja ? 140 : 164} lang={lang} shadow="0 0 44px rgba(255,248,238,0.85), 0 0 12px rgba(255,248,238,0.6)">{w}</Words>)}
         {/* 4日目 */}
         <Words f={c} at={C.hit5 - 1} out={C.hit5 + 46} x={HOOK.x} y={HOOK.y - 20} size={ja ? 264 : 330} lang={lang} stagger={0.8}>{t.day4}</Words>
         {/* 渦 */}

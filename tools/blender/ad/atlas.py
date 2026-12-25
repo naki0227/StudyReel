@@ -19,7 +19,7 @@ def label(im, i, white, scale=1.0, shade=True):
     if white and shade:
         g = Image.new("L", (1, H), 0)
         for y in range(H):
-            a = max(0, 1 - y / (H * 0.36)) * 105 + max(0, (y - H * 0.80) / (H * 0.2)) * 60
+            a = max(0, 1 - y / (H * 0.40)) * 92
             g.putpixel((0, y), int(a))
         im.paste(Image.new("RGB", (W, H), (30, 38, 48)), (0, 0), g.resize((W, H)))
     d = ImageDraw.Draw(im)

@@ -102,10 +102,10 @@ export const RecordingScreen: React.FC<{
 }> = ({ width = 1080, height, recording, timer, press = 0, morph = 0, blink = true, bare = false, children }) => {
   const c = useCopy();
   return (
-  <div style={{ position: 'relative', width, height, overflow: 'hidden', background: bare ? undefined : '#1E2630', fontFamily: UI_JP }}>
+  <div style={{ position: 'relative', width, height, overflow: bare ? 'visible' : 'hidden', background: bare ? undefined : '#1E2630', fontFamily: UI_JP }}>
     {children}
-    <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 520, background: 'linear-gradient(rgba(20,26,34,0.35), rgba(20,26,34,0))' }} />
-    <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 620, background: 'linear-gradient(rgba(20,26,34,0), rgba(20,26,34,0.35))' }} />
+    <div style={{ position: 'absolute', left: 0, right: 0, top: -260, height: 780, background: 'linear-gradient(rgba(20,26,34,0.35), rgba(20,26,34,0.35) 33%, rgba(20,26,34,0))' }} />
+    <div style={{ position: 'absolute', left: 0, right: 0, bottom: -260, height: 880, background: 'linear-gradient(rgba(20,26,34,0), rgba(20,26,34,0.35) 70%, rgba(20,26,34,0.35))' }} />
     <StatusBar />
     {/* 左上のボタン */}
     <div style={{ position: 'absolute', left: 60, top: 170, display: 'flex', gap: 22 }}>
@@ -126,7 +126,7 @@ export const RecordingScreen: React.FC<{
     {!recording && (
       <div style={{ position: 'absolute', left: 0, right: 0, bottom: 380, display: 'flex', justifyContent: 'center', gap: 18 }}>
         {c.modes.map((label, i) => (
-          <div key={label} style={{ padding: '18px 34px', borderRadius: 999, fontSize: 34, fontWeight: 500, background: i === 0 ? 'white' : 'rgba(255,255,255,0.22)', color: i === 0 ? UI.ink : 'white' }}>{label}</div>
+          <div key={label} style={{ padding: '18px 34px', borderRadius: 999, fontSize: 34, fontWeight: 500, background: i === 0 ? 'white' : 'rgba(255,255,255,0.22)', color: i === 0 ? UI.ink : 'white', display: 'flex', alignItems: 'center', gap: 10 }}>{label}{i === 1 && <span style={{ fontFamily: UI_SANS, fontWeight: 800, fontSize: 20, letterSpacing: 1, padding: '3px 9px', borderRadius: 8, background: 'rgba(255,255,255,0.28)' }}>PRO</span>}</div>
         ))}
       </div>
     )}

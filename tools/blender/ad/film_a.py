@@ -55,7 +55,7 @@ def build(lang):
         loc = HERO_LOC.lerp(near, k)
         tgt = HERO_TGT.lerp(btn.lerp(mid, 0.90) + Vector((-0.006, 0, 0.0)), k)
         foc = lerp(HERO_FOC, (near - btn).length - 0.006, k)
-        w = ease_io((g - T["stop"] - 6) / (T["press"] - T["stop"]), 2.0)
+        w = ease_io((g - T["stop"] - 11) / (T["press"] - T["stop"] - 3), 2.0)
         close = btn + Vector((0.074, -0.215, 0.088))
         loc, tgt = loc.lerp(close, w), tgt.lerp(btn.lerp(mid, 0.42), w)
         foc = lerp(foc, (close - btn).length, w)

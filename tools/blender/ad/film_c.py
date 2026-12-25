@@ -232,6 +232,10 @@ def build(lang):
         for f, v in ((h0 - lead, 0.0), (h0 + lead + 1, 1.0)) if k > 3 else ((0, 1.0),):
             fo["rv"] = v
             fo.keyframe_insert('["rv"]', frame=f)
+        if k == 3:  # 全画面の映像と同じ明るさ → 朝の光の中の札
+            for f, v in ((0, 0.58), (3, 0.58), (24, 0.06)):
+                fo["ex"] = v
+                fo.keyframe_insert('["ex"]', frame=f)
         p0 = h0 + 14 if k > 12 else h0 + 22 if k > 3 else 72
         if k > LAST - 5:  # 最後の数枚は、日付が読めるように染めない
             continue
@@ -394,7 +398,7 @@ def cam(pts, front):
         # A：札の面から引く
         k = clamp((g - T["pull"]) / 28)
         k = ease_out(k, 3.0) * ease_io(clamp(k * 5), 1.6)
-        A_loc = mid - fw * lerp(d0, 0.150, k) + Vector((0, 0, lerp(0, 0.036, k))) + Vector((-fw.y, fw.x, 0)) * lerp(0, 0.020, k)
+        A_loc = mid - fw * lerp(d0, 0.124, k) + Vector((0, 0, lerp(0, 0.032, k))) + Vector((-fw.y, fw.x, 0)) * lerp(0, 0.020, k)
         A_tgt = mid + fw * lerp(0.0, 0.030, k) + Vector((0, 0, lerp(0, -0.004, k)))
         A_f = lerp(d0, (A_loc - mid).length, 1)
         # B：波の後ろを追う

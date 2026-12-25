@@ -72,7 +72,27 @@ def face_mat(name, photo, blank):
     nt.links.new(attr("pt").outputs["Fac"], mx2.inputs[0])
     nt.links.new(mx.outputs[0], mx2.inputs[1])
     nt.links.new(info.outputs["Color"], mx2.inputs[2])
-    nt.links.new(mx2.outputs[0], p.inputs["Base Color"])
+
+    # 絵は、映像らしく少しだけ自分で光る（日かげでもくすまない）。ex はさらに足す分（4日目の札は、全画面の映像と同じ明るさから始まる）
+    def math_node(op, x, y):
+        n = nt.nodes.new("ShaderNodeMath")
+        n.operation = op
+        n.use_clamp = True
+        for k, v in enumerate((x, y)):
+            if isinstance(v, (int, float)):
+                n.inputs[k].default_value = v
+            else:
+                nt.links.new(v, n.inputs[k])
+        return n.outputs[0]
+    e = math_node("MULTIPLY", math_node("MULTIPLY", attr("rv").outputs["Fac"], 0.42), math_node("SUBTRACT", 1.0, attr("pt").outputs["Fac"]))
+    e = math_node("ADD", e, attr("ex").outputs["Fac"])
+    dark = nt.nodes.new("ShaderNodeMixRGB")
+    nt.links.new(e, dark.inputs[0])
+    nt.links.new(mx2.outputs[0], dark.inputs[1])
+    dark.inputs[2].default_value = (0, 0, 0, 1)
+    nt.links.new(dark.outputs[0], p.inputs["Base Color"])
+    nt.links.new(mx2.outputs[0], p.inputs["Emission Color"])
+    nt.links.new(e, p.inputs["Emission Strength"])
     return m
 
 
