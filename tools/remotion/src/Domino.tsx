@@ -324,7 +324,7 @@ export const DominoAd: React.FC<{ lang?: AdLang; clean?: boolean; draft?: string
       {!clean && <>
         {/* 冒頭：ぶつかった衝撃で、言葉も奥へ倒れる */}
         {t.hook.map((w, i) => <Words key={w} f={g} at={0} out={A.stop - 2 + i} x={HOOK.x} y={lineY(i, lang)} size={SIZE[lang][i]} lang={lang} instant quick>{w}</Words>)}
-        <Words f={g} at={A.stop + 5} out={A.slip - 2} x={HOOK.x} y={HOOK.y} size={ja ? 158 : 190} lang={lang} stagger={0.6}>{t.day3}</Words>
+        <Words f={g} at={A.stop + 4} out={A.slip - 4} x={HOOK.x} y={HOOK.y - (ja ? 6 : 20)} size={ja ? 140 : 176} lang={lang} stagger={0.5} quick>{t.day3}</Words>
         {/* 録画 */}
         {t.lapse.map((w, i) => <Words key={w} f={g} at={A.end + 10 + i * 8} out={STOP - 6 + i * 2} x={84} y={502 + i * (ja ? 156 : 164)} size={ja ? 120 : 176} lang={lang} shadow="0 0 40px rgba(255,255,255,0.95), 0 0 14px rgba(255,255,255,0.75)">{w}</Words>)}
         {/* 4日目 */}
@@ -333,7 +333,7 @@ export const DominoAd: React.FC<{ lang?: AdLang; clean?: boolean; draft?: string
         <Words f={c} at={C.top - 12} out={C.slow - 10} x={0} align="center" y={232} size={ja ? 112 : 122} lang={lang} stagger={0.9}>{t.reel}</Words>
         <ReelCount c={c} lang={lang} />
         {/* 引き → 最後 */}
-        {t.free.map((w, i) => <Words key={w} f={e} at={4 + i * 5} out={E.turn - 1 + i} x={HOOK.x} y={lineY(i, lang)} size={i ? (ja ? 176 : 210) : SIZE[lang][0]} lang={lang} stagger={0.6}>{w}</Words>)}
+        {t.free.map((w, i) => <Words key={w} f={e} at={11 + i * 5} out={E.turn - 1 + i} x={HOOK.x} y={lineY(i, lang)} size={i ? (ja ? 176 : 210) : SIZE[lang][0]} lang={lang} stagger={0.6}>{w}</Words>)}
         {t.end.map((w, i) => <Words key={w} f={e} at={E.turn + 5 + i * 4} out={E.back - 6 + i} x={HOOK.x} y={lineY(i, lang)} size={i ? (ja ? 118 : 150) : SIZE[lang][0]} lang={lang} stagger={0.7} keep={i ? 0 : t.keep} quick>{w}</Words>)}
         <SearchCard f={e} lang={lang} />
         {/* くり返しの継ぎ目：「今年」だけを残して、残りの字が入れ替わる → 0コマ目 */}

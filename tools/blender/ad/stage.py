@@ -67,14 +67,15 @@ def decal(name, path, back):
         m.node_tree.links.new(m.node_tree.nodes["img"].outputs["Color"], p.inputs["Emission Color"])
         p.inputs["Emission Strength"].default_value = 0.30
     me = bpy.data.meshes.new(name)
-    pts = rounded_outline(TILE, TILE, 0.0148, 12)
+    k = 1 if back else 0.86                                      # アイコンは白い札の中に、そろった余白で収める
+    pts = rounded_outline(TILE * k, TILE * k, 0.0152 * k, 16)
     x = -TILE_T - 0.00008 if back else 0.00008
     s = -1 if back else 1
     me.from_pydata([(x, s * px, py + TILE / 2) for px, py in pts], [], [tuple(range(len(pts)))])
     uv = me.uv_layers.new(name="UVMap")
     for lo in me.loops:
         px, py = pts[lo.vertex_index]
-        uv.data[lo.index].uv = (px / TILE + 0.5, py / TILE + 0.5)
+        uv.data[lo.index].uv = (px / (TILE * k) + 0.5, py / (TILE * k) + 0.5)
     me.update()
     if (me.polygons[0].normal.x > 0) == back:
         me.flip_normals()
