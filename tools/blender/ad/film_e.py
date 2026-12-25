@@ -6,8 +6,9 @@ from film_c import VIDEO
 
 T = dict(pull=2, land=40, up=19, turn=51, back=156, tip=165, end=174)
 # ことばと検索窓が入るあいだの、アイコンの札に寄った構え
-LAND_LOC = Vector((0.108, -0.408, 0.106))
-LAND_TGT = Vector((-0.016, -0.134, 0.030))
+LAND_LOC = Vector((0.176, -0.375, 0.106))
+LAND_TGT = Vector((-0.002, -0.128, 0.030))
+FACE = math.radians(9)     # アイコンの面は、カメラのほうを向いて止まる
 
 
 def turn_at(f):
@@ -16,7 +17,7 @@ def turn_at(f):
         return 0.0 if t <= 0 else 1 - math.exp(-7.0 * t) * math.cos(8.2 * t)
     a = spin((f - T["turn"]) / 22)
     b = ease_io((f - T["back"]) / 9, 1.8)
-    return math.pi * (a + b)
+    return (math.pi + FACE) * a + (math.pi - FACE) * b
 
 
 def stand_up(f, i):

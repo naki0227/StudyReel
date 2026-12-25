@@ -62,6 +62,10 @@ def tile_mesh(material):
 def decal(name, path, back):
     """札の面に貼る絵。back=True は後ろの面（手前のカメラから見える側）"""
     m = image_mat(name, path, emission=0.0, rough=0.35)
+    if not back:  # アイコンは、日かげの向きでもくすませない
+        p = lib._principled(m)
+        m.node_tree.links.new(m.node_tree.nodes["img"].outputs["Color"], p.inputs["Emission Color"])
+        p.inputs["Emission Strength"].default_value = 0.30
     me = bpy.data.meshes.new(name)
     pts = rounded_outline(TILE, TILE, 0.0148, 12)
     x = -TILE_T - 0.00008 if back else 0.00008

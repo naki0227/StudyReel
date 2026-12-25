@@ -332,7 +332,9 @@ def props():
 def sun_dir(f):
     """日の来る向き。追うカメラの斜め後ろから低く差し、追うあいだにゆっくり回る"""
     t = clamp(f / T["end"])
-    az, el = math.radians(lerp(357, 328, ease_io(t, 1.3))), math.radians(lerp(30, 41, t))
+    a = lerp(357, 312, ease_io((f - 30) / (T["rise"] - 28), 1.4))   # 列が曲がるのに合わせて回り、札の面はいつも日なた
+    a = lerp(a, 298, ease_io((f - T["rise"]) / (T["end"] - T["rise"]), 1.3))
+    az, el = math.radians(a), math.radians(lerp(30, 41, t))
     return Vector((math.cos(az) * math.cos(el), math.sin(az) * math.cos(el), math.sin(el)))
 
 
@@ -417,13 +419,14 @@ def cam(pts, front):
         foc = lerp((loc - mid).length, (path_at(pts, min(fr, fo + 4))[0] + Vector((0, 0, 0.03)) - loc).length, w)
         # C：真上へ。速く動き出して、ゆっくり止まる。いつも渦を見ている
         drift = (g - T["top"]) / 60
-        C_loc = Vector((0, -0.26 + 0.02 * drift, 1.50 - 0.03 * drift))
-        C_q = look(C_loc, Vector((0, 0.015, 0)), Vector((0, 1, 0)))
+        C_loc = Vector((0, -0.26 + 0.03 * drift, 1.54 - 0.11 * drift))
+        roll = math.radians(lerp(9, -7, ease_io((g - T["rise"]) / (T["slow"] - T["rise"]), 1.4)))   # 見ているあいだも、ゆっくり回る
+        north = Vector((math.sin(roll), math.cos(roll), 0))
         if g > T["rise"]:
             r = (g - T["rise"]) / (T["top"] + 22 - T["rise"])
             r = ease_out(r, 3.2) * ease_io(clamp(r * 6), 1.5)
             aim_k = ease_io(clamp((g - T["rise"]) / 26), 1.6)
-            up = Vector((0, 0, 1)).lerp(Vector((0, 1, 0)), ease_io(clamp((g - T["rise"]) / 34), 1.5))
+            up = Vector((0, 0, 1)).lerp(north, ease_io(clamp((g - T["rise"]) / 34), 1.5))
             tgt2 = tgt.lerp(Vector((0, 0.015, 0)), aim_k)
             loc = loc.lerp(C_loc, r)
             q = look(loc, tgt2, up)

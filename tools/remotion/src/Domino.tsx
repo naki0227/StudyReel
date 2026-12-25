@@ -269,8 +269,8 @@ const SearchCard: React.FC<{ f: number; lang: AdLang }> = ({ f, lang }) => {
           <span style={{ display: 'inline-block', width: 5, height: 62, marginLeft: 6, verticalAlign: '-10px', background: UI.deep, opacity: typed && Math.floor(f / 13) % 2 ? 0 : 1 }} />
         </div>
       </div>
-      <div style={{ marginTop: 30, textAlign: 'center', fontFamily: lang === 'ja' ? UI_JP : UI_SANS, fontWeight: 700, fontSize: 56, color: UI.ink, opacity: store, transform: `translateY(${(1 - store) * 26}px)` }}>{T[lang].store}</div>
-      <div style={{ marginTop: 10, textAlign: 'center', fontFamily: UI_JP, fontWeight: 500, fontSize: 27, color: 'rgba(46,58,70,0.62)', opacity: store }}>{T[lang].note}</div>
+      <div style={{ marginTop: 30, textAlign: 'center', fontFamily: lang === 'ja' ? UI_JP : UI_SANS, fontWeight: 700, fontSize: 64, color: UI.ink, opacity: store, transform: `translateY(${(1 - store) * 26}px)` }}>{T[lang].store}</div>
+      <div style={{ marginTop: 10, textAlign: 'center', fontFamily: UI_JP, fontWeight: 500, fontSize: 28, color: 'rgba(46,58,70,0.66)', opacity: store }}>{T[lang].note}</div>
     </div>
   );
 };
@@ -326,11 +326,11 @@ export const DominoAd: React.FC<{ lang?: AdLang; clean?: boolean; draft?: string
         <Words f={c} at={C.top - 12} out={C.slow - 10} x={0} align="center" y={232} size={ja ? 126 : 128} lang={lang} stagger={0.9}>{t.reel}</Words>
         <ReelCount c={c} lang={lang} />
         {/* 引き → 最後 */}
-        {t.free.map((w, i) => <Words key={w} f={e} at={2 + i * 6} out={E.turn - 1 + i} x={HOOK.x} y={lineY(i, lang)} size={i ? (ja ? 200 : 230) : (ja ? 122 : 150)} lang={lang} stagger={0.6}>{w}</Words>)}
-        {t.end.map((w, i) => <Words key={w} f={e} at={E.turn + 5 + i * 4} out={E.back - 2 + i} x={HOOK.x} y={lineY(i, lang)} size={i ? (ja ? 166 : 190) : SIZE[lang][0]} lang={lang} stagger={0.7} keep={i ? 0 : t.keep}>{w}</Words>)}
+        {t.free.map((w, i) => <Words key={w} f={e} at={4 + i * 5} out={E.turn - 1 + i} x={HOOK.x} y={lineY(i, lang)} size={i ? (ja ? 200 : 230) : (ja ? 122 : 150)} lang={lang} stagger={0.6}>{w}</Words>)}
+        {t.end.map((w, i) => <Words key={w} f={e} at={E.turn + 5 + i * 4} out={E.back - 6 + i} x={HOOK.x} y={lineY(i, lang)} size={i ? (ja ? 142 : 172) : SIZE[lang][0]} lang={lang} stagger={0.7} keep={i ? 0 : t.keep} quick>{w}</Words>)}
         <SearchCard f={e} lang={lang} />
         {/* くり返しの継ぎ目：「今年」だけを残して、残りの字が入れ替わる → 0コマ目 */}
-        {t.hook.map((w, i) => <Words key={w} f={e} at={E.back + 1 + i * 2} out={9999} x={HOOK.x} y={lineY(i, lang)} size={SIZE[lang][i]} lang={lang} stagger={0.5} from={i ? 0 : t.keep}>{w}</Words>)}
+        {t.hook.map((w, i) => <Words key={w} f={e} at={E.back + 2 + i * 2} out={9999} x={HOOK.x} y={lineY(i, lang)} size={SIZE[lang][i]} lang={lang} stagger={0.5} from={i ? 0 : t.keep}>{w}</Words>)}
       </>}
     </AbsoluteFill></DraftContext.Provider>
   );
