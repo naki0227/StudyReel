@@ -1,4 +1,5 @@
-"""「4日目のドミノ」の音。曲も効果音も numpy で一から作る（サンプルや他人の録音は使わない）。
+"""「4日目のドミノ」の音。曲と楽器は numpy で一から作る。札が当たる音と鉛筆だけは、本物の録音を薄く重ねる
+（Freesound の CC0。出典は cc0/CREDITS.md）。合成だけだと、きれいすぎて作り物に聞こえるため。
 
 仕掛け：冒頭の札は ド・レ・ミ と倒れて止まり、次のファが来ない。4日目の札が倒れた瞬間に初めてファが鳴り、
 それが主音（ヘ長調・120 BPM＝15 コマで1拍）になって曲が始まる。時刻は domino-data.json（3D と同じ数字）から読む。
@@ -63,6 +64,28 @@ def band(length, lo, hi):
     w = 1 / (1 + (lo / np.maximum(f, 1)) ** 6) / (1 + (f / hi) ** 6)
     x = np.fft.irfft(s * w, len(n))
     return x / (np.std(x) + 1e-9)
+
+
+# ---------------------------------------------------------------- 本物の録音（CC0）
+
+def load(name):
+    with wave.open(os.path.join(HERE, "cc0", name)) as w:
+        return np.frombuffer(w.readframes(w.getnframes()), "<i2") / 32768
+
+
+CLACKS = load("clack.wav").reshape(-1, int(0.12 * SR))       # ドミノが当たる音 18 打。暗い順
+
+
+def clack(i, size=1.0):
+    """i 打目。毎回ちがう録音を、少しだけ高さを変えて使う。size が大きいほど低く重い"""
+    y = CLACKS[(i * 7) % len(CLACKS)]
+    q = 1 / size * (1 + 0.05 * math.sin(i * 2.399))
+    return np.interp(np.arange(0, len(y) - 1, q), np.arange(len(y)), y)
+
+
+def pencil(length):
+    y = load("pencil.wav")[:int(length * SR)]
+    return y * np.minimum(np.arange(len(y)) / (0.12 * SR), 1) * np.clip((len(y) - np.arange(len(y))) / (0.12 * SR), 0, 1)
 
 
 # ---------------------------------------------------------------- 楽器
@@ -204,12 +227,14 @@ def scratch(length):
 
 # ---------------------------------------------------------------- 冒頭
 DO, RE, MI, FA = 72, 74, 76, 77
-for fr, m, p in ((A["h1"], DO, -0.25), (A["h2"], RE, -0.1), (A["h3"], MI, 0.05)):
-    put(wood(1.15), fr, 0.55, p, 0.35)
+for j, (fr, m, p) in enumerate(((A["h1"], DO, -0.25), (A["h2"], RE, -0.1), (A["h3"], MI, 0.05))):
+    put(wood(1.15), fr, 0.36, p, 0.35)
+    put(clack(j, 1.35), fr, 0.34, p, 0.35)
     put(marimba(m), fr, 0.42, p, 0.5)
     put(marimba(m - 12), fr, 0.25, p, 0.4)
 put(glass(), A["stop"], 0.62, 0.12, 0.6)
-put(wood(1.4), A["stop"], 0.35, 0.12, 0.3)
+put(wood(1.4), A["stop"], 0.26, 0.12, 0.3)
+put(clack(5, 1.6), A["stop"], 0.26, 0.12, 0.3)
 put(tick(900, 0.012), A["stop"] + 9, 0.05, 0.1, 0.4)
 put(tick(760, 0.014), A["stop"] + 14, 0.045, 0.1, 0.4)
 x = tt(0.2)
@@ -220,7 +245,8 @@ put(whoosh(0.95, 260, 3400, 0.74), A["press"] - 1, 0.26, 0, 0.35)
 
 # ---------------------------------------------------------------- 録画：鉛筆と時計が、だんだん速く
 rec = A["press"]
-put(scratch((86 - 14) / FPS), rec + 14, 1.0, 0.15, 0.12)
+put(scratch((86 - 14) / FPS), rec + 14, 0.45, 0.15, 0.12)
+put(pencil((86 - 14) / FPS), rec + 14, 0.24, 0.15, 0.12)
 f = rec + 12.0
 step = 11.0
 k = 0
@@ -253,7 +279,8 @@ for c, fr in sorted(times.items()):
     per_s = FPS / max(rate, 0.05)
     v = min(1.0, (9 / per_s) ** 0.62)
     pan = 0.75 * math.sin(c * 0.0873) * min(1, per_s / 30)
-    put(woods[c % 4], C0 + fr, 0.50 * v, pan, 0.25)
+    put(woods[c % 4], C0 + fr, 0.30 * v, pan, 0.25)
+    put(clack(c, 1.25 - 0.2 * min(1, per_s / 60)), C0 + fr, 0.34 * v, pan, 0.25)
     if (c - 0) in rest and c < 60:
         continue
     step = min(17, (c - 4) if c < 14 else 10 + int((c - 14) / 46))
@@ -323,12 +350,14 @@ put(whoosh(1.5, 300, 2600, 0.42), C0 + C["rise"] - 12, 0.26, 0, 0.5)
 # 最後の3枚：ド・レ・ミ…（冒頭と同じ）。ためて、ファと一緒に「Vlogを作る」
 s = C["slow"]
 for fr, m in ((s + 12, DO), (s + 24, RE), (s + 29, MI)):
-    put(wood(1.1), C0 + fr, 0.55, -0.15, 0.4)
+    put(wood(1.1), C0 + fr, 0.36, -0.15, 0.4)
+    put(clack(fr, 1.2), C0 + fr, 0.36, -0.15, 0.4)
     put(marimba(m), C0 + fr, 0.55, -0.1, 0.6)
 p = C0 + C["press"]
-put(wood(1.3), p, 0.55, 0, 0.3)
-put(blip(77), p, 0.8, 0, 0.4)
-put(marimba(FA, 1.6), p, 0.62, 0, 0.6)
+put(wood(1.3), p, 0.34, 0, 0.3)
+put(clack(4, 1.4), p, 0.28, 0, 0.3)
+put(blip(77), p, 0.56, 0, 0.4)
+put(marimba(FA, 1.6), p, 0.48, 0, 0.6)
 put(marimba(FA - 12, 1.6), p, 0.30, 0, 0.5)
 # 1年が渦を伝って流れこむ：駆け上がる音
 n = 44
@@ -351,7 +380,8 @@ for i, v in enumerate(D["vlog"]):
 put(whoosh(1.2, 2200, 320, 0.25), E0 - 2, 0.17, 0, 0.5)
 for k, m in enumerate((DO, RE, MI)):
     fr = E0 + E["up"] + 3 + 7.5 * k
-    put(wood(1.0), fr, 0.30, 0.1 - 0.12 * k, 0.4)
+    put(wood(1.0), fr, 0.20, 0.1 - 0.12 * k, 0.4)
+    put(clack(k + 9, 1.3), fr, 0.18, 0.1 - 0.12 * k, 0.4)
     put(marimba(m, 1.2), fr, 0.30, 0.1 - 0.12 * k, 0.6)
     put(piano(m, 1.6, 0.3), fr, 0.16, 0.0, 0.5)
 t0 = E0 + E["turn"]

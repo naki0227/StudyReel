@@ -99,14 +99,15 @@ export const RecordingScreen: React.FC<{
   morph?: number;
   blink?: boolean;
   bare?: boolean;   // 映像を別に描くとき：背景を透明にする
+  air?: number;     // 0〜1。ボタンより下の影を抜いて、明るくする（広告だけ）
   children?: React.ReactNode;
-}> = ({ width = 1080, height, recording, timer, press = 0, ripple = 0, morph = 0, blink = true, bare = false, children }) => {
+}> = ({ width = 1080, height, recording, timer, press = 0, ripple = 0, morph = 0, blink = true, bare = false, air = 0, children }) => {
   const c = useCopy();
   return (
   <div style={{ position: 'relative', width, height, overflow: bare ? 'visible' : 'hidden', background: bare ? undefined : '#1E2630', fontFamily: UI_JP }}>
     {children}
     <div style={{ position: 'absolute', left: 0, right: 0, top: -260, height: 780, background: 'linear-gradient(rgba(20,26,34,0.35), rgba(20,26,34,0.35) 33%, rgba(20,26,34,0))' }} />
-    <div style={{ position: 'absolute', left: 0, right: 0, bottom: -760, height: 1380, background: 'linear-gradient(rgba(20,26,34,0), rgba(20,26,34,0.35) 44.6%, rgba(20,26,34,0.35))' }} />
+    <div style={{ position: 'absolute', left: 0, right: 0, bottom: -760, height: 1380, background: `linear-gradient(rgba(20,26,34,0), rgba(20,26,34,${0.35 - 0.05 * air}) ${44.6 - 12 * air}%, rgba(20,26,34,${0.35 - 0.31 * air}) ${100 - 28 * air}%, rgba(20,26,34,${0.35 - 0.35 * air}))` }} />
     <StatusBar />
     {/* 左上のボタン */}
     <div style={{ position: 'absolute', left: 60, top: 170, display: 'flex', gap: 22 }}>

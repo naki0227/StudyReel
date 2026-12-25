@@ -374,7 +374,7 @@ const RecOverlay: React.FC<{ g: number; lang: AdLang }> = ({ g }) => {
   const press = g >= STOP - 2 ? bounce(g, STOP - 2, 20, 500) * (1 - bounce(g, STOP + 3, 9, 260)) : 0;
   return (
     <div style={{ position: 'absolute', inset: 0 }}>
-      <RecordingScreen height={2340 - 210 * (1 + UNDER)} recording timer={timerText(g - A.press)} press={press} morph={1} blink={Math.floor(g / 10) % 2 === 0} bare />
+      <RecordingScreen height={2340 - 210 * (1 + UNDER)} recording timer={timerText(g - A.press)} press={press} morph={1} blink={Math.floor(g / 10) % 2 === 0} bare air={easeIO(lin(g, A.full + 1, 22))} />
     </div>
   );
 };
