@@ -1,0 +1,82 @@
+name: Ad render
+
+# 広告の 3D（Blender・Cycles）を、コマを分けて並べて描く。1台（4コア）だと1コマ1分近くかかるため。
+# claude/** のブランチに、[render <場面> <最初> <最後> <サンプル数> <大きさ%> <台数> <ja|en>] を入れたコミットを push すると動く
+#   例: [render film_c 0 349 64 100 14 ja]。いくつ並べてもよい。できたコマは artifact（frames-*）に置く
+on:
+  push:
+    branches: ["claude/**"]
+    paths:
+      - "tools/blender/ad/**"
+      - ".github/workflows/ad-render.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    if: contains(github.event.head_commit.message, '[render ')
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.p.outputs.matrix }}
+    steps:
+      - id: p
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os, re
+          jobs = []
+          for m in re.finditer(r"\[render ([a-z0-9_]+) (\d+) (\d+) (\d+) (\d+) (\d+) (ja|en)\]", os.environ["MESSAGE"]):
+              scene, first, last, samples, percent, parts, lang = m.groups()
+              jobs += [dict(scene=scene, first=first, last=last, samples=samples, percent=percent, parts=parts, part=str(k), lang=lang)
+                       for k in range(int(parts))]
+          if not jobs:
+              raise SystemExit("書き方が違います: [render 場面 最初 最後 サンプル数 大きさ% 台数 ja|en]")
+          print("matrix=" + json.dumps({"include": jobs}))
+          PY
+
+  render:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    name: ${{ matrix.scene }}-${{ matrix.lang }}-${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/blender
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: tools/blender/ad/requirements.txt
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxrender1 libxi6 libxxf86vm1 libxfixes3 libxkbcommon0 libsm6 libgl1 libegl1 >/dev/null
+          pip install -q -r tools/blender/ad/requirements.txt
+      - uses: actions/cache@v4
+        with:
+          path: tools/blender/ad/assets
+          key: ad-assets-${{ hashFiles('tools/blender/ad/fetch_assets.py', 'tools/blender/ad/pages.py') }}
+      - run: python tools/blender/ad/fetch_assets.py tools/blender/ad/assets
+      - name: Render
+        env:
+          JOB: ${{ toJSON(matrix) }}
+        run: |
+          python - <<'PY'
+          import json, os, subprocess, sys
+          j = json.loads(os.environ["JOB"])
+          args = [x for k in ("scene", "first", "last", "samples", "percent", "parts", "part", "lang") for x in (f"--{k}", j[k])]
+          sys.exit(subprocess.call([sys.executable, "tools/blender/ad/render.py", *args, "--out", "frames"]))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frames-${{ matrix.scene }}-${{ matrix.lang }}-${{ matrix.part }}
+          path: frames
+          compression-level: 0
+          retention-days: 7
