@@ -198,9 +198,10 @@ def look(loc, target, up=Vector((0, 0, 1))):
 
 
 # 最初（＝最後）のカメラ
-HERO_LOC = Vector((0.205, -0.372, 0.190))
-HERO_TGT = Vector((0.010, -0.046, 0.062))
-HERO_FOC = 0.350
+# 冒頭の構え。ことば（縦 230〜580px）の下に、スマホの上端と「2027」が収まる
+HERO_LOC = Vector((0.213, -0.386, 0.196))
+HERO_TGT = Vector((0.013, -0.050, 0.092))
+HERO_FOC = 0.367
 
 
 def screen_cam(px_y, width_px, tan):

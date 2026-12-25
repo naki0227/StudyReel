@@ -63,6 +63,7 @@ jobs:
           path: tools/blender/ad/assets
           key: ad-assets-${{ hashFiles('tools/blender/ad/fetch_assets.py', 'tools/blender/ad/pages.py') }}
       - run: python tools/blender/ad/fetch_assets.py tools/blender/ad/assets
+      - run: python tools/blender/ad/unpack.py tools/blender/ad/assets
       - name: Render
         env:
           JOB: ${{ toJSON(matrix) }}

@@ -161,7 +161,7 @@ def build(lang):
         link(o, reel)
         near = i < 24 and os.path.exists(f"{A}/cards/b{i:03d}.png")
         if near:
-            photo = f"{A}/cards/a{i:03d}.jpg"
+            photo = f"{A}/cards/a{i:03d}_{lang}.jpg"
             if i == 3 and os.path.exists(f"{A}/ui/day4_{lang}.jpg"):  # 全画面の映像と同じ絵（文字は言語ごと）
                 photo = f"{A}/ui/day4_{lang}.jpg"
             if i not in STUDIED or not os.path.exists(photo):

@@ -4,10 +4,10 @@ from stage import *  # noqa: F401,F403
 import film_a
 from film_c import VIDEO
 
-T = dict(pull=3, land=40, up=12, turn=51, back=126, tip=135, end=144)
+T = dict(pull=2, land=40, up=19, turn=51, back=156, tip=165, end=174)
 # ことばと検索窓が入るあいだの、アイコンの札に寄った構え
-LAND_LOC = Vector((0.118, -0.400, 0.104))
-LAND_TGT = Vector((0.008, -0.126, 0.026))
+LAND_LOC = Vector((0.108, -0.408, 0.106))
+LAND_TGT = Vector((-0.016, -0.134, 0.030))
 
 
 def turn_at(f):
@@ -21,7 +21,7 @@ def turn_at(f):
 
 def stand_up(f, i):
     """倒れていた札が、奥から順に、巻き戻すように起き上がる（1 → 0。少し行き過ぎて戻る）"""
-    t = (f - T["up"] - i * 5) / 11
+    t = (f - T["up"] - i * 7.5) / 11
     return 1.0 if t <= 0 else math.exp(-5.2 * t) * math.cos(5.6 * t) if t < 2.4 else 0.0
 
 

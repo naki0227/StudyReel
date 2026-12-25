@@ -22,7 +22,7 @@ def main(out):
         count.append(days)
         days += i in ci.STUDIED
     front = film_c.front_curve()
-    json.dump(dict(a=film_a.T, c=film_c.T, e=film_e.T, vlog=vlog, front=[round(front[i], 3) for i in range(film_c.T["end"] + 1)],
+    json.dump(dict(recLen=88, vlogLen=44, a=film_a.T, c=film_c.T, e=film_e.T, vlog=vlog, front=[round(front[i], 3) for i in range(film_c.T["end"] + 1)],
                    title=study_vlog.TITLE, count=count, streak=ci.streak(), total=ci.TOTAL_MIN, clips=len(ci.STUDIED),
                    rest=[i for i in range(ci.DAYS) if i not in ci.STUDIED]), open(out, "w"), separators=(",", ":"))
 
