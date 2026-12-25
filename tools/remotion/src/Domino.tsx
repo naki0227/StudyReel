@@ -1,6 +1,5 @@
 import React from 'react';
 import { AbsoluteFill, Img, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
-import { JAPANESE, JAPANESE_SQUEEZE, LATIN, useAdFonts } from './adFonts';
 import { AdLang, AdLangContext, RecordingScreen, StatusBar, UI, UI_JP, UI_MINCHO, UI_SANS, UI_SERIF, useCopy, useUIFonts } from './AppUI';
 import data from './domino-data.json';
 
@@ -29,11 +28,13 @@ const pad4 = (n: number) => String(Math.round(n)).padStart(4, '0');
 
 // 下見用：draft に置き場所（例 'lo'）を入れると、粗いコマ（1つおき）で流れだけを確かめられる
 const DraftContext = React.createContext<string | undefined>(undefined);
+const RootContext = React.createContext('ad2');   // 完成形は、色を整えたコマ（ad2g）。画面の部品に貼るぶんは素のまま
 const Frame: React.FC<{ dir: string; i: number; style?: React.CSSProperties }> = ({ dir, i, style }) => {
   const draft = React.useContext(DraftContext);
+  const root = React.useContext(RootContext);
   const at = draft && !/^(rec|days)/.test(dir) ? Math.floor(i / 2) * 2 : i;
   return (
-  <Img src={staticFile(`${draft ?? 'ad2'}/${dir}/${pad4(at)}.jpg`)} style={{ position: 'absolute', width: '100%', height: '100%', objectFit: 'cover', ...style }} />
+  <Img src={staticFile(`${draft ? root.replace('ad2', draft) : root}/${dir}/${pad4(at)}.jpg`)} style={{ position: 'absolute', width: '100%', height: '100%', objectFit: 'cover', ...style }} />
   );
 };
 
@@ -212,20 +213,27 @@ export const DominoScreen: React.FC<{ part: 'a' | 'c' | 'e'; lang?: AdLang; draf
 
 // ---------------------------------------------------------------- ことば（ドミノのように立ち、前へ倒れて去る）
 
+// 見出しは、アプリや札の日付と同じ明朝。極太ゴシックは朝の光の中で強すぎた（2Dの広告とは分ける）
+const FACE = {
+  ja: { family: UI_MINCHO, track: 0.01 },
+  en: { family: UI_SERIF, track: -0.012 },
+};
+const WORD_INK = '#2A435E';   // アイコンの字に近い、濃い青
+
 const Words: React.FC<{ f: number; at: number; out: number; x: number; y: number; size: number; lang: AdLang; children: string; color?: string; stagger?: number; instant?: boolean; align?: 'left' | 'center'; shadow?: string; tracking?: number; keep?: number; from?: number; quick?: boolean }> =
-  ({ f, at, out, x, y, size, lang, children, color = UI.ink, stagger = 1.1, instant, align = 'left', shadow, tracking, keep = 0, from = 0, quick }) => {
+  ({ f, at, out, x, y, size, lang, children, color = WORD_INK, stagger = 1.1, instant, align = 'left', shadow, tracking, keep = 0, from = 0, quick }) => {
     const bounce = useBounce();
     if (f < at || (f > out + 16 && !keep)) return null;
-    const ja = lang === 'ja';
     const chars = Array.from(children);
+    const face = FACE[lang];
     return (
       <div style={{ position: 'absolute', left: align === 'center' ? 0 : x, width: align === 'center' ? 1080 : undefined, top: y, display: 'flex', justifyContent: align === 'center' ? 'center' : undefined, perspective: 900, whiteSpace: 'pre' }}>
-        <div style={{ display: 'flex', fontFamily: ja ? JAPANESE : LATIN, fontWeight: ja ? 900 : 400, fontSize: size, lineHeight: 1.12, color, letterSpacing: tracking ?? (ja ? -size * 0.02 : size * 0.005), transform: ja ? `scaleX(${JAPANESE_SQUEEZE})` : undefined, transformOrigin: align === 'center' ? '50% 0' : '0 0', textShadow: shadow }}>
+        <div style={{ display: 'flex', fontFamily: face.family, fontVariantNumeric: 'lining-nums', fontWeight: 600, fontSize: size, lineHeight: 1.16, color, letterSpacing: tracking ?? size * face.track, textShadow: shadow }}>
           {chars.map((ch, i) => {
-            const s = instant ? 1 : bounce(f, at + Math.max(0, i - from) * stagger, 13, 210, 0.6);
+            const s = instant ? 1 : bounce(f, at + Math.max(0, i - from) * stagger, 19, 190, 0.7);   // 紙がすっと立つ。弾ませない
             const fall = i < keep ? 0 : easeIn((f - out - (i - keep) * (quick ? 0.25 : 0.5)) / (quick ? 6 : 7), 2);
             const rx = instant && fall === 0 ? 0 : mix(88, 0, s) - 90 * fall;
-            return <span key={i} style={{ display: 'inline-block', transformOrigin: '50% 88%', transform: `rotateX(${rx}deg)`, opacity: i < from ? 0 : clamp01(Math.min(s * 4, (1 - fall) * 3)), marginRight: ja && (ch === '、' || ch === '。') ? -size * 0.42 : 0 }}>{ch}</span>;
+            return <span key={i} style={{ display: 'inline-block', transformOrigin: '50% 88%', transform: `rotateX(${rx}deg)`, opacity: i < from ? 0 : clamp01(Math.min(s * 4, (1 - fall) * 3)), marginRight: ch === '、' || ch === '。' ? -size * 0.42 : 0 }}>{ch}</span>;
           })}
         </div>
       </div>
@@ -238,14 +246,14 @@ const T = {
     end: ['今年は、', '4日目がある。'], keep: 2, app: 'スタディリール', store: 'App Store で無料', note: '一部の機能は有料（Pro）',
   },
   en: {
-    hook: ['THIS YEAR,', "I'LL STUDY."], day3: 'DAY 3. STUCK.', day4: 'DAY 4.', lapse: ['YOUR STUDY,', 'TIME-LAPSED.'], reel: 'ONE YEAR. ONE REEL.', free: ['THE WHOLE YEAR.', 'FREE.'],
-    end: ['THIS YEAR', 'HAS A DAY 4.'], keep: 9, app: 'StudyReel', store: 'Free on the App Store', note: 'Some features require Pro',
+    hook: ['This year,', 'I’ll study.'], day3: 'Day 3.', day4: 'Day 4.', lapse: ['Your study,', 'time-lapsed.'], reel: 'One year. One reel.', free: ['The whole year.', 'Free.'],
+    end: ['This year', 'has a day 4.'], keep: 9, app: 'StudyReel', store: 'Free on the App Store', note: 'Some features require Pro',
   },
 };
 
 const HOOK = { x: 84, y: 236 };
-const SIZE = { ja: [122, 162], en: [150, 186] } as const;   // 2行のことば：上は小さく、下は大きく
-const lineY = (i: number, lang: AdLang) => HOOK.y + i * (lang === 'ja' ? 138 : 168);
+const SIZE = { ja: [104, 126], en: [124, 154] } as const;   // 2行のことば：上は小さく、下は大きく
+const lineY = (i: number, lang: AdLang) => HOOK.y + i * (lang === 'ja' ? 138 : 140);
 
 const SearchCard: React.FC<{ f: number; lang: AdLang }> = ({ f, lang }) => {
   const bounce = useBounce();
@@ -269,7 +277,7 @@ const SearchCard: React.FC<{ f: number; lang: AdLang }> = ({ f, lang }) => {
           <span style={{ display: 'inline-block', width: 5, height: 62, marginLeft: 6, verticalAlign: '-10px', background: UI.deep, opacity: typed && Math.floor(f / 13) % 2 ? 0 : 1 }} />
         </div>
       </div>
-      <div style={{ marginTop: 30, textAlign: 'center', fontFamily: lang === 'ja' ? UI_JP : UI_SANS, fontWeight: 700, fontSize: 64, color: UI.ink, opacity: store, transform: `translateY(${(1 - store) * 26}px)` }}>{T[lang].store}</div>
+      <div style={{ marginTop: 30, textAlign: 'center', fontFamily: FACE[lang].family, fontWeight: 600, fontSize: lang === 'ja' ? 66 : 74, color: WORD_INK, opacity: store, transform: `translateY(${(1 - store) * 26}px)` }}>{T[lang].store}</div>
       <div style={{ marginTop: 10, textAlign: 'center', fontFamily: UI_JP, fontWeight: 500, fontSize: 28, color: 'rgba(46,58,70,0.66)', opacity: store }}>{T[lang].note}</div>
     </div>
   );
@@ -278,7 +286,6 @@ const SearchCard: React.FC<{ f: number; lang: AdLang }> = ({ f, lang }) => {
 // ---------------------------------------------------------------- 完成形
 
 export const DominoAd: React.FC<{ lang?: AdLang; clean?: boolean; draft?: string }> = ({ lang = 'ja', clean = false, draft }) => {
-  useAdFonts();
   useUIFonts();
   const g = useCurrentFrame();
   const t = T[lang];
@@ -294,7 +301,7 @@ export const DominoAd: React.FC<{ lang?: AdLang; clean?: boolean; draft?: string
   // 縦 2340 の画面いっぱいの映像（くぐった勢いで、もう少しだけ寄る）→ ゆっくり引いて、9:16 の映像ちょうど
   const cover = mix((2340 / 1920) * (1 + 0.03 * settle), 1, easeIO(lin(b, 10, STOP - A.end - 4), 1.7));
   return (
-    <DraftContext.Provider value={draft}><AbsoluteFill style={{ background: UI.paper, overflow: 'hidden' }}>
+    <RootContext.Provider value="ad2g"><DraftContext.Provider value={draft}><AbsoluteFill style={{ background: UI.paper, overflow: 'hidden' }}>
       {inC && <Frame dir={`c_${lang}`} i={Math.max(0, Math.min(c, C.full))} />}
       {inA && <Frame dir={`a_${lang}`} i={Math.min(g, A.end - 1)} />}
       {inB && (
@@ -317,22 +324,22 @@ export const DominoAd: React.FC<{ lang?: AdLang; clean?: boolean; draft?: string
       {!clean && <>
         {/* 冒頭：ぶつかった衝撃で、言葉も奥へ倒れる */}
         {t.hook.map((w, i) => <Words key={w} f={g} at={0} out={A.stop - 2 + i} x={HOOK.x} y={lineY(i, lang)} size={SIZE[lang][i]} lang={lang} instant quick>{w}</Words>)}
-        <Words f={g} at={A.stop + 5} out={A.slip - 2} x={HOOK.x} y={HOOK.y} size={ja ? 214 : 170} lang={lang} stagger={0.6}>{t.day3}</Words>
+        <Words f={g} at={A.stop + 5} out={A.slip - 2} x={HOOK.x} y={HOOK.y} size={ja ? 158 : 190} lang={lang} stagger={0.6}>{t.day3}</Words>
         {/* 録画 */}
-        {t.lapse.map((w, i) => <Words key={w} f={g} at={A.end + 10 + i * 8} out={STOP - 6 + i * 2} x={84} y={502 + i * (ja ? 150 : 172)} size={ja ? 140 : 164} lang={lang} shadow="0 0 44px rgba(255,248,238,0.85), 0 0 12px rgba(255,248,238,0.6)">{w}</Words>)}
+        {t.lapse.map((w, i) => <Words key={w} f={g} at={A.end + 10 + i * 8} out={STOP - 6 + i * 2} x={84} y={502 + i * (ja ? 156 : 164)} size={ja ? 120 : 176} lang={lang} shadow="0 0 40px rgba(255,255,255,0.95), 0 0 14px rgba(255,255,255,0.75)">{w}</Words>)}
         {/* 4日目 */}
-        <Words f={c} at={C.hit5 - 1} out={C.hit5 + 46} x={HOOK.x} y={HOOK.y - 20} size={ja ? 264 : 330} lang={lang} stagger={0.8}>{t.day4}</Words>
+        <Words f={c} at={C.hit5 - 1} out={C.hit5 + 46} x={HOOK.x} y={HOOK.y - 20} size={ja ? 232 : 300} lang={lang} stagger={0.8}>{t.day4}</Words>
         {/* 渦 */}
-        <Words f={c} at={C.top - 12} out={C.slow - 10} x={0} align="center" y={232} size={ja ? 126 : 128} lang={lang} stagger={0.9}>{t.reel}</Words>
+        <Words f={c} at={C.top - 12} out={C.slow - 10} x={0} align="center" y={232} size={ja ? 112 : 122} lang={lang} stagger={0.9}>{t.reel}</Words>
         <ReelCount c={c} lang={lang} />
         {/* 引き → 最後 */}
-        {t.free.map((w, i) => <Words key={w} f={e} at={4 + i * 5} out={E.turn - 1 + i} x={HOOK.x} y={lineY(i, lang)} size={i ? (ja ? 200 : 230) : (ja ? 122 : 150)} lang={lang} stagger={0.6}>{w}</Words>)}
-        {t.end.map((w, i) => <Words key={w} f={e} at={E.turn + 5 + i * 4} out={E.back - 6 + i} x={HOOK.x} y={lineY(i, lang)} size={i ? (ja ? 142 : 172) : SIZE[lang][0]} lang={lang} stagger={0.7} keep={i ? 0 : t.keep} quick>{w}</Words>)}
+        {t.free.map((w, i) => <Words key={w} f={e} at={4 + i * 5} out={E.turn - 1 + i} x={HOOK.x} y={lineY(i, lang)} size={i ? (ja ? 176 : 210) : SIZE[lang][0]} lang={lang} stagger={0.6}>{w}</Words>)}
+        {t.end.map((w, i) => <Words key={w} f={e} at={E.turn + 5 + i * 4} out={E.back - 6 + i} x={HOOK.x} y={lineY(i, lang)} size={i ? (ja ? 118 : 150) : SIZE[lang][0]} lang={lang} stagger={0.7} keep={i ? 0 : t.keep} quick>{w}</Words>)}
         <SearchCard f={e} lang={lang} />
         {/* くり返しの継ぎ目：「今年」だけを残して、残りの字が入れ替わる → 0コマ目 */}
         {t.hook.map((w, i) => <Words key={w} f={e} at={E.back + 2 + i * 2} out={9999} x={HOOK.x} y={lineY(i, lang)} size={SIZE[lang][i]} lang={lang} stagger={0.5} from={i ? 0 : t.keep}>{w}</Words>)}
       </>}
-    </AbsoluteFill></DraftContext.Provider>
+    </AbsoluteFill></DraftContext.Provider></RootContext.Provider>
   );
 };
 
@@ -342,9 +349,9 @@ const ReelCount: React.FC<{ c: number; lang: AdLang }> = ({ c, lang }) => {
   if (c < at || c > out + 10) return null;
   const front = data.front[Math.max(0, Math.min(C.end, c))];
   const n = data.count[Math.min(365, Math.floor(front) + 1)];
-  const num = <span style={{ fontWeight: 800, fontSize: 60, color: UI.deep, fontVariantNumeric: 'tabular-nums', margin: '0 8px' }}>{n}</span>;
+  const num = <span style={{ fontWeight: 600, fontSize: 72, color: UI.deep, display: 'inline-block', minWidth: 118, textAlign: 'center', margin: '0 6px' }}>{n}</span>;
   return (
-    <div style={{ position: 'absolute', left: 0, right: 0, top: 384, textAlign: 'center', fontFamily: UI_JP, fontWeight: 600, fontSize: 40, color: UI.ink, opacity: Math.min(lin(c, at, 6), 1 - lin(c, out, 8)) }}>
+    <div style={{ position: 'absolute', left: 0, right: 0, top: 384, textAlign: 'center', fontFamily: FACE[lang].family, fontVariantNumeric: 'lining-nums', fontWeight: 600, fontSize: lang === 'ja' ? 42 : 50, color: WORD_INK, opacity: Math.min(lin(c, at, 6), 1 - lin(c, out, 8)) }}>
       {lang === 'ja' ? <>2027年の Reel{num}日分</> : <>Your 2027 Reel{num}days</>}
     </div>
   );
