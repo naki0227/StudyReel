@@ -13,7 +13,7 @@ CW, CH = 216, 384
 
 
 def label(im, i, white, scale=1.0, shade=True):
-    """まだの日は日付と曜日、撮った日は Vlog の左上と同じ文字"""
+    """まだの日は日付と曜日、撮った日は日付とその日の勉強時間"""
     W, H = im.size
     k = W / 216
     if white and shade:
@@ -25,19 +25,14 @@ def label(im, i, white, scale=1.0, shade=True):
     d = ImageDraw.Draw(im)
     day = ci.date(i)
     col = "white" if white else "#2E3A46"
-    if white:  # できた Vlog の左上と同じ書体（日付と、その日の勉強時間）
-        def bold(size, weight):
-            f = F("NotoSansJP[wght].ttf", size)
-            try:
-                f.set_variation_by_axes([weight])
-            except OSError:
-                pass
-            return f
+    # 絵が浮かんでも、日付は同じ場所・同じ明朝のまま白く変わるだけ
+    d.text((17 * k, 8 * k), f"{day.month}/{day.day}", font=F("ShipporiMincho-SemiBold.ttf", 50 * k), fill=col)
+    if white:
         m = ci.minutes(i)
-        d.text((17 * k, 10 * k), f"{day.month}/{day.day}", font=bold(42 * k, 700), fill=col)
-        d.text((19 * k, 70 * k), f"{m // 60}h {m % 60:02d}m" if m >= 60 else f"{m}m", font=bold(22 * k, 600), fill=col)
+        f = F("CormorantGaramond.ttf", 29 * k)
+        f.set_variation_by_axes([600])
+        d.text((19 * k, 70 * k), f"{m // 60}h {m % 60:02d}m" if m >= 60 else f"{m}m", font=f, fill=col)
     else:
-        d.text((17 * k, 8 * k), f"{day.month}/{day.day}", font=F("ShipporiMincho-SemiBold.ttf", 50 * k), fill=col)
         d.text((19 * k, 70 * k), day.strftime("%a"), font=F("CormorantGaramond.ttf", 28 * k), fill=col)
     return im
 

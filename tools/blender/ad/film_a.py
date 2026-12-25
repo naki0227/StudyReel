@@ -5,7 +5,7 @@ T = dict(h1=8, h2=18, h3=27, stop=36, slip=60, press=66, dive=67, full=90, end=9
 
 
 def poses(f):
-    """(2027, 1/1, 1/2, 1/3 の傾き, 1/3 の足元)"""
+    """(2027, 1/1, 1/2, 1/3 の傾き, 1/3 の足元, 1/3 の斜め, 1/3 の左へのずれ)"""
     z_stop = 0.0455
     zb = screen_point(BUTTON_PX)[0].z
     y3, a3s = slide(z_stop)
@@ -33,7 +33,19 @@ def poses(f):
     t0 = math.asin((P1 - P0 - CT) / TILE)
     a0max = lean(TILE, P1 - P0, CT, a1, CH)
     a0 = min(a0max, t0 * ((f + 11) / (T["h1"] + 11)) ** 2.0) if f < T["h1"] else a0max
-    return a0, a1, a2, a3, y3
+    # 1/3 は、当たった拍子に左へ傾いて引っかかる（赤いボタンが全部見える）→ カクッと起き直って、角がボタンを押す
+    lean_l = math.radians(-15)
+    if f < T["stop"]:
+        r = lean_l * ease_in((f - T["h3"]) / (T["stop"] - T["h3"]), 2.6) if f > T["h3"] else 0.0
+    else:
+        t = f - T["stop"]
+        r = lean_l * (1 + 0.16 * math.exp(-t / 4.0) * math.sin(t * 0.9) - 0.07 * clamp((t - 6) / 16))
+        if f > T["slip"]:
+            r = lerp(r, math.radians(3.0), ease_in((f - T["slip"]) / (T["press"] - T["slip"]), 1.8))
+        if f > T["press"]:
+            r = math.radians(3.0) * (1 - ease_out((f - T["press"]) / 9, 2.0))
+    side = 0.0042 * clamp(-r / math.radians(15), 0, 1.2) if r < 0 else 0.0
+    return a0, a1, a2, a3, y3, r, side
 
 
 def build(lang):
@@ -42,8 +54,8 @@ def build(lang):
     st, c = Stage(lang), Cam()
     btn, _, out = screen_point(BUTTON_PX)
     for f in range(-1, T["end"] + 1):
-        a0, a1, a2, a3, y3 = poses(f)
-        st.pose(f, a0, a1, a2, a3, y3)
+        a0, a1, a2, a3, y3, roll, side = poses(f)
+        st.pose(f, a0, a1, a2, a3, y3, roll=roll, side=side)
         st.set_light(f, f / 260)
         # カメラ：止まらない。札の勢いと一緒に近づき、ボタンへ、そのまま画面へ
         g = max(f, 0)

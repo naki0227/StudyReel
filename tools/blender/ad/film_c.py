@@ -11,18 +11,18 @@ import lib
 FPS = 30
 T = dict(
     pull=2,          # 全画面だと思っていた映像が、そのまま奥へ倒れはじめる（引く・倒れるを1つの動きに）
-    tip=9,
-    hit5=28,         # 5日目に当たる（曲の1拍目。以後は 15 コマ = 1拍）
-    chase=34,
-    rise=118,        # 波がカメラを追い越し、カメラが上へ抜ける（6拍）
-    top=153,         # 渦の全体
-    slow=241,        # 最後の3枚
-    press=283,       # 12/31 が「Vlogを作る」を押す（17拍）
-    wave=287,        # 1年分の絵が、渦を伝ってスマホへ流れこむ
-    result=311,      # できた
-    dive=313,        # 画面の動画へ
-    full=343,        # 画面いっぱい（21拍）
-    end=345,
+    tip=7,
+    hit5=22,         # 5日目に当たる（曲の1拍目。以後は 15 コマ = 1拍）
+    chase=28,
+    rise=112,        # 波がカメラを追い越し、カメラが上へ抜ける（6拍）
+    top=147,         # 渦の全体
+    slow=205,        # 最後の3枚
+    press=247,       # 12/31 が「Vlogを作る」を押す（15拍）
+    wave=251,        # 1年分の絵が、渦を伝ってスマホへ流れこむ
+    result=275,      # できた
+    dive=277,        # 画面の動画へ
+    full=307,        # 画面いっぱい（19拍）
+    end=309,
 )
 LAST = DAYS - 1
 R_IN = 0.124
@@ -436,9 +436,9 @@ def cam(pts, front):
         # D：中心のスマホへ降りる
         if g > T["slow"] - 14:
             btn = Vector((0, BUTTON_Y, PHONE_D + 0.004))
-            m = ease_io((g - T["slow"] + 14) / (T["press"] - T["slow"] + 12), 2.4)
-            D_loc = btn + Vector((-0.055, -0.150, 0.215))
-            D_tgt = btn + Vector((-0.012, -0.004, 0.0))
+            m = ease_io((g - T["slow"] + 14) / (T["press"] - T["slow"] + 5), 2.4)   # 押す 9 コマ前には着いて、ボタンの字を読ませる
+            D_loc = btn + Vector((-0.036, -0.092, 0.168))
+            D_tgt = btn + Vector((-0.009, 0.004, 0.0))
             loc = loc.lerp(D_loc, m)
             q = q.slerp(look(D_loc, D_tgt, Vector((0, 1, 0))), m)
             foc = lerp(foc, (D_loc - btn).length, m)
@@ -447,7 +447,7 @@ def cam(pts, front):
             up = rise_at(g)
             vy = (0.5 - (VIDEO[1] + VIDEO[3] / 2) / 2340) * SCREEN_H
             sc = Vector((0, vy, PHONE_D + 0.0026 + up))
-            m = ease_io((g - T["press"]) / 30, 2.0)
+            m = ease_io((g - T["press"] - 3) / 27, 2.0)
             E_loc = Vector((0, -0.06, 1.02))
             E_q = look(E_loc, Vector((0, 0.004, 0)), Vector((0, 1, 0)))
             loc = loc.lerp(E_loc, m)

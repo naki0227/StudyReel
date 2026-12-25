@@ -95,11 +95,12 @@ export const RecordingScreen: React.FC<{
   recording: boolean;
   timer: string;
   press?: number;
+  ripple?: number;   // 押した瞬間に広がる輪（0〜1）。広告の中だけの合図
   morph?: number;
   blink?: boolean;
   bare?: boolean;   // 映像を別に描くとき：背景を透明にする
   children?: React.ReactNode;
-}> = ({ width = 1080, height, recording, timer, press = 0, morph = 0, blink = true, bare = false, children }) => {
+}> = ({ width = 1080, height, recording, timer, press = 0, ripple = 0, morph = 0, blink = true, bare = false, children }) => {
   const c = useCopy();
   return (
   <div style={{ position: 'relative', width, height, overflow: bare ? 'visible' : 'hidden', background: bare ? undefined : '#1E2630', fontFamily: UI_JP }}>
@@ -132,7 +133,11 @@ export const RecordingScreen: React.FC<{
     )}
     <div style={{ position: 'absolute', left: 0, right: 0, bottom: 130, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 120 }}>
       {recording && <Glass size={120}><IconPause size={50} /></Glass>}
-      <div style={{ width: 196, height: 196, borderRadius: 98, border: '10px solid white', boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center', transform: `scale(${1 - 0.08 * press})` }}>
+      <div style={{ width: 196, height: 196, borderRadius: 98, border: '10px solid white', boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative', transform: `scale(${1 - 0.08 * press})` }}>
+        {ripple > 0 && ripple < 1 && [0, 0.28].map((lag) => {
+          const r = Math.max(0, (ripple - lag) / (1 - lag));
+          return <div key={lag} style={{ position: 'absolute', left: -10, top: -10, width: 196, height: 196, borderRadius: 98, boxSizing: 'border-box', border: `${26 * (1 - r) + 3}px solid ${UI.red}`, opacity: r > 0 ? (1 - r) * 0.95 : 0, transform: `scale(${1 + 2.4 * (1 - (1 - r) ** 2.4)})` }} />;
+        })}
         <div style={{
           width: 156 - 82 * morph, height: 156 - 82 * morph, borderRadius: 78 - 60 * morph,
           background: recording ? 'white' : UI.red, transform: `scale(${1 - 0.12 * press})`,

@@ -175,7 +175,7 @@ class Stage:
         self.win.keyframe_insert("rotation_quaternion", frame=f)
         self.win.keyframe_insert("location", frame=f)
 
-    def pose(self, f, tile, a1, a2, a3, p3=P3, turn=0.0, lift=0.0):
+    def pose(self, f, tile, a1, a2, a3, p3=P3, turn=0.0, lift=0.0, roll=0.0, side=0.0):
         self.tile.rotation_euler.y = tile
         self.tile.keyframe_insert("rotation_euler", index=1, frame=f)
         self.spin.rotation_euler.z = turn
@@ -185,8 +185,12 @@ class Stage:
         for o, a in zip(self.cards, (a1, a2, a3)):
             o.rotation_euler.y = a
             o.keyframe_insert("rotation_euler", index=1, frame=f)
-        self.cards[2].location.x = p3
-        self.cards[2].keyframe_insert("location", index=0, frame=f)
+        # 1/3 だけは、斜めに引っかかって止まる（roll：札の面の中での傾き。side：左へのずれ）
+        o = self.cards[2]
+        o.location = (p3, side, CW / 2 * abs(math.sin(roll)) * math.cos(a3))
+        o.keyframe_insert("location", frame=f)
+        o.rotation_euler.x = roll
+        o.keyframe_insert("rotation_euler", index=0, frame=f)
 
 
 def slide(z):

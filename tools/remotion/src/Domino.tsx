@@ -16,6 +16,8 @@ const E0 = D0 + D_LEN;
 export const DOMINO_FRAMES = E0 + E.end;
 const STOP = A.press + 86;            // 録画を止める
 const REC_LAST = 112;
+// 録画の何コマ目を見せるか。飛び込んだ後は少し早回しにして、書き終わりと「止める」を合わせる
+const recIndex = (g: number) => Math.min(REC_LAST, Math.round(g <= A.full ? g - A.press : A.full - A.press + (g - A.full) * 1.16));
 const VLOG_LAST = data.vlog.length - 1;
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
@@ -47,7 +49,7 @@ const useBounce = () => {
 
 const timerText = (p: number) => {
   if (p < 0) return '00:00';
-  const secs = Math.min(8700, Math.floor(p / 14 + 8700 * easeIn(p / 82, 2.6)));
+  const secs = Math.min(8700, Math.floor(p / 14 + 8700 * easeIn(p / 85, 2.6)));
   if (secs < 3600) return `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
   return `${Math.floor(secs / 3600)}:${String(Math.floor(secs / 60) % 60).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
 };
@@ -59,12 +61,12 @@ const Rec: React.FC<{ g: number; inset: number; lang: AdLang; uiOpacity?: number
   const p = g - A.press;
   const recording = p >= 0;
   const press = recording && p < 40 ? 1.6 * (1 - bounce(g, A.press + 2, 9, 260)) : g >= STOP ? (1 - bounce(g, STOP + 3, 9, 260)) * bounce(g, STOP - 2, 20, 500) : 0;
-  const img = <Frame dir={`rec_${lang}`} i={Math.min(REC_LAST, Math.max(0, p))} />;
+  const img = <Frame dir={`rec_${lang}`} i={Math.max(0, recIndex(g))} />;
   return (
     <div style={{ position: 'absolute', width: 1080, height: H, overflow: 'hidden', background: '#D8CDBF' }}>
       {img}
       <div style={{ position: 'absolute', left: 0, top: inset, width: 1080, height: H - inset * 2, opacity: uiOpacity }}>
-        <RecordingScreen height={H - inset * 2} recording={recording} timer={timerText(p)} press={press} morph={recording ? bounce(g, A.press, 12, 240) : 0} blink={Math.floor(g / 10) % 2 === 0} bare />
+        <RecordingScreen height={H - inset * 2} recording={recording} timer={timerText(p)} press={press} ripple={lin(p, -1, 17)} morph={recording ? bounce(g, A.press, 12, 240) : 0} blink={Math.floor(g / 10) % 2 === 0} bare />
       </div>
     </div>
   );
@@ -75,13 +77,14 @@ const MONTH_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July'
 const hours = (min: number, lang: AdLang) => (lang === 'ja' ? `${min >= 60 ? `${Math.floor(min / 60)}時間` : ''}${min % 60 ? `${min % 60}分` : ''}` : `${min >= 60 ? `${Math.floor(min / 60)}h ` : ''}${min % 60 ? `${min % 60}m` : ''}`.trim());
 const VIDEO_SHADOW = '0 2px 18px rgba(30,38,48,0.62), 0 1px 4px rgba(30,38,48,0.50)';
 
-// 1本ずつの Vlog の左上（アプリの書き出しと同じ：日付と、教科 · 時間）
-const ClipLabel: React.FC<{ lang: AdLang }> = ({ lang }) => (
-  <div style={{ position: 'absolute', left: 65, top: 192, fontFamily: UI_JP, color: 'white', textShadow: VIDEO_SHADOW }}>
-    <div style={{ fontSize: 54, fontWeight: 700, lineHeight: 1.25, letterSpacing: 1 }}>{lang === 'ja' ? '1/4(月)' : 'Mon, 1/4'}</div>
-    <div style={{ marginTop: 9, fontSize: 35, fontWeight: 500, opacity: 0.92 }}>{lang === 'ja' ? '数学 · 2時間25分' : 'Math · 2h 25m'}</div>
+// 4日目の札の日付。ほかの札（atlas.py の label）と同じ書体・同じ大きさ。全画面のうちに出て、そのまま札の字になる
+const ClipLabel: React.FC = () => (
+  <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(rgba(30,38,48,0.36), rgba(30,38,48,0) 40%)', color: 'white', lineHeight: 'normal', fontWeight: 600 }}>
+    <div style={{ position: 'absolute', left: 85, top: 40, fontFamily: UI_MINCHO, fontSize: 250 }}>1/4</div>
+    <div style={{ position: 'absolute', left: 95, top: 350, fontFamily: UI_SERIF, fontSize: 145 }}>{`${Math.floor(DAY4_MIN / 60)}h ${DAY4_MIN % 60}m`}</div>
   </div>
 );
+const DAY4_MIN = 145;     // cardinfo.minutes(3)
 
 // できた1年の Vlog の1コマ（1080×1920）。始めに題、あとは左上に月とその月の合計、右上に日付、下に帯、右下に透かし
 const VlogFrame: React.FC<{ v: number; lang: AdLang }> = ({ v, lang }) => {
@@ -257,13 +260,13 @@ const lineY = (i: number, lang: AdLang) => HOOK.y + i * (lang === 'ja' ? 138 : 1
 
 const SearchCard: React.FC<{ f: number; lang: AdLang }> = ({ f, lang }) => {
   const bounce = useBounce();
-  const at = E.turn + 32;
+  const at = E.turn + 28;
   const out = E.back - 4;
   const s = bounce(f, at, 17, 170, 0.8);
   if (f < at) return null;
   const gone = easeIn((f - out) / 8, 2);
   const word = Array.from(T[lang].app);
-  const typeAt = at + 9;
+  const typeAt = at + 5;
   const per = lang === 'ja' ? 2.4 : 1.9;
   const n = Math.max(0, Math.min(word.length, Math.floor((f - typeAt) / per)));
   const typed = n === word.length;
@@ -278,7 +281,7 @@ const SearchCard: React.FC<{ f: number; lang: AdLang }> = ({ f, lang }) => {
         </div>
       </div>
       <div style={{ marginTop: 30, textAlign: 'center', fontFamily: FACE[lang].family, fontWeight: 600, fontSize: lang === 'ja' ? 66 : 74, color: WORD_INK, opacity: store, transform: `translateY(${(1 - store) * 26}px)` }}>{T[lang].store}</div>
-      <div style={{ marginTop: 10, textAlign: 'center', fontFamily: UI_JP, fontWeight: 500, fontSize: 28, color: 'rgba(46,58,70,0.66)', opacity: store }}>{T[lang].note}</div>
+      <div style={{ marginTop: 10, textAlign: 'center', fontFamily: UI_JP, fontWeight: 500, fontSize: 33, color: 'rgba(42,67,94,0.86)', opacity: store }}>{T[lang].note}</div>
     </div>
   );
 };
@@ -296,8 +299,8 @@ export const DominoAd: React.FC<{ lang?: AdLang; clean?: boolean; draft?: string
   // 録画：飛び込んだ勢いのまま少し寄って落ち着き、止めたら画面の部品だけが消える
   const b = g - A.end;
   const settle = easeOut(b / 24, 3);
-  const ui = 1 - lin(g, STOP + 6, 8);
-  const label = easeOut(lin(g, STOP + 9, 10), 2);
+  const ui = 1 - lin(g, STOP + 4, 6);
+  const label = easeOut(lin(g, STOP + 6, 8), 2);
   // 縦 2340 の画面いっぱいの映像（くぐった勢いで、もう少しだけ寄る）→ ゆっくり引いて、9:16 の映像ちょうど
   const cover = mix((2340 / 1920) * (1 + 0.03 * settle), 1, easeIO(lin(b, 10, STOP - A.end - 4), 1.7));
   return (
@@ -308,14 +311,14 @@ export const DominoAd: React.FC<{ lang?: AdLang; clean?: boolean; draft?: string
         // 札の角丸が先に現れて、全画面の映像が「札の面」だったと分かる → 3D の札へ
         <AbsoluteFill style={{ opacity: Math.min(lin(b, -1, 2), 1 - lin(g, C0, 2)), overflow: 'hidden', borderRadius: 100 * easeIO(lin(g, C0 - 7, 7)) }}>
           <div style={{ position: 'absolute', inset: 0 }}>
-            <div style={{ position: 'absolute', inset: 0, transform: `scale(${cover})` }}><Frame dir={`rec_${lang}`} i={Math.min(REC_LAST, g - A.press)} /></div>
+            <div style={{ position: 'absolute', inset: 0, transform: `scale(${cover})` }}><Frame dir={`rec_${lang}`} i={recIndex(g)} /></div>
           </div>
           <AdLangContext.Provider value={lang}>
             <div style={{ position: 'absolute', left: 0, top: 0, width: 1080, height: 1920, opacity: ui, transform: `scale(${1 + 0.015 * settle})` }}>
               <RecOverlay g={g} lang={lang} />
             </div>
           </AdLangContext.Provider>
-          {label > 0 && <div style={{ position: 'absolute', inset: 0, opacity: label }}><ClipLabel lang={lang} /></div>}
+          {label > 0 && <div style={{ position: 'absolute', inset: 0, opacity: label }}><ClipLabel /></div>}
         </AbsoluteFill>
       )}
       {inE && <Frame dir={`e_${lang}`} i={Math.min(e, E.end - 1)} />}
@@ -348,7 +351,8 @@ const ReelCount: React.FC<{ c: number; lang: AdLang }> = ({ c, lang }) => {
   const at = C.top + 6, out = C.slow - 8;
   if (c < at || c > out + 10) return null;
   const front = data.front[Math.max(0, Math.min(C.end, c))];
-  const n = data.count[Math.min(365, Math.floor(front) + 1)];
+  const ahead = 12 * easeIO(lin(c, out - 34, 30));   // 消える前に、247日まで数え切る
+  const n = data.count[Math.min(365, Math.floor(front + ahead) + 1)];
   const num = <span style={{ fontWeight: 600, fontSize: 72, color: UI.deep, display: 'inline-block', minWidth: 118, textAlign: 'center', margin: '0 6px' }}>{n}</span>;
   return (
     <div style={{ position: 'absolute', left: 0, right: 0, top: 384, textAlign: 'center', fontFamily: FACE[lang].family, fontVariantNumeric: 'lining-nums', fontWeight: 600, fontSize: lang === 'ja' ? 42 : 50, color: WORD_INK, opacity: Math.min(lin(c, at, 6), 1 - lin(c, out, 8)) }}>
@@ -360,7 +364,7 @@ const ReelCount: React.FC<{ c: number; lang: AdLang }> = ({ c, lang }) => {
 // 4日目の札の絵（3D の札に貼る。全画面の映像の最後のコマと同じ）
 export const DominoDay4: React.FC<{ lang?: AdLang }> = ({ lang = 'ja' }) => {
   useUIFonts();
-  return <AbsoluteFill><Frame dir={`rec_${lang}`} i={REC_LAST} /><ClipLabel lang={lang} /></AbsoluteFill>;
+  return <AbsoluteFill><Frame dir={`rec_${lang}`} i={REC_LAST} /><ClipLabel /></AbsoluteFill>;
 };
 
 // 録画の画面の部品だけ（映像は別に描く）
