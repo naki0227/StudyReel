@@ -19,7 +19,7 @@ MATH = ["二次関数の最大・最小", "y = x² − 4x + 7", "  = (x − 2)²
         "例題 3", "y = −2x² + 8x − 5", "  = −2(x − 2)² + 3", "0 ≦ x ≦ 3 のとき", "最大 3  最小 −5", "∴ 定義域に注意！"]
 TRIG = ["三角関数", "sin²θ + cos²θ = 1", "tanθ = sinθ / cosθ", "加法定理", "sin(α+β) = sinα cosβ + cosα sinβ",
         "cos(α+β) = cosα cosβ − sinα sinβ", "", "問 12", "sin 75° = sin(45°+30°)", "= (√6 + √2) / 4", "できた！"]
-ENG = ["TOEIC  Part 5", "accomplish   成し遂げる", "consistent   一貫した", "gradually   徐々に", "maintain   続ける",
+ENG = ["英文法  時制", "accomplish   成し遂げる", "consistent   一貫した", "gradually   徐々に", "maintain   続ける",
        "eventually   最終的に", "", "She has been studying", "for three hours.", "→ 現在完了進行形", "until / by のちがい", "deadline は by"]
 ENG2 = ["Reading  p.48", "commute   通勤する", "submit   提出する", "available   利用できる", "in advance   前もって", "",
         "I will have finished it", "by tomorrow.", "→ 未来完了", "もう一回とく：3, 7, 11"]
@@ -36,6 +36,19 @@ TRIG_EN = ["Trigonometry", "sin²θ + cos²θ = 1", "tanθ = sinθ / cosθ", "",
 KOBUN = ["古文  助動詞", "き・けり   過去", "つ・ぬ   完了", "む・むず   推量", "べし   当然・義務", "",
          "春はあけぼの。", "やうやう白くなりゆく", "山ぎは、すこしあかりて", "活用は声に出す"]
 BOOK = [MATH, ENG, PHYS, TRIG, HIST, CHEM, ENG2, KOBUN]
+GRAM_E = ["Spanish  verbs", "hablar   to speak", "comer   to eat", "vivir   to live", "estudiar   to study", "",
+          "He estudiado", "tres horas.", "→ present perfect", "review: ser / estar"]
+VOCAB_E = ["Vocabulary  p.48", "consistent   steady", "gradually   little by little", "maintain   keep up",
+           "eventually   in the end", "in advance   early", "", "use each one in", "a sentence", "→ redo 3, 7, 11"]
+PHYS_E = ["Equations of motion", "ma = F", "v = v₀ + at", "x = v₀t + ½at²", "v² − v₀² = 2ax", "", "slope  θ = 30°",
+          "ma = mg sinθ − μN", "N = mg cosθ", "a = g(sinθ − μcosθ)", "check the units"]
+CHEM_E = ["Redox", "2Cu + O₂ → 2CuO", "CuO + H₂ → Cu + H₂O", "oxidation  +2 → 0", "", "moles", "n = m / M", "CO₂  44 g/mol",
+          "8.8 g → 0.20 mol", "at STP  4.48 L"]
+HIST_E = ["World history", "1776  independence", "1789  French Revolution", "1848  revolutions", "1914  First World War",
+          "1945  United Nations", "", "learn the flow", "cause → event → result", "→ redo what I missed"]
+LIT_E = ["Poetry notes", "simile   like, as", "metaphor   A is B", "rhyme   ABAB", "rhythm   da-DUM", "",
+         "read it aloud twice", "mark the turn", "write one line", "of my own"]
+BOOK_EN = [MATH_EN, GRAM_E, PHYS_E, TRIG_EN, HIST_E, CHEM_E, VOCAB_E, LIT_E]
 
 
 def stroke(ink, order, rng, pts, a, b, color=PEN, width=5):
@@ -126,8 +139,9 @@ def draw(seed, lines_l, lines_r, font_path, out, figure=None):
 def make_all(root):
     font = f"{root}/font/KleeOne-SemiBold.ttf"
     for i in range(8):
-        fig = {0: parabola, 3: unit_circle, 5: parabola}.get(i)
+        fig = {0: parabola, 3: unit_circle}.get(i)
         draw(i, BOOK[i], BOOK[(i + 3) % 8], font, f"{root}/pages/p{i}", fig)
+        draw(i, BOOK_EN[i], BOOK_EN[(i + 3) % 8], font, f"{root}/pages/e{i}", fig)
     draw(20, MATH, TRIG[:10], font, f"{root}/pages/hero_ja", parabola)
     draw(20, MATH_EN, TRIG_EN, font, f"{root}/pages/hero_en", parabola)
 

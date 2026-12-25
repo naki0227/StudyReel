@@ -29,12 +29,13 @@ def cut_at(f):
 
 def build(lang):
     bpy.context.scene.render.use_motion_blur = False  # タイムラプスは1コマずつくっきり
-    st = Study("hero_ja")
+    st = Study("hero_" + lang)
+    book = "p" if lang == "ja" else "e"
 
     def frame(f):
         n, t, k = cut_at(f)
         r = rnd(n * 13 + 4)
-        st.book(f"p{PAGES[n]}")
+        st.book(f"{book}{PAGES[n]}")
         w0 = r.uniform(0.25, 0.55)
         w = w0 + 0.022 * k if n < len(CUTS) - 1 else 0.62 + 0.40 * ease_out(k / 15, 1.6)
         st.set(f, day_of(n) if n else 3, HOURS[n] + 0.10 * k, w, key=False)

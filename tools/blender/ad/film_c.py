@@ -10,19 +10,19 @@ import lib
 
 FPS = 30
 T = dict(
-    pull=4,          # 全画面の映像 → 4日目の札（引き始め）
-    tip=24,          # 4日目の札が前へ傾きはじめる
-    hit5=40,         # 5日目に当たる（曲の1拍目。以後は 15 コマ = 1拍）
-    chase=46,
-    rise=130,        # 波がカメラを追い越し、カメラが上へ抜ける（6拍）
-    top=165,         # 渦の全体
-    slow=253,        # 最後の3枚
-    press=295,       # 12/31 が「Vlogを作る」を押す（17拍）
-    wave=299,        # 1年分の絵が、渦を伝ってスマホへ流れこむ
-    result=323,      # できた
-    dive=325,        # 画面の動画へ
-    full=355,        # 画面いっぱい（21拍）
-    end=357,
+    pull=2,          # 全画面だと思っていた映像が、そのまま奥へ倒れはじめる（引く・倒れるを1つの動きに）
+    tip=9,
+    hit5=28,         # 5日目に当たる（曲の1拍目。以後は 15 コマ = 1拍）
+    chase=34,
+    rise=118,        # 波がカメラを追い越し、カメラが上へ抜ける（6拍）
+    top=153,         # 渦の全体
+    slow=241,        # 最後の3枚
+    press=283,       # 12/31 が「Vlogを作る」を押す（17拍）
+    wave=287,        # 1年分の絵が、渦を伝ってスマホへ流れこむ
+    result=311,      # できた
+    dive=313,        # 画面の動画へ
+    full=343,        # 画面いっぱい（21拍）
+    end=345,
 )
 LAST = DAYS - 1
 R_IN = 0.124
@@ -162,6 +162,8 @@ def build(lang):
         near = i < 24 and os.path.exists(f"{A}/cards/b{i:03d}.png")
         if near:
             photo = f"{A}/cards/a{i:03d}.jpg"
+            if i == 3 and os.path.exists(f"{A}/ui/day4_{lang}.jpg"):  # 全画面の映像と同じ絵（文字は言語ごと）
+                photo = f"{A}/ui/day4_{lang}.jpg"
             if i not in STUDIED or not os.path.exists(photo):
                 photo = f"{A}/cards/b{i:03d}.png"
             m = face_mat(f"face{i}", photo, f"{A}/cards/b{i:03d}.png")
@@ -230,7 +232,7 @@ def build(lang):
         for f, v in ((h0 - lead, 0.0), (h0 + lead + 1, 1.0)) if k > 3 else ((0, 1.0),):
             fo["rv"] = v
             fo.keyframe_insert('["rv"]', frame=f)
-        p0 = h0 + 14 if k > 12 else h0 + 22 if k > 3 else 84
+        p0 = h0 + 14 if k > 12 else h0 + 22 if k > 3 else 72
         if k > LAST - 5:  # 最後の数枚は、日付が読めるように染めない
             continue
         w0 = T["wave"] + 22 * (k / LAST) ** 0.62
@@ -240,7 +242,8 @@ def build(lang):
 
     # ---- 中心のスマホ
     global SCREEN
-    SCREEN = image_mat("screen", f"{A}/ui/home_{lang}.png", emission=1.0, rough=0.05) if os.path.exists(f"{A}/ui/home_{lang}.png") \
+    first = f"{A}/ui/c_{lang}/0000.jpg"
+    SCREEN = image_mat("screen", first, emission=1.0, rough=0.05) if os.path.exists(first) \
         else mat("screen", "#F3F6F9", rough=0.05, emit="#F3F6F9", strength=0.9)
     ph = phone("ph", SCREEN, "#DCE3EA")
     ph.location = (*PHONE_AT, PHONE_D / 2 + 0.0022)
@@ -289,12 +292,6 @@ def ui_frames(f, lang):
         p = f"{d}/{n:04d}.jpg"
         if os.path.exists(p):
             set_image(SCREEN, p)
-    # 4日目の札の中は、動き続ける動画
-    d = f"{lib.ASSETS}/ui/day4"
-    if f <= T["chase"] + 20 and os.path.isdir(d):
-        p = f"{d}/{f:04d}.jpg"
-        if os.path.exists(p):
-            set_image(bpy.data.materials["face3"], p)
 
 
 def props():
@@ -395,7 +392,7 @@ def cam(pts, front):
         g = max(f, 0)
         fr = front.get(g, LAST)
         # A：札の面から引く
-        k = clamp((g - T["pull"]) / 30)
+        k = clamp((g - T["pull"]) / 28)
         k = ease_out(k, 3.0) * ease_io(clamp(k * 5), 1.6)
         A_loc = mid - fw * lerp(d0, 0.150, k) + Vector((0, 0, lerp(0, 0.036, k))) + Vector((-fw.y, fw.x, 0)) * lerp(0, 0.020, k)
         A_tgt = mid + fw * lerp(0.0, 0.030, k) + Vector((0, 0, lerp(0, -0.004, k)))
