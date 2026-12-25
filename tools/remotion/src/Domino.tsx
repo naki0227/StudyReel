@@ -330,7 +330,7 @@ export const DominoAd: React.FC<{ lang?: AdLang; clean?: boolean; draft?: string
         {t.hook.map((w, i) => <Words key={w} f={g} at={0} out={A.stop - 2 + i} x={HOOK.x} y={lineY(i, lang)} size={SIZE[lang][i]} lang={lang} instant quick>{w}</Words>)}
         <Words f={g} at={A.stop + 4} out={A.slip - 4} x={HOOK.x} y={HOOK.y - (ja ? 6 : 20)} size={ja ? 140 : 176} lang={lang} stagger={0.5} quick>{t.day3}</Words>
         {/* 録画 */}
-        {t.lapse.map((w, i) => <Words key={w} f={g} at={A.end + 10 + i * 8} out={STOP - 6 + i * 2} x={84} y={502 + i * (ja ? 156 : 164)} size={ja ? 120 : 176} lang={lang} shadow="0 0 40px rgba(255,255,255,0.95), 0 0 14px rgba(255,255,255,0.75)">{w}</Words>)}
+        {t.lapse.map((w, i) => <Words key={w} f={g} at={A.end + 10 + i * 8} out={STOP - 6 + i * 2} x={84} y={502 + i * (ja ? 156 : 146)} size={ja ? 120 : 156} lang={lang} shadow="0 0 40px rgba(255,255,255,0.95), 0 0 14px rgba(255,255,255,0.75)">{w}</Words>)}
         {/* 4日目 */}
         <Words f={c} at={C.hit5 - 1} out={C.hit5 + 46} x={HOOK.x} y={HOOK.y - 20} size={ja ? 232 : 300} lang={lang} stagger={0.8}>{t.day4}</Words>
         {/* 渦 */}
