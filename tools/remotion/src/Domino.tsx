@@ -121,7 +121,7 @@ const TABS = { ja: ['今日', '今週', '先週', '今月', '先月', '今年'],
 const THUMB_DAYS = [3, 4, 5, 9, 16, 23];
 
 // 「Vlog・SNS用の動画」。f は本編のコマ
-const VlogSheet: React.FC<{ f: number; v: number; lang: AdLang; corner?: number }> = ({ f, v, lang, corner }) => {
+const VlogSheet: React.FC<{ f: number; v: number; lang: AdLang; corner?: number; week?: React.ReactNode }> = ({ f, v, lang, corner, week }) => {
   const c = useCopy();
   const bounce = useBounce();
   const making = f >= C.press + 3;
@@ -145,7 +145,7 @@ const VlogSheet: React.FC<{ f: number; v: number; lang: AdLang; corner?: number 
       <div style={{ position: 'absolute', left: 54, top: 186, padding: '10px 0', fontFamily: UI_JP, fontWeight: 500, fontSize: 40, color: UI.ink }}>{c.close}</div>
       <div style={{ position: 'absolute', left: 0, right: 0, top: 192, textAlign: 'center', fontFamily: UI_JP, fontWeight: 700, fontSize: 44, color: UI.ink }}>{c.vlogTitle}</div>
       <div style={{ position: 'absolute', left: 54, right: 54, top: 284, height: 90, borderRadius: 24, background: UI.line, padding: 6, boxSizing: 'border-box', display: 'flex' }}>
-        {TABS[lang].map((t, i) => <div key={t} style={{ flex: 1, borderRadius: 19, background: i === 5 ? 'white' : undefined, boxShadow: i === 5 ? '0 3px 10px rgba(0,0,0,0.08)' : undefined, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: UI_JP, fontWeight: 500, fontSize: lang === 'en' ? 24 : 32, color: UI.ink, whiteSpace: 'nowrap' }}>{t}</div>)}
+        {TABS[lang].map((t, i) => (week && i === 5 ? `${t} Pro` : t)).map((t, i) => <div key={t} style={{ flex: 1, borderRadius: 19, background: i === (week ? 1 : 5) ? 'white' : undefined, boxShadow: i === (week ? 1 : 5) ? '0 3px 10px rgba(0,0,0,0.08)' : undefined, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: UI_JP, fontWeight: 500, fontSize: lang === 'en' ? 24 : 32, color: UI.ink, whiteSpace: 'nowrap' }}>{t}</div>)}
       </div>
       {!done && <>
         <div style={{ position: 'absolute', left: 54, right: 54, top: 420, display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
@@ -176,17 +176,17 @@ const VlogSheet: React.FC<{ f: number; v: number; lang: AdLang; corner?: number 
       </>}
       {done && <>
         <div style={{ position: 'absolute', left: VLOG_VIDEO.x, top: VLOG_VIDEO.y, width: VLOG_VIDEO.w, height: VLOG_VIDEO.h, borderRadius: 44 * (corner ?? 1 - easeIO(lin(f, C.full - 12, 11))), overflow: 'hidden', transform: `scale(${mix(0.9, 1, appear)})`, background: UI.ink }}>
-          <div style={{ position: 'absolute', transform: `scale(${VLOG_VIDEO.w / 1080})`, transformOrigin: '0 0' }}><VlogFrame v={v} lang={lang} /></div>
+          <div style={{ position: 'absolute', transform: `scale(${VLOG_VIDEO.w / 1080})`, transformOrigin: '0 0' }}>{week ?? <VlogFrame v={v} lang={lang} />}</div>
         </div>
         <div style={{ position: 'absolute', left: 54, right: 54, top: 1862, height: 138, borderRadius: 999, background: UI.deep, color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 18, fontFamily: UI_JP, fontWeight: 700, fontSize: 46 }}>
           <svg viewBox="0 0 40 40" width={50} height={50} fill="none" stroke="white" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><path d="M20 5 v20 M13 12 l7 -7 l7 7" /><path d="M12 18 h-3 v16 h22 v-16 h-3" /></svg>
           {c.share}
         </div>
-        <div style={{ position: 'absolute', left: 60, right: 60, top: 2018, height: 82, display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontFamily: UI_JP, fontSize: 38, color: UI.ink }}>
+        {!week && <div style={{ position: 'absolute', left: 60, right: 60, top: 2018, height: 82, display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontFamily: UI_JP, fontSize: 38, color: UI.ink }}>
           {c.hashtags}
           <div style={{ width: 134, height: 80, borderRadius: 40, background: UI.acc, position: 'relative' }}><div style={{ position: 'absolute', right: 6, top: 6, width: 68, height: 68, borderRadius: 34, background: 'white', boxShadow: '0 3px 8px rgba(0,0,0,0.15)' }} /></div>
-        </div>
-        <div style={{ position: 'absolute', left: 54, right: 54, top: 2120, display: 'flex', gap: 28 }}>
+        </div>}
+        <div style={{ position: 'absolute', left: 54, right: 54, top: week ? 2030 : 2120, display: 'flex', gap: 28 }}>
           {[c.saveToPhotos, c.startOver].map((t) => <div key={t} style={{ flex: 1, height: 116, borderRadius: 999, background: UI.soft, color: UI.deep, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: UI_JP, fontWeight: 500, fontSize: 40 }}>{t}</div>)}
         </div>
       </>}
@@ -195,7 +195,7 @@ const VlogSheet: React.FC<{ f: number; v: number; lang: AdLang; corner?: number 
 };
 
 // できあがった1年の Vlog の画面（めくるノートの広告で使う）
-export const VlogDone: React.FC<{ v: number; lang: AdLang }> = ({ v, lang }) => <VlogSheet f={C.end + 60} v={v} lang={lang} corner={1} />;
+export const VlogDone: React.FC<{ v: number; lang: AdLang; week?: React.ReactNode }> = ({ v, lang, week }) => <VlogSheet week={week} f={C.end + 60} v={v} lang={lang} corner={1} />;
 export const REC_PRESS = A.press;
 
 // 3D のスマホに貼る画面。a：冒頭（0〜）、c：本編の「押す」10コマ前から、e：最後

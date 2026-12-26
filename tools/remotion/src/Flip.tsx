@@ -3,10 +3,12 @@
 // すべて時刻 t（秒）だけで決まる。3日目のあと、4日目のページがめくれきらずに戻る → スマホが飛び出して次へ進む。
 import React, { useEffect, useState } from 'react';
 import { AbsoluteFill, continueRender, delayRender, Img, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
-import { AdLang, AdLangContext, GlassBlur, useUIFonts } from './AppUI';
+import { AdLang, AdLangContext, GlassBlur, RecordingScreen, StatusBar, UI, UI_JP, UI_MINCHO, UI_SERIF, useUIFonts } from './AppUI';
 import { Rec, REC_PRESS, VlogDone } from './Domino';
 import data from './domino-data.json';
+import faces from './face-data.json';
 import times from './flip-data.json';
+import times23 from './flip23-data.json';
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 const mix = (a: number, b: number, p: number) => a + (b - a) * p;
@@ -43,12 +45,28 @@ const COPY = {
   },
 };
 
+// 2.3 の版で変わる言葉。名前は 3.0 で「スタディリール」になるので、それまでは StudyReel で探してもらう
+const COPY23 = {
+  ja: { hide: ['顔は、', 'かくせる。'], hideSub: 'ワンタップで、顔にモザイク', hideTag: '無料', year1: ['1週間', 'つづくと、'], vlogSub: '1週間のVlogも、無料', vlogTag: '7日ぶん', app: 'StudyReel' },
+  en: { hide: ['Hide', 'your face.'], hideSub: 'One tap pixelates your face', hideTag: 'Free', year1: ['Keep going', 'for a week…'], vlogSub: 'Your week in a vlog, free', vlogTag: '7 days', app: 'StudyReel' },
+};
+// 1週間ぶんの記録。日付は 2027年1月、日曜から。合計はホームの画面の「今週 10h 10m」と同じ 610 分
+const DAYS = { ja: ['日', '月', '火', '水', '木', '金', '土'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
+const WEEK: { src: string; min: number; ja: string; en: string }[] = [
+  { src: 'facem/0010', min: 80, ja: '数学', en: 'Math' }, { src: 'vlog/0015', min: 90, ja: '英語', en: 'English' }, { src: 'vlog/0019', min: 75, ja: '化学', en: 'Chemistry' },
+  { src: 'facem/0150', min: 85, ja: '数学', en: 'Math' }, { src: 'vlog/0031', min: 70, ja: '数学', en: 'Math' }, { src: 'vlog/0055', min: 65, ja: '物理', en: 'Physics' }, { src: 'facem/0060', min: 145, ja: '英語', en: 'English' },
+];
+const weekSrc = (i: number, lang: AdLang, k = 0) => { const [d, n] = WEEK[i].src.split('/'); return staticFile(`ad2/${d === 'vlog' ? `vlog_${lang}` : d}/${String(Number(n) + (d === 'vlog' ? Math.min(2, Math.floor(k / 8)) : k)).padStart(4, '0')}.jpg`); };
+const hm = (m: number, lang: AdLang) => { const h = Math.floor(m / 60), r = m % 60; return lang === 'ja' ? `${h ? `${h}時間` : ''}${r ? `${r}分` : ''}` : `${h ? `${h}h ` : ''}${r ? `${r}m` : ''}`.trim(); };
+
 // 1年ぶんの紙：各月の最初の場面（vlog の何コマ目か）
 const MONTHS = Array.from({ length: 12 }, (_, i) => ({ m: i + 1, v: data.vlog.findIndex((x) => x.m === i + 1) }));
 
 // ---------------------------------------------------------------- 時刻（秒）
-const FLIP = times;
-export const FLIP_FRAMES = Math.round(FLIP.total * 60);
+// 版：v3 は 3.0（1年の Vlog が無料）、v23 はいま公開中の 2.3（モザイクと1週間の Vlog。1年は有料なので出さない）
+export type FlipEdition = 'v3' | 'v23';
+const FLIP: Record<FlipEdition, typeof times & { hide?: number; zoom?: number; tap?: number }> = { v3: times, v23: times23 };
+export const flipFrames = (e: FlipEdition) => Math.round(FLIP[e].total * 60);
 
 const W = 940, H = 800, X = 70, SPINE = 950;
 
@@ -140,6 +158,76 @@ const Phone: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   </div>
 );
 
+// 録画の画面。朝から夜までの勉強が、数秒で流れる（映像は assets/study-timelapse.mp4）
+const FACES = faces.box.length;
+const face = (i: number, hidden = false) => staticFile(`ad2/${hidden ? 'facem' : 'face'}/${String(Math.min(FACES, Math.max(1, Math.round(i)))).padStart(4, '0')}.jpg`);
+const Film: React.FC<{ u: number }> = ({ u }) => {   // u：録画ボタンを押してからの秒
+  const on = u >= 0, secs = on ? Math.min(8700, Math.floor(u + 8700 * Math.pow(clamp(u / 2.3), 1.8))) : 0;
+  const p2 = (n: number) => String(n).padStart(2, '0');
+  const timer = secs < 3600 ? `${p2(Math.floor(secs / 60))}:${p2(secs % 60)}` : `${Math.floor(secs / 3600)}:${p2(Math.floor(secs / 60) % 60)}:${p2(secs % 60)}`;
+  return (
+    <div style={{ position: 'absolute', width: 1080, height: 2340, overflow: 'hidden' }}>
+      <Img src={face(on ? 1 + (FACES - 1) * Math.pow(clamp(u / 2.3), 1.25) : 1)} style={{ position: 'absolute', width: '100%', height: '100%', objectFit: 'cover', objectPosition: '34% 50%' }} />
+      <RecordingScreen height={2340} recording={on} timer={timer} press={on ? Math.exp(-9 * u) : 0} ripple={u < 0 ? 0 : clamp(u / 0.6)} morph={spring(u, 1.8, 9)} blink={Math.floor(u * 2) % 2 === 0} bare />
+    </div>
+  );
+};
+
+// 撮ったあとの確認の画面（VideoReviewView。実機の画面写真 assets/review.png と同じ並び）。u：「顔にモザイク」を押してからの秒
+const REVIEW = {
+  ja: { discard: '保存しない', title: 'プレビュー', save: '保存', tools: ['カット', 'フィルター', 'モザイク', '音楽'], face: '顔にモザイク', scene: 'この場面にもモザイク', sceneSub: '再生している場面だけ、モザイクを外せます', both: 'モザイクなしの動画も保存' },
+  en: { discard: 'Don’t save', title: 'Preview', save: 'Save', tools: ['Trim', 'Filter', 'Mosaic', 'Music'], face: 'Face mosaic', scene: 'Mosaic in this scene', sceneSub: 'Turn mosaic off just for the scene playing', both: 'Also save without mosaic' },
+};
+const Toggle: React.FC<{ y: number; on: number }> = ({ y, on }) => (
+  <div style={{ position: 'absolute', right: 40, top: y, width: 150, height: 70, borderRadius: 35, background: rgb([190, 196, 203], [158, 195, 226], clamp(on)) }}><div style={{ position: 'absolute', top: 5, left: mix(5, 51, on), width: 94, height: 60, borderRadius: 30, background: 'white', boxShadow: '0 3px 8px rgba(0,0,0,.15)' }} /></div>
+);
+const Review: React.FC<{ frame: number; u: number; lang: AdLang }> = ({ frame, u, lang }) => {
+  const r = REVIEW[lang], on = u >= 0, k = spring(u, 2, 9), more = out(clamp((u - 0.05) / 0.4));
+  const i = Math.min(FACES, Math.max(1, Math.round(frame))), [l, tp, rr, b] = faces.box[i - 1], V = { x: 299, y: 274, w: 482, h: 857 };
+  const icons = [<path key="a" d="M8 10 L32 30 M8 30 L32 10" />, <g key="b"><circle cx={20} cy={14} r={8} /><circle cx={14} cy={25} r={8} /><circle cx={26} cy={25} r={8} /></g>, <g key="c"><circle cx={20} cy={20} r={13} strokeDasharray="5 3" /><path d="M15 17 v1 M25 17 v1 M15 25 Q20 29 25 25" /></g>, <path key="d" d="M16 29 V9 L27 7 V26 M16 29 a4 3 0 1 1 -1 -3 M27 26 a4 3 0 1 1 -1 -3" />];
+  const row = (y: number, text: string) => <div style={{ position: 'absolute', left: 40, top: y, fontSize: 40, color: UI.ink }}>{text}</div>;
+  return (
+    <div style={{ position: 'absolute', width: 1080, height: 2340, background: UI.paper, fontFamily: UI_JP, fontWeight: 500 }}>
+      <StatusBar color={UI.ink} />
+      <div style={{ position: 'absolute', left: 40, top: 190, fontSize: 40, color: UI.sub }}>{r.discard}</div>
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 186, textAlign: 'center', fontFamily: lang === 'ja' ? UI_MINCHO : UI_SERIF, fontWeight: 500, fontSize: lang === 'ja' ? 46 : 54, color: UI.ink }}>{r.title}</div>
+      <div style={{ position: 'absolute', right: 40, top: 190, fontSize: 40, fontWeight: 700, color: UI.deep }}>{r.save}</div>
+      <div style={{ position: 'absolute', left: V.x, top: V.y, width: V.w, height: V.h, borderRadius: 34, overflow: 'hidden' }}>
+        <Img src={face(i)} style={{ position: 'absolute', width: '100%', height: '100%' }} />
+        {on && <Img src={face(i, true)} style={{ position: 'absolute', width: '100%', height: '100%' }} />}
+      </div>
+      {on && <div style={{ position: 'absolute', left: V.x + V.w * (l + rr) / 2, top: V.y + V.h * (tp + b) / 2, width: V.w * (rr - l) * 1.08, height: V.h * (b - tp) * 1.08, border: '5px dashed white', borderRadius: '50%', boxSizing: 'border-box', transform: `translate(-50%,-50%) scale(${mix(1.5, 1, k)})`, opacity: clamp(u / 0.08) }} />}
+      <svg viewBox="0 0 40 40" style={{ position: 'absolute', left: 54, top: 1174, width: 50 }} stroke={UI.ink} strokeWidth={6} strokeLinecap="round"><path d="M14 9 V31 M26 9 V31" /></svg>
+      <div style={{ position: 'absolute', left: 148, width: 803, top: 1191, height: 15, borderRadius: 8, background: UI.line }}><div style={{ width: `${(i / FACES) * 100}%`, height: '100%', borderRadius: 8, background: UI.deep }} /><div style={{ position: 'absolute', left: `calc(${(i / FACES) * 92}% - 0px)`, top: -22, width: 92, height: 60, borderRadius: 30, background: 'white', boxShadow: '0 3px 12px rgba(0,0,0,.16)' }} /></div>
+      <div style={{ position: 'absolute', right: 40, top: 1180, fontSize: 30, color: UI.sub }}>0:07</div>
+      <div style={{ position: 'absolute', left: 40, top: 1256, width: 1000, height: 86, borderRadius: 12, overflow: 'hidden', display: 'flex' }}>{Array.from({ length: 8 }, (_, n) => <Img key={n} src={face(8 + n * 21, on)} style={{ width: 125, height: 86, objectFit: 'cover', objectPosition: '50% 28%' }} />)}</div>
+      {r.tools.map((name, n) => <div key={name} style={{ position: 'absolute', left: 155 + n * 256 - 128, width: 256, top: 1382, textAlign: 'center', color: n === 2 ? UI.deep : UI.sub, fontSize: 27 }}><svg viewBox="0 0 40 40" width={58} height={58} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round">{icons[n]}</svg><div style={{ marginTop: 2 }}>{name}</div></div>)}
+      {row(1534, r.face)}<Toggle y={1527} on={k} />
+      <div style={{ opacity: more, transform: `translateY(${(1 - more) * -24}px)` }}>
+        {row(1618, r.scene)}<div style={{ position: 'absolute', left: 40, top: 1674, fontSize: 28, color: UI.sub }}>{r.sceneSub}</div><Toggle y={1631} on={1} />
+        {row(1742, r.both)}<Toggle y={1735} on={0} />
+      </div>
+      {u >= 0 && u < 0.6 && <div style={{ position: 'absolute', right: 115, top: 1562, width: 0, height: 0 }}><div style={{ position: 'absolute', left: -120, top: -120, width: 240, height: 240, borderRadius: 120, border: `${14 * (1 - u / 0.6)}px solid ${UI.deep}`, boxSizing: 'border-box', opacity: 1 - u / 0.6, transform: `scale(${0.3 + 0.9 * out(u / 0.6)})` }} /></div>}
+    </div>
+  );
+};
+
+// 1週間の Vlog（2.3 の見た目。左上に日付と教科・時間、下に帯）
+const WeekFrame: React.FC<{ v: number; lang: AdLang }> = ({ v, lang }) => {   // v：始まってからの秒
+  const ja = lang === 'ja', title = v < 0.4, i = Math.min(6, Math.floor(Math.max(0, v - 0.4) / 0.27)), k = Math.floor(((v - 0.4) % 0.27) * 60), w = WEEK[title ? 0 : i], total = hm(610, lang);
+  const shadow = '0 0 32px rgba(30,38,48,.55), 0 2px 14px rgba(30,38,48,.7)';
+  return (
+    <div style={{ position: 'absolute', width: 1080, height: 1920, overflow: 'hidden', fontFamily: UI_JP, color: 'white' }}>
+      <Img src={weekSrc(title ? 0 : i, lang, title ? 0 : i === 6 ? Math.min(20, k) : k)} style={{ position: 'absolute', width: '100%', height: '100%', objectFit: 'cover', ...(title ? { filter: 'blur(26px) brightness(.82)', transform: 'scale(1.08)' } : {}) }} />
+      {title ? <div style={{ position: 'absolute', left: 0, right: 0, top: 830, textAlign: 'center', textShadow: shadow }}><div style={{ fontSize: 96, fontWeight: 700 }}>{ja ? '今週の勉強' : 'This week’s study'}</div><div style={{ marginTop: 14, fontSize: 54, fontWeight: 500 }}>{ja ? `合計 ${total}` : `${total} total`}</div></div> : <>
+        <div style={{ position: 'absolute', left: 65, top: 192, textShadow: shadow }}><div style={{ fontSize: 54, fontWeight: 700, lineHeight: 1.25 }}>{ja ? `1/${3 + i}(${DAYS.ja[i]})` : `${DAYS.en[i]}, 1/${3 + i}`}</div><div style={{ marginTop: 9, fontSize: 35, fontWeight: 600 }}>{w[lang]} · {hm(w.min, lang)}</div></div>
+        <div style={{ position: 'absolute', left: 0, right: 0, top: 1399, display: 'flex', justifyContent: 'center' }}><div style={{ padding: '18px 39px', borderRadius: 60, background: 'rgba(0,0,0,.45)', fontSize: 46, fontWeight: 500, lineHeight: 1.2, whiteSpace: 'nowrap' }}>{ja ? `今週 ${total} · 7日連続` : `This week ${total} · 7-day streak`}</div></div>
+      </>}
+      <div style={{ position: 'absolute', right: 54, bottom: 50, fontFamily: UI_SERIF, fontWeight: 600, fontSize: 42, opacity: 0.85, textShadow: shadow }}>StudyReel</div>
+    </div>
+  );
+};
+
 // ---------------------------------------------------------------- 紙
 
 const Page: React.FC<{ bg?: string; up?: boolean; children?: React.ReactNode }> = ({ bg = PAGE.white, up, children }) => (
@@ -176,12 +264,12 @@ const useFlipFonts = () => {
   }, [handle]);
 };
 
-export const FlipAd: React.FC<{ lang?: AdLang }> = ({ lang = 'ja' }) => {
+export const FlipAd: React.FC<{ lang?: AdLang; edition?: FlipEdition }> = ({ lang = 'ja', edition = 'v3' }) => {
   useUIFonts();
   useFlipFonts();
   const { fps } = useVideoConfig();
   const t = useCurrentFrame() / fps;
-  const c = COPY[lang], ja = lang === 'ja', F = FLIP, en = ja ? '' : 'en-';
+  const v23 = edition === 'v23', c = { ...COPY[lang], ...COPY23[lang], ...(v23 ? {} : COPY[lang]) }, ja = lang === 'ja', F = FLIP[edition], en = ja ? '' : 'en-';
 
   const Head: React.FC<{ at: number; lines: string[]; sub?: string; size?: number }> = ({ at: s, lines, sub, size = 138 }) => {
     const q = out(at(t, s + 0.4, 0.45));
@@ -198,6 +286,9 @@ export const FlipAd: React.FC<{ lang?: AdLang }> = ({ lang = 'ja' }) => {
     const m = MONTHS[i], v = i === 0 ? m.v + Math.min(13, Math.max(0, Math.floor((t - F.year - 0.3) * 13))) : m.v + 1;
     return <Page><Img src={staticFile(`ad2/vlog_${lang}/${String(v).padStart(4, '0')}.jpg`)} style={{ position: 'absolute', left: 26, top: 34, width: W - 52, height: H - 60, objectFit: 'cover', objectPosition: '50% 38%', borderRadius: 16 }} /></Page>;
   };
+  const hide = F.hide ?? 0, zoomAt = F.zoom ?? 0, tap = F.tap ?? 0;
+  const dayPhoto = (i: number) => <Page><Img src={weekSrc(i, lang, i === 0 ? Math.min(40, Math.max(0, Math.floor((t - F.year - 0.3) * 24))) : 0)} style={{ position: 'absolute', left: 26, top: 34, width: W - 52, height: H - 60, objectFit: 'cover', objectPosition: WEEK[i].src.startsWith('f') ? '50% 34%' : '50% 38%', borderRadius: 16 }} /></Page>;
+  const weekday = (i: number) => <Page up><div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontFamily: FONT, fontWeight: 800, fontSize: ja ? 400 : 320, letterSpacing: '-0.04em', color: `rgb(${HOTS[i % 5].join(',')})` }}>{DAYS[lang][i]}</div></Page>;
   const month = (i: number) => <Page up><div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontFamily: FONT, fontWeight: 800, fontSize: ja ? 330 : 320, letterSpacing: '-0.04em', color: `rgb(${HOTS[i % 5].join(',')})` }}>{c.month(i + 1)}</div></Page>;
 
   // 4日目のページ：70度まで持ち上がって、力が抜けて、ぱたんと戻る
@@ -217,10 +308,14 @@ export const FlipAd: React.FC<{ lang?: AdLang }> = ({ lang = 'ja' }) => {
     { a: t < F.push ? lift : turn(F.push, 0.72),
       front: <Page>{sticker('mug', F.turns[1] + 0.32, F.fail + 0.5, -6)}<div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}><Rise t={t} at={F.quit} lines={[c.quit]} size={ja ? 178 : 148} step={0.055} wobble={F.quit + 0.55} align="center" /></div></Page>,
       back: <Page up bg={PAGE.film}><Head at={F.film + 0.4} lines={c.film} sub={c.filmSub} /></Page> },
-    { a: turn(F.see, 0.7), front: <Page bg={PAGE.film} />, back: <Page up bg={PAGE.see}><Head at={F.see + 0.36} lines={c.see} sub={c.seeSub} size={ja ? 190 : 138} /></Page> },
+    ...(v23 ? [{ a: turn(hide, 0.7), front: <Page bg={PAGE.film} />, back: <Page up bg={PAGE.vlog}><Head at={hide + 0.36} lines={c.hide} sub={c.hideSub} /></Page> }] : []),
+    { a: turn(F.see, 0.7), front: <Page bg={v23 ? PAGE.vlog : PAGE.film} />, back: <Page up bg={PAGE.see}><Head at={F.see + 0.36} lines={c.see} sub={c.seeSub} size={ja ? 190 : 138} /></Page> },
     { a: turn(F.grow, 0.7), front: <Page bg={PAGE.see} />, back: <Page up bg={PAGE.grow}><Head at={F.grow + 0.36} lines={c.grow} sub={c.growSub} /></Page> },
-    { a: turn(F.year, 0.7), front: <Page bg={PAGE.grow} />, back: <Page up><div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}><Rise t={t} at={F.year + 0.36} lines={c.year1} size={ja ? 128 : 140} align="center" /></div></Page> },
-    ...MONTHS.map((_, i) => ({ a: turn(F.riff[i], mix(0.5, 0.3, i / 11)), front: photo(i), back: i < 11 ? month(i + 1) : <Page up bg={PAGE.vlog}><Head at={F.vlog + 0.02} lines={c.vlog} sub={c.vlogSub} size={ja ? 124 : 138} /></Page> })),
+    { a: turn(F.year, 0.7), front: <Page bg={PAGE.grow} />, back: <Page up><div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}><Rise t={t} at={F.year + 0.36} lines={c.year1} size={v23 && ja ? 170 : ja ? 128 : 140} align="center" /></div></Page> },
+    ...(v23 ? WEEK : MONTHS).map((_, i, all) => {
+      const lastOne = i === all.length - 1;
+      return { a: turn(F.riff[i], mix(0.5, v23 ? 0.36 : 0.3, i / (all.length - 1))), front: v23 ? dayPhoto(i) : photo(i), back: lastOne ? <Page up bg={PAGE.vlog}><Head at={F.vlog + 0.02} lines={c.vlog} sub={c.vlogSub} size={ja ? 124 : 138} /></Page> : v23 ? weekday(i + 1) : month(i + 1) };
+    }),
     { a: turn(F.shut, 0.72), front: <Board><div style={{ position: 'absolute', inset: '0 16px 16px' }}><Page bg={PAGE.vlog} /></div></Board>,
       back: <Board up><div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(0deg, rgba(20,45,75,.28), rgba(20,45,75,.05) 6%, transparent 14%)' }} /><Img src={staticFile('assets/app-icon.png')} style={{ position: 'absolute', left: '50%', top: '50%', width: 400, height: 400, margin: '-205px 0 0 -200px', borderRadius: 92, boxShadow: '0 18px 44px rgba(20,45,75,.28)' }} /></Board> },
   ];
@@ -245,8 +340,14 @@ export const FlipAd: React.FC<{ lang?: AdLang }> = ({ lang = 'ja' }) => {
   const shift = (1 - open) * -400 + shut * 170 - 90 * push;
   const tilt = (1 - open) * -4 + shut * -4 + (t < t1 ? (1 - t / t1) * -11 : 0);
 
+  // モザイクの場面だけ、スマホの画面へ寄って、押した所を見せる
+  const back = v23 ? inOut(at(t, F.see - 0.62, 0.62)) : 0;
+  const zoom = v23 ? inOut(at(t, zoomAt, 0.95)) * (1 - back) : 0;            // 1段目：動画とボタンの両方
+  const near = v23 ? inOut(at(t, tap + 0.22, 0.75)) * (1 - back) : 0;        // 2段目：押したら、顔へ
+  const z = Math.exp(Math.log(1.78) * zoom + Math.log(1.75) * near), fx = mix(688, 706, near), fy = mix(1075, 962, near);
+  const cam = `translate(${(540 - fx) * zoom}px, ${(960 - fy) * zoom}px) scale(${z})`;
   const film = t - F.film - 0.12, off = (x: number) => into(at(t, x - 0.17, 0.26));
-  const e = t - F.end, word = Array.from(c.app), typeAt = 0.55, per = ja ? 0.075 : 0.06;
+  const e = t - F.end, word = Array.from(c.app), typeAt = 0.55, per = ja && !v23 ? 0.075 : 0.06;
   const typed = Math.max(0, Math.min(word.length, Math.floor((e - typeAt) / per)));
   const bar = spring(e - 0.25, 1.6, 7), store = spring(e - typeAt - word.length * per - 0.12, 1.6, 7);
   const bob = (i: number) => Math.sin(t * 2.1 + i * 1.3) * 6 * clamp(e - 0.6);
@@ -257,12 +358,18 @@ export const FlipAd: React.FC<{ lang?: AdLang }> = ({ lang = 'ja' }) => {
       <AbsoluteFill style={{ background: '#FBFCFE' }}>
         <style>{CSS}</style>
         <svg width={0} height={0} style={{ position: 'absolute' }}><filter id="puff" x="-20%" y="-20%" width="140%" height="140%" colorInterpolationFilters="sRGB"><feGaussianBlur in="SourceAlpha" stdDeviation="3.2" result="b" /><feSpecularLighting in="b" surfaceScale="5" specularConstant=".55" specularExponent="16" lightingColor="#fff" result="l"><feDistantLight azimuth="235" elevation="48" /></feSpecularLighting><feComposite in="l" in2="SourceAlpha" operator="in" result="c" /><feComposite in="SourceGraphic" in2="c" operator="arithmetic" k1="0" k2="1" k3=".42" k4="0" /></filter></svg>
+        <div style={{ position: 'absolute', inset: 0, transformOrigin: `${fx}px ${fy}px`, transform: zoom > 0 ? cam : undefined }}>
         <div style={{ position: 'absolute', left: X, top: SPINE, width: W, height: H, transformOrigin: '50% 0', perspective: 3000, perspectiveOrigin: '50% 0%', filter: 'drop-shadow(14px 28px 30px rgba(20,45,75,.18))', transform: `translateY(${y + shift}px) rotate(${tilt}deg) scale(${s * (1 + squash * 0.6)}, ${s * (1 - squash)})` }}>
           {leaves.map((l, i) => visible[i] && <Leaf key={i} a={l.a} z={l.a < 90 ? 100 - i : 100 + i} front={l.front} back={l.back} />)}
           <Rings />
           <div style={{ position: 'absolute', inset: 0, zIndex: 400 }}>
-            <Stand u={film} gone={off(F.see)} x={W / 2 + 130} bottom={H - 14} w={PW} h={PH} turn={3}><Phone><Rec g={REC_PRESS + (t - F.press) * 30} inset={40} lang={lang} /></Phone></Stand>
-            <Sticker id="study" u={film - 0.5} gone={off(F.see)} x={180} y={H - 200} size={270} turn={-9} />
+            <Stand u={film} gone={off(v23 ? hide : F.see)} x={W / 2 + 130} bottom={H - 14} w={PW} h={PH} turn={3}><Phone>{v23 ? <Film u={t - F.press} /> : <Rec g={REC_PRESS + (t - F.press) * 30} inset={40} lang={lang} />}</Phone></Stand>
+            <Sticker id="study" u={film - 0.5} gone={off(v23 ? hide : F.see)} x={180} y={H - 200} size={270} turn={-9} />
+
+            {v23 && <>
+              <Stand u={t - hide - 0.38} gone={off(F.see)} x={W / 2 + 130} bottom={H - 14} w={PW} h={PH} turn={3}><Phone><Review frame={6 + Math.max(0, t - hide - 0.38) * 17} u={t - tap} lang={lang} /></Phone></Stand>
+              <Tag text={c.hideTag} u={t - hide - 0.85} gone={off(zoomAt + 0.3)} x={200} y={H - 260} turn={-9} color="#3E7CB8" />
+            </>}
 
             <Stand u={t - F.see - 0.52} gone={off(F.grow)} x={W / 2} bottom={H + 6} w={500} h={900} turn={8} dx={176} scale={0.94}><Shot src={`study-${en}3`} /></Stand>
             <Stand u={t - F.see - 0.38} gone={off(F.grow)} x={W / 2} bottom={H - 20} w={540} h={972} turn={-5} dx={-166}><Shot src={`study-${en}2`} /></Stand>
@@ -271,9 +378,10 @@ export const FlipAd: React.FC<{ lang?: AdLang }> = ({ lang = 'ja' }) => {
             <Stand u={t - F.grow - 0.38} gone={off(F.year)} x={W / 2 + 110} bottom={H - 14} w={540} h={972} turn={4}><Shot src={`study-${en}1`} /></Stand>
             <Tag text={c.growTag} u={t - F.grow - 0.85} gone={off(F.year)} x={330} y={H - 270} turn={-9} color="#3E7CB8" />
 
-            <Stand u={t - F.vlog - 0.1} gone={off(F.shut)} x={W / 2 + 110} bottom={H - 14} w={PW} h={PH} turn={3}><Phone><VlogDone v={Math.max(0, (t - F.vlog - 0.35) * 45)} lang={lang} /></Phone></Stand>
+            <Stand u={t - F.vlog - 0.1} gone={off(F.shut)} x={W / 2 + 110} bottom={H - 14} w={PW} h={PH} turn={3}><Phone>{v23 ? <VlogDone v={0} lang={lang} week={<WeekFrame v={t - F.vlog - 0.35} lang={lang} />} /> : <VlogDone v={Math.max(0, (t - F.vlog - 0.35) * 45)} lang={lang} />}</Phone></Stand>
             <Tag text={c.vlogTag} u={t - F.vlog - 0.7} gone={off(F.shut)} x={300} y={H - 240} turn={-9} color="#3E7CB8" />
           </div>
+        </div>
         </div>
 
         {e > 0 && <>
