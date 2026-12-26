@@ -56,7 +56,7 @@ const timerText = (p: number) => {
 
 // 録画の画面。g は動画全体のコマ。inset：画面の上下が画角からはみ出すぶん、部品を内側へ寄せる
 const UNDER = 450 / 210;   // 全画面では、部品の下端を 1680 に。SNS の説明文に「止める」ボタンが隠れない
-const Rec: React.FC<{ g: number; inset: number; lang: AdLang; uiOpacity?: number }> = ({ g, inset, lang, uiOpacity = 1 }) => {
+export const Rec: React.FC<{ g: number; inset: number; lang: AdLang; uiOpacity?: number }> = ({ g, inset, lang, uiOpacity = 1 }) => {
   const bounce = useBounce();
   const H = 2340;
   const p = g - A.press;
@@ -88,7 +88,7 @@ const ClipLabel: React.FC<{ scrim?: number; text?: number }> = ({ scrim = 1, tex
 const DAY4_MIN = 145;     // cardinfo.minutes(3)
 
 // できた1年の Vlog の1コマ（1080×1920）。始めに題、あとは左上に月とその月の合計、右上に日付、下に帯、右下に透かし
-const VlogFrame: React.FC<{ v: number; lang: AdLang }> = ({ v, lang }) => {
+export const VlogFrame: React.FC<{ v: number; lang: AdLang }> = ({ v, lang }) => {
   const i = Math.min(VLOG_LAST, Math.max(0, Math.round(v)));
   const m = data.vlog[i];
   const ja = lang === 'ja';
@@ -193,6 +193,10 @@ const VlogSheet: React.FC<{ f: number; v: number; lang: AdLang; corner?: number 
     </div>
   );
 };
+
+// できあがった1年の Vlog の画面（めくるノートの広告で使う）
+export const VlogDone: React.FC<{ v: number; lang: AdLang }> = ({ v, lang }) => <VlogSheet f={C.end + 60} v={v} lang={lang} corner={1} />;
+export const REC_PRESS = A.press;
 
 // 3D のスマホに貼る画面。a：冒頭（0〜）、c：本編の「押す」10コマ前から、e：最後
 export const screenFrames = { a: A.end, c: C.end - (C.press - 10) + 1, e: E.end };

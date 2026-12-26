@@ -16,6 +16,7 @@ import { Proto4, PROTO4_FRAMES } from './Proto4';
 import { Room3DTest } from './Room3D';
 import { Proto5, PROTO5_FRAMES } from './Proto5';
 import { Proto6, PROTO6_FRAMES } from './Proto6';
+import { FLIP_FRAMES, FlipAd } from './Flip';
 import { DOMINO_FRAMES, DominoAd, DominoDay4, DominoScreen, screenFrames } from './Domino';
 import { Proto7, PROTO7_FRAMES } from './Proto7';
 import { IconConceptsSheet } from './IconConcepts';
@@ -60,6 +61,8 @@ export const Root: React.FC = () => (
   {/* 3D モデルを作るための見本：--props '{"view":"side"}' */}
   <Still id="MochiRef" component={MochiRef} width={2048} height={2048} defaultProps={{ view: 'front' as RefView }} />
   <Still id="IconConcepts" component={IconConceptsSheet} width={1360} height={1700} />
+  {/* 2027年 新年の広告「めくるノート」。会社サイトの紹介動画と同じ動き */}
+  <Composition id="FlipAd" component={FlipAd} durationInFrames={FLIP_FRAMES} fps={60} width={1080} height={1920} defaultProps={{ lang: 'ja' as const }} />
   {/* 2027年 新年の広告「4日目のドミノ」。3D のコマは tools/blender/ad から */}
   <Composition id="DominoAd" component={DominoAd} durationInFrames={DOMINO_FRAMES} fps={30} width={1080} height={1920} defaultProps={{ lang: 'ja' as const, clean: false }} />
   {(['a', 'c', 'e'] as const).map((part) => (
