@@ -107,8 +107,10 @@
 "全部録画（等速）" = "Full recording (real-time)";
 "月額・年額は自動更新のサブスクリプションです。購入確定時（無料期間がある場合は終了時）にApple IDへ請求され、期間終了の24時間前までに解約しない限り自動で更新されます。解約はApple IDの設定からいつでもできます。" = "Monthly and yearly plans are auto-renewable subscriptions. Payment is charged to your Apple ID at confirmation of purchase (or when a free trial ends) and renews automatically unless canceled at least 24 hours before the end of the current period. Cancel anytime in your Apple ID settings.";
 "買い切りは一度の購入でずっと使えます。" = "Lifetime is a one-time purchase.";
-"無料で試す" = "Try for Free";
-"最初の%@は無料" = "First %@ free";
+"%@無料で試す" = "Try Free for %@";
+"%@は無料です。無料期間が終わると、自動で %@ が請求され、解約するまで更新されます。" = "Free for %@. When the free trial ends, you will be charged %@ automatically, and it renews until you cancel.";
+"無料期間が終わる24時間前までに解約すれば、料金はかかりません。" = "Cancel at least 24 hours before the trial ends and you won't be charged.";
+"最初の%@は無料、その後 %@" = "Free for %@, then %@";
 "一度の購入でずっと使える" = "One-time purchase";
 "1週間" = "1 week";
 "%d日間" = "%d days";

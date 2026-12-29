@@ -60,18 +60,23 @@ jobs:
       - name: Take screenshot
         run: |
           set -o pipefail
-          xcodebuild test \
-            -project StudyTimerAndVideo.xcodeproj \
-            -scheme StudyReelReview \
-            -destination "id=${{ steps.sim.outputs.udid }}" \
-            -derivedDataPath build \
-            -only-testing:StudyTimerAndVideoTests/ReviewScreenshotTests \
-            -resultBundlePath Review.xcresult \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tail -40 && status=0 || status=$?
-          # 失敗しても、そのときの画面を見られるようにスクリーンショットは取り出す
           mkdir -p shots
-          xcrun xcresulttool export attachments --path Review.xcresult --output-path shots
-          ls -la shots
+          status=0
+          # 審査の人が見る英語と、日本語の両方で撮る
+          for lang in en ja; do
+            xcodebuild test \
+              -project StudyTimerAndVideo.xcodeproj \
+              -scheme StudyReelReview \
+              -destination "id=${{ steps.sim.outputs.udid }}" \
+              -derivedDataPath build \
+              -testLanguage "$lang" \
+              -only-testing:StudyTimerAndVideoTests/ReviewScreenshotTests \
+              -resultBundlePath "Review-$lang.xcresult" \
+              CODE_SIGNING_ALLOWED=NO 2>&1 | tail -40 || status=1
+            # 失敗しても、そのときの画面を見られるようにスクリーンショットは取り出す
+            xcrun xcresulttool export attachments --path "Review-$lang.xcresult" --output-path "shots/$lang" || true
+          done
+          ls -laR shots
           exit $status
 
       - name: Upload

@@ -7,7 +7,7 @@
 
 app: com.ni.StudyTimerAndVideo
 version: "3.0"
-build: 241            # "latest" にすると、このバージョンで最後に上げたビルド
+build: 242            # "latest" にすると、このバージョンで最後に上げたビルド
 release: manual       # manual: 承認されたら自分で公開 / after_approval: 承認されたらすぐ公開
 submit_for_review: true    # true にしてマージすると、反映したあと審査に出す
 withdraw_to_update: true   # 審査待ちのときにスクリーンショットかビルドが変わっていたら、取り下げて差し替えてから出し直す。前のバージョン（2.3.1 など）が審査待ちのままなら、取り下げてこのバージョンとして出し直す
@@ -255,8 +255,8 @@ review:
     - 10-second clips: instead of a photo, a member can share a 10-second clip of their own time-lapse, re-pixelated on device and previewed before sending. Same limits as photos.
     - Siri / Control Center: "Start studying with StudyReel" opens the app; when a session starts from outside the app, a 3-second countdown with a "don't film" option appears before the camera records.
     - School codes: teachers' class view is unlocked by a school code that we issue to cram schools (organizations) under a contract billed outside the app (Guideline 3.1.3(c)). Individuals cannot buy it, and students use the free app. Parents' extra insights are sold only as StudyReel Pro (in-app purchase).
+    - 3.0 (242): the purchase screen now states, right above the button, how long the free trial lasts and the amount charged automatically when it ends.
     - New in 3.0 (on device only): all vlogs (today/week/month/year) are free, built from small per-day clips the app prepares from the user's own recordings when idle. The face mosaic follows faces at the frame edge (oval or square). The back camera can use the 0.5x lens.
-    - 2.3.1: the onboarding button before the camera prompt now says "Next".
     - 2.3: a Break button pauses the timer while filming; a subject menu splits a session into records; the camera can be switched while recording.
     - 2.2 (local only): exam-time timer, "Days to Exam" widget (App Group) and a pre-exam share card.
     - 2.1 Block apps while recording (Family Controls, approved): opt in at Settings → Focus, grant Screen Time for yourself (.individual), pick apps in FamilyActivityPicker; shielded only while recording; the app sees only opaque tokens.

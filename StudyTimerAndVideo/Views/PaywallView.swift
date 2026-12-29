@@ -174,6 +174,7 @@ struct PaywallView: View {
                         .foregroundColor(.secondary)
                 }
 
+                billingTerms
                 purchaseButton
             }
 
@@ -202,22 +203,18 @@ struct PaywallView: View {
                     .foregroundColor(isSelected ? ReelTheme.accentDeep : .secondary)
 
                 VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 6) {
-                        Text(planTitle(for: product))
-                            .font(.headline)
-                        if isRecommended(product) {
-                            Text(L10n.string("おすすめ"))
-                                .font(.caption2.weight(.bold))
-                                .foregroundColor(ReelTheme.accentDeep)
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 3)
-                                .background(ReelTheme.accentSoft)
-                                .clipShape(Capsule())
-                        }
+                    // 札は名前の上に置く（横に並べると、英語で幅が足りず折れて崩れる）
+                    if isRecommended(product) {
+                        Text(L10n.string("おすすめ"))
+                            .font(.caption2.weight(.bold))
+                            .foregroundColor(ReelTheme.accentDeep)
                     }
+                    Text(planTitle(for: product))
+                        .font(.headline)
                     if let detail = planDetail(for: product) {
                         Text(detail)
                             .font(.caption)
+                            .multilineTextAlignment(.leading)
                             .foregroundColor(.secondary)
                     }
                 }
@@ -240,6 +237,25 @@ struct PaywallView: View {
             )
         }
         .buttonStyle(.plain)
+    }
+
+    // 無料期間の長さと、そのあと自動で請求される金額を、ボタンのすぐ上にはっきり出す
+    // （3.0 の審査で、小さい注意書きだけでは分かりにくいと指摘された。ガイドライン 3.1.2(c)）
+    @ViewBuilder
+    private var billingTerms: some View {
+        if !storeKit.isProUnlocked, let product = selectedProduct, let period = storeKit.freeTrialPeriod(for: product) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L10n.format("%@は無料です。無料期間が終わると、自動で %@ が請求され、解約するまで更新されます。", periodText(period), priceLabel(for: product)))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(.primary)
+                Text(L10n.string("無料期間が終わる24時間前までに解約すれば、料金はかかりません。"))
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 4)
+        }
     }
 
     private var purchaseButton: some View {
@@ -292,8 +308,8 @@ struct PaywallView: View {
         if storeKit.isProUnlocked {
             return L10n.string("Proは有効です")
         }
-        if let product = selectedProduct, storeKit.freeTrialPeriod(for: product) != nil {
-            return L10n.string("無料で試す")
+        if let product = selectedProduct, let period = storeKit.freeTrialPeriod(for: product) {
+            return L10n.format("%@無料で試す", periodText(period))
         }
         return L10n.string("Proを始める")
     }
@@ -301,7 +317,7 @@ struct PaywallView: View {
     private func planDetail(for product: Product) -> String? {
         var parts: [String] = []
         if let period = storeKit.freeTrialPeriod(for: product) {
-            parts.append(L10n.format("最初の%@は無料", periodText(period)))
+            parts.append(L10n.format("最初の%@は無料、その後 %@", periodText(period), priceLabel(for: product)))
         }
         if let monthly = monthlyEquivalent(for: product) {
             parts.append(L10n.format("月あたり %@", monthly))
@@ -309,7 +325,7 @@ struct PaywallView: View {
         if product.id == StoreKitManager.lifetimeID {
             parts.append(L10n.string("一度の購入でずっと使える"))
         }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        return parts.isEmpty ? nil : parts.joined(separator: "\n")
     }
 
     private func periodText(_ period: Product.SubscriptionPeriod) -> String {
@@ -317,7 +333,7 @@ struct PaywallView: View {
         case .day:
             return period.value == 7 ? L10n.string("1週間") : L10n.format("%d日間", period.value)
         case .week:
-            return L10n.format("%d週間", period.value)
+            return period.value == 1 ? L10n.string("1週間") : L10n.format("%d週間", period.value)
         case .month:
             return L10n.format("%dか月", period.value)
         case .year:
