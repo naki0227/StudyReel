@@ -203,19 +203,14 @@ struct PaywallView: View {
                     .foregroundColor(isSelected ? ReelTheme.accentDeep : .secondary)
 
                 VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 6) {
-                        Text(planTitle(for: product))
-                            .font(.headline)
-                        if isRecommended(product) {
-                            Text(L10n.string("おすすめ"))
-                                .font(.caption2.weight(.bold))
-                                .foregroundColor(ReelTheme.accentDeep)
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 3)
-                                .background(ReelTheme.accentSoft)
-                                .clipShape(Capsule())
-                        }
+                    // 札は名前の上に置く（横に並べると、英語で幅が足りず折れて崩れる）
+                    if isRecommended(product) {
+                        Text(L10n.string("おすすめ"))
+                            .font(.caption2.weight(.bold))
+                            .foregroundColor(ReelTheme.accentDeep)
                     }
+                    Text(planTitle(for: product))
+                        .font(.headline)
                     if let detail = planDetail(for: product) {
                         Text(detail)
                             .font(.caption)
@@ -338,7 +333,7 @@ struct PaywallView: View {
         case .day:
             return period.value == 7 ? L10n.string("1週間") : L10n.format("%d日間", period.value)
         case .week:
-            return L10n.format("%d週間", period.value)
+            return period.value == 1 ? L10n.string("1週間") : L10n.format("%d週間", period.value)
         case .month:
             return L10n.format("%dか月", period.value)
         case .year:

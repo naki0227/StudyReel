@@ -26,7 +26,7 @@ final class ReviewScreenshotTests: XCTestCase {
         XCTAssertEqual(store.trialEligibleProductIDs, Set(StoreKitManager.saleIDs), "無料期間を使える状態になっていません")
 
         // 画面いっぱいに縦長で描いて、スクロールの下にある商品の欄まで入れる
-        let size = CGSize(width: 402, height: 1900)
+        let size = CGSize(width: 402, height: 2300)
         let host = UIHostingController(rootView: PaywallView().environmentObject(store))
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         let window = UIWindow(windowScene: scene)
