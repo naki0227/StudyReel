@@ -23,7 +23,7 @@ App Store Small Business Program に入っているか（手数料 15%）もあ�
 - Type: `Free`
 - Duration: `1 Week`
 - 対象: 新規ユーザー
-- アプリは `isEligibleForIntroOffer` を確認して、対象者にだけ「最初の1週間は無料」「無料で試す」を表示します。
+- アプリは `isEligibleForIntroOffer` を確認して、対象者にだけ無料期間を表示します。購入ボタンのすぐ上に、無料期間の長さ・そのあと自動で請求される金額・解約の期限を出します（3.0 の審査で 3.1.2(c) の指摘を受けたため）。
 
 ## Product 1: Monthly
 

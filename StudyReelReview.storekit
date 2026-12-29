@@ -1,37 +1,73 @@
 {
-  "identifier" : "6A2F1C3E-8D4B-4E7A-9C11-5B3D2E8F4A10",
-  "nonRenewingSubscriptions" : [
-
-  ],
-  "products" : [
+  "identifier": "6A2F1C3E-8D4B-4E7A-9C11-5B3D2E8F4A10",
+  "nonRenewingSubscriptions": [],
+  "products": [],
+  "settings": {
+    "_locale": "ja",
+    "_storefront": "JPN",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [
     {
-      "displayPrice" : "4800",
-      "familyShareable" : false,
-      "internalID" : "6756177601",
-      "localizations" : [
+      "id": "21500001",
+      "localizations": [],
+      "name": "StudyReel Pro",
+      "subscriptions": [
         {
-          "description" : "Proの機能をずっと使えます",
-          "displayName" : "StudyReel Pro（買い切り）",
-          "locale" : "ja"
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "4800",
+          "familyShareable": true,
+          "groupNumber": 1,
+          "internalID": "6756177603",
+          "introductoryOffer": {
+            "internalID": "67561776031",
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1W"
+          },
+          "localizations": [
+            {
+              "description": "",
+              "displayName": "StudyReel Pro 年額",
+              "locale": "ja"
+            }
+          ],
+          "productID": "com.ni.StudyReel.pro.yearly",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "StudyReel Pro 年額",
+          "subscriptionGroupID": "21500001",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "600",
+          "familyShareable": true,
+          "groupNumber": 2,
+          "internalID": "6756177602",
+          "introductoryOffer": {
+            "internalID": "67561776021",
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1W"
+          },
+          "localizations": [
+            {
+              "description": "",
+              "displayName": "StudyReel Pro 月額",
+              "locale": "ja"
+            }
+          ],
+          "productID": "com.ni.StudyReel.pro.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "StudyReel Pro 月額",
+          "subscriptionGroupID": "21500001",
+          "type": "RecurringSubscription"
         }
-      ],
-      "productID" : "com.ni.StudyReel.pro.lifetime",
-      "referenceName" : "Pro Lifetime",
-      "type" : "NonConsumable"
+      ]
     }
   ],
-  "settings" : {
-    "_locale" : "ja",
-    "_storefront" : "JPN",
-    "_storeKitErrors" : [
-
-    ]
-  },
-  "subscriptionGroups" : [
-
-  ],
-  "version" : {
-    "major" : 4,
-    "minor" : 0
+  "version": {
+    "major": 4,
+    "minor": 0
   }
 }

@@ -5,11 +5,11 @@ import XCTest
 @testable import StudyTimerAndVideo
 
 // App Store の審査に出す、課金画面のスクリーンショットを作る。
-// StudyReelReview.storekit の商品（買い切り）を読み込ませた本物の PaywallView を描いて、画像を添付する。
-// review-shot.yml が添付を取り出して appstore/purchases/ に置く画像にする
+// StudyReelReview.storekit の商品（月額・年額、1週間無料）を読み込ませた本物の PaywallView を描いて、画像を添付する。
+// 無料期間の長さと、そのあとの請求額が見えることを、この画像で確かめる（ガイドライン 3.1.2(c)）
 @MainActor
 final class ReviewScreenshotTests: XCTestCase {
-    func testLifetimePaywall() async throws {
+    func testTrialPaywall() async throws {
         let config = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
@@ -22,7 +22,8 @@ final class ReviewScreenshotTests: XCTestCase {
         UserDefaults.standard.set(false, forKey: "debug_pro_unlocked")
         let store = StoreKitManager()
         await store.refresh()
-        XCTAssertTrue(store.products.contains { $0.id == StoreKitManager.lifetimeID }, "買い切りの商品を読み込めません")
+        XCTAssertEqual(Set(store.products.map(\.id)), Set(StoreKitManager.saleIDs), "月額・年額の商品を読み込めません")
+        XCTAssertEqual(store.trialEligibleProductIDs, Set(StoreKitManager.saleIDs), "無料期間を使える状態になっていません")
 
         // 画面いっぱいに縦長で描いて、スクロールの下にある商品の欄まで入れる
         let size = CGSize(width: 402, height: 1900)
@@ -40,7 +41,7 @@ final class ReviewScreenshotTests: XCTestCase {
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
         let shot = XCTAttachment(image: image)
-        shot.name = "lifetime-review"
+        shot.name = "paywall-trial-\(Locale.preferredLanguages.first ?? "")"
         shot.lifetime = .keepAlways
         add(shot)
         window.isHidden = true
