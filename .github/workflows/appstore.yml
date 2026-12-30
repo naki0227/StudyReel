@@ -29,6 +29,10 @@ on:
         description: "App 内イベントだけを作る・直す（release.yml の events。審査には次のバージョンと一緒に出す）"
         type: boolean
         default: false
+      release_type_only:
+        description: "審査待ちのまま、公開のしかた（release.yml の release）だけを変える"
+        type: boolean
+        default: false
       submit_events:
         description: "events_only と一緒に使う：submit: true のイベントを、イベントだけで審査に出す（バージョンが審査中でないとき）"
         type: boolean
@@ -67,6 +71,9 @@ jobs:
           fi
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.events_only }}" = "true" ]; then
             flag="$flag --events-only"
+          fi
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.release_type_only }}" = "true" ]; then
+            flag="$flag --release-type-only"
           fi
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.submit_events }}" = "true" ]; then
             flag="$flag --submit-events"
