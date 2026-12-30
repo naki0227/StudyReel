@@ -956,6 +956,14 @@ def main():
             "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": version["id"]}}}}})
         print(f"バージョン {cfg['version']} を公開しました（ストアに出るまで数時間かかることがあります）")
         return
+    if "--release-type-only" in sys.argv:
+        # 審査待ちのまま、公開のしかた（release）だけを変える。取り下げも、ほかの項目の変更もしない
+        if state not in ("WAITING_FOR_REVIEW", "IN_REVIEW"):
+            sys.exit(f"::error::バージョン {cfg['version']} は {state} なので、公開のしかたは変えません（承認済みなら release_now を使う）")
+        update_version_attributes(version, {"release": cfg["release"]})
+        now = api("GET", f"/v1/appStoreVersions/{version['id']}")["data"]
+        print(f"公開のしかた: {now['attributes'].get('releaseType')}（状態 {state_of(now)}）")
+        return
     # 審査待ちでも、スクリーンショットやビルドを入れ替えたいときは取り下げてから直す（withdraw_to_update: true のとき）
     if state == "WAITING_FOR_REVIEW" and cfg.get("withdraw_to_update"):
         locs = api("GET", f"/v1/appStoreVersions/{version['id']}/appStoreVersionLocalizations")["data"]

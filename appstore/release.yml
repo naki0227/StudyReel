@@ -8,7 +8,7 @@
 app: com.ni.StudyTimerAndVideo
 version: "3.0"
 build: 242            # "latest" にすると、このバージョンで最後に上げたビルド
-release: manual       # manual: 承認されたら自分で公開 / after_approval: 承認されたらすぐ公開
+release: after_approval       # manual: 承認されたら自分で公開 / after_approval: 承認されたらすぐ公開
 submit_for_review: true    # true にしてマージすると、反映したあと審査に出す
 withdraw_to_update: true   # 審査待ちのときにスクリーンショットかビルドが変わっていたら、取り下げて差し替えてから出し直す。前のバージョン（2.3.1 など）が審査待ちのままなら、取り下げてこのバージョンとして出し直す
 
@@ -361,7 +361,8 @@ events:
   - ref: ganjitsu-2027
     badge: NEW_SEASON
     purpose: ATTRACT_NEW_USERS
-    publish: "2026-12-25T00:00:00+09:00"
+    # 出す日が過ぎていると審査に入れられない（12-29 の出し直しで 409）。始まる日と同じにしておく
+    publish: "2027-01-01T00:00:00+09:00"
     start: "2027-01-01T00:00:00+09:00"
     end: "2027-01-31T23:59:00+09:00"
     submit: true
