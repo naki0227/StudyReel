@@ -46,7 +46,7 @@ private struct FilmRing: View, Animatable {
     let current: Double
     // いま保存した分がどこまで伸びたか（0〜1）
     var grow: Double
-    // 達成してつなぎ目が閉じ、全体が濃い色になる（0〜1）
+    // 達成してつなぎ目が細くなり、全体が濃い色になる（0〜1）
     var closed: Double
 
     var animatableData: AnimatablePair<Double, Double> {
@@ -68,7 +68,8 @@ private struct FilmRing: View, Animatable {
             let style = StrokeStyle(lineWidth: width)
             context.stroke(arc(0, 1), with: .color(ReelTheme.accentSoft), style: style)
 
-            let gap = 0.0045 * (1 - closed)
+            // 達成しても、つなぎ目は細く残す（全部つながると、回っているのが見えない）
+            let gap = 0.0045 * (1 - 0.4 * closed)
             var start = 0.0
             for (index, share) in (earlier + [current]).enumerated() {
                 let isCurrent = index == earlier.count
