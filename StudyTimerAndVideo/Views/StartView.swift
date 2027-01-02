@@ -412,7 +412,10 @@ struct StartView: View {
         if Calendar.current.isDateInToday(saved.date) {
             // 教科の切り替えや休憩で区切った回は、いっしょに保存した分をまとめて1本として数える
             let today = sessions.filter { $0.id != saved.id && !$0.isBreak && Calendar.current.isDateInToday($0.date) }
-            let together = today.filter { abs($0.recordedAt.timeIntervalSince(saved.recordedAt)) < 2 }
+            let together = today.filter { session in
+                guard let recorded = session.recordedAt, let savedAt = saved.recordedAt else { return false }
+                return abs(recorded.timeIntervalSince(savedAt)) < 2
+            }
             let earlier = today
                 .filter { session in !together.contains { $0.id == session.id } }
                 .sorted { $0.date < $1.date }
