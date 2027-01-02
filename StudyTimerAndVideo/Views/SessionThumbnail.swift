@@ -13,6 +13,8 @@ struct SessionThumbnail: View {
                     .scaledToFill()
                     .frame(width: geometry.size.width, height: geometry.size.height)
                     .clipped()
+                    // 切り落とした部分も押せてしまい、縦の写真だと上下の記録や目標のボタンに重なる
+                    .allowsHitTesting(false)
             } else {
                 ZStack {
                     LinearGradient(
@@ -28,5 +30,6 @@ struct SessionThumbnail: View {
                 }
             }
         }
+        .contentShape(Rectangle())
     }
 }

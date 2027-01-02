@@ -128,18 +128,44 @@ struct ThumbnailDesign: Equatable {
         var design = ThumbnailDesign(shape: shape)
         design.items.append(ThumbnailItem(
             content: .text(title(for: shape), .white),
-            center: shape == .tall ? CGPoint(x: 0.5, y: 0.26) : CGPoint(x: 0.5, y: 0.45),
+            center: titleSpot(for: shape),
             size: shape == .wide ? 0.25 : 0.2
         ))
         if let ring {
             design.items.append(ThumbnailItem(
                 content: .record(ring),
-                center: shape == .tall ? CGPoint(x: 0.74, y: 0.82) : CGPoint(x: 0.85, y: 0.77),
+                center: ringSpot(for: shape),
                 size: shape == .wide ? 0.34 : 0.32,
                 angle: -8
             ))
         }
         return design
+    }
+
+    // 顔は真ん中あたりに来るので、文字は上（縦）か下（横・正方形）に置く
+    static func titleSpot(for shape: ThumbnailShape) -> CGPoint {
+        switch shape {
+        case .tall: return CGPoint(x: 0.5, y: 0.19)
+        case .wide: return CGPoint(x: 0.42, y: 0.81)
+        case .square: return CGPoint(x: 0.5, y: 0.76)
+        }
+    }
+
+    static func ringSpot(for shape: ThumbnailShape) -> CGPoint {
+        switch shape {
+        case .tall: return CGPoint(x: 0.74, y: 0.82)
+        case .wide: return CGPoint(x: 0.87, y: 0.25)
+        case .square: return CGPoint(x: 0.8, y: 0.2)
+        }
+    }
+
+    // スタンプを続けて貼るときの置き場所。文字と、はじめのリングをよける
+    static func stickerSpots(for shape: ThumbnailShape) -> [CGPoint] {
+        switch shape {
+        case .tall: return [CGPoint(x: 0.5, y: 0.5), CGPoint(x: 0.26, y: 0.78), CGPoint(x: 0.76, y: 0.56), CGPoint(x: 0.24, y: 0.56), CGPoint(x: 0.5, y: 0.68)]
+        case .wide: return [CGPoint(x: 0.5, y: 0.4), CGPoint(x: 0.14, y: 0.28), CGPoint(x: 0.87, y: 0.7), CGPoint(x: 0.34, y: 0.24), CGPoint(x: 0.66, y: 0.26)]
+        case .square: return [CGPoint(x: 0.5, y: 0.4), CGPoint(x: 0.2, y: 0.2), CGPoint(x: 0.82, y: 0.46), CGPoint(x: 0.18, y: 0.46), CGPoint(x: 0.5, y: 0.16)]
+        }
     }
 
     static func title(for shape: ThumbnailShape) -> String {
@@ -151,19 +177,23 @@ struct ThumbnailDesign: Equatable {
         var design = self
         design.shape = shape
         design.items = items.map { item in
-            guard case .text(let text, let color) = item.content, text == Self.title(for: self.shape) else { return item }
             var item = item
-            item.content = .text(Self.title(for: shape), color)
+            // 動かしていないものは、新しい形の置き場所へ
+            if item.center == Self.ringSpot(for: self.shape) { item.center = Self.ringSpot(for: shape) }
+            if item.center == Self.titleSpot(for: self.shape) { item.center = Self.titleSpot(for: shape) }
+            if case .text(let text, let color) = item.content, text == Self.title(for: self.shape) {
+                item.content = .text(Self.title(for: shape), color)
+            }
             return item
         }
         return design
     }
 
-    // はじめに見せるところ。縦の動画を横の形に入れるときは、机と手元が残るように下寄り
+    // はじめに見せるところ。縦の動画を横の形に入れるときは、頭から手元までが入るところ
     static func startingFocus(image: CGSize, shape: ThumbnailShape) -> CGPoint {
         let canvas = shape.pixelSize
         let isTaller = image.height * canvas.width > canvas.height * image.width * 1.2
-        return CGPoint(x: 0.5, y: isTaller ? 0.7 : 0.5)
+        return CGPoint(x: 0.5, y: isTaller ? (shape == .wide ? 0.46 : 0.55) : 0.5)
     }
 
     // 後ろの画像を置く枠。すき間なく埋める

@@ -396,7 +396,7 @@ struct ThumbnailMakerView: View {
         remember()
         // 続けて貼っても重ならないように、少しずつずらす
         let count = design.items.filter { $0.text == nil }.count
-        let spots = [CGPoint(x: 0.5, y: 0.5), CGPoint(x: 0.24, y: 0.74), CGPoint(x: 0.74, y: 0.3), CGPoint(x: 0.24, y: 0.28), CGPoint(x: 0.6, y: 0.76)]
+        let spots = ThumbnailDesign.stickerSpots(for: design.shape)
         let item = ThumbnailItem(content: content, center: spots[count % spots.count], size: size, angle: [-6, 5, -4, 7][count % 4])
         withAnimation(reduceMotion ? nil : .spring(duration: 0.32, bounce: 0.35)) { design.items.append(item) }
         selection = item.id

@@ -52,6 +52,8 @@ struct ContentView: View {
     // ポモドーロ。終わった集中の回数・いまの集中が始まったときの勉強時間・休憩が終わる時刻
     @AppStorage(PomodoroPlan.storageKey) private var pomodoroRaw = PomodoroPlan.off.rawValue
     @State private var focusRound = 0
+    // 画面を描き直すたびに作ると数え直しになって、休憩の時間を過ぎても気づけないことがある
+    @State private var ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     @State private var focusStartElapsed = 0
     @State private var breakEndsAt: Date?
     // ウィジェット・Siri から開いたとき、撮影が始まる前の3秒（知らないうちに撮られないように）
@@ -290,7 +292,7 @@ struct ContentView: View {
         .onDisappear {
             music.stop()
         }
-        .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
+        .onReceive(ticker) { _ in
             syncWithWidgetStopState()
             saveRecoveryIfNeeded()
             checkPomodoro()

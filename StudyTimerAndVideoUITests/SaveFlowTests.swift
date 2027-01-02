@@ -375,7 +375,12 @@ final class SaveFlowTests: XCTestCase {
         pause(4)
         tap(app.buttons["新しい記録"])
         tap(app.buttons["開始"])
-        XCTAssert(app.buttons["休憩をおわる"].waitForExistence(timeout: 20), "休憩になりません")
+        let isResting = Date().addingTimeInterval(25)
+        while !app.buttons["休憩をおわる"].exists && Date() < isResting {
+            allowSystemAlert()
+            pause(0.2)
+        }
+        XCTAssert(app.buttons["休憩をおわる"].exists, "休憩になりません")
         XCTAssert(app.buttons["rec.breakCamera"].exists && app.buttons["rec.moment"].exists, "休憩中も撮れるはずです")
         shot("pomodoro-01-break")
         tap(app.buttons["rec.breakCamera"])

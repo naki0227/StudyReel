@@ -9,7 +9,7 @@ struct ThumbnailDesignTests {
         var design = ThumbnailDesign(shape: .wide)
         let image = CGSize(width: 1080, height: 1920), canvas = CGSize(width: 1920, height: 1080)
         design.focus = ThumbnailDesign.startingFocus(image: image, shape: .wide)
-        #expect(design.focus.y == 0.7)
+        #expect(design.focus.y == 0.46)
         #expect(ThumbnailDesign.startingFocus(image: image, shape: .tall).y == 0.5)
         for offset in [CGSize(width: 9000, height: 9000), CGSize(width: -9000, height: -9000)] {
             let rect = design.panned(by: offset, image: image, canvas: canvas).backgroundRect(image: image, canvas: canvas)
@@ -42,6 +42,7 @@ struct ThumbnailDesignTests {
             #expect(widest <= shape.pixelSize.width)
         }
         let design = ThumbnailDesign.starting(shape: .wide, ring: nil).reshaped(.tall)
+        #expect(design.items.first?.center == ThumbnailDesign.titleSpot(for: .tall))
         #expect(design.items.first?.text == "study\nwith me")
         #expect(design.reshaped(.wide).items.first?.text == "study with me")
     }
@@ -69,7 +70,7 @@ struct ThumbnailDesignTests {
         let sticker = StickerStore.outlined(circle)
         // まわりの余白は切り落とし、ふちの分だけ広い
         #expect(sticker.size.width > 100 && sticker.size.width < 130)
-        let edge = pixel(sticker, x: Int(sticker.size.width / 2), y: 3)
+        let edge = pixel(sticker, x: Int(sticker.size.width / 2), y: 2)
         #expect(edge.alpha > 200 && edge.red > 240 && edge.blue > 240)
         #expect(pixel(sticker, x: 0, y: 0).alpha < 20)
 

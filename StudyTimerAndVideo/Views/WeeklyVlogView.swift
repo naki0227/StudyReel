@@ -737,11 +737,14 @@ struct WeeklyVlogView: View {
         makeTask?.cancel()
         resetOutput()
         preview.clear()
-        renderGoalCard()
         guard !weekSessions.isEmpty else { return }
         preparing = 0
         let names = weekSessions.compactMap(\.thumbnailFileName)
         prepareTask = Task {
+            // カードは画面を出してから描く
+            await Task.yield()
+            guard !Task.isCancelled else { return }
+            renderGoalCard()
             if !userPickedOrientation {
                 let sizes = await Task.detached(priority: .userInitiated) {
                     names.compactMap { MediaStore.imageSize(named: $0) }

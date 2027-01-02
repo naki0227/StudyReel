@@ -999,12 +999,12 @@ enum WeeklyVlogMaker {
             let paragraph = NSMutableParagraphStyle()
             paragraph.lineBreakMode = .byWordWrapping
             let text = NSAttributedString(string: note, attributes: [
-                .font: font.uiFont(size: base * 0.046),
+                .font: font.uiFont(size: base * 0.06),
                 .foregroundColor: UIColor.white,
                 .shadow: shadow(base: base),
                 .paragraphStyle: paragraph
             ])
-            text.draw(with: CGRect(x: margin, y: y, width: rect.width - margin * 2, height: base * 0.2), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], context: nil)
+            text.draw(with: CGRect(x: margin, y: y, width: rect.width - margin * 2, height: base * 0.17), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], context: nil)
         }
     }
 
