@@ -54,7 +54,8 @@ struct EditChip: View {
             }
             .font(ReelTheme.sans(15, weight: .medium))
             .lineLimit(1)
-            .padding(.horizontal, 14)
+            .minimumScaleFactor(0.7)
+            .padding(.horizontal, 12)
             .frame(height: 40)
             .foregroundColor(isSelected ? .white : ReelTheme.ink)
             .background(Capsule().fill(isSelected ? ReelTheme.accentDeep : ReelTheme.accentSoft))
@@ -64,13 +65,24 @@ struct EditChip: View {
     }
 }
 
+extension EnvironmentValues {
+    // 横向きの画面では、選ぶものを横に流さず、折り返して全部見せる
+    @Entry var wrapsEditChoices = false
+}
+
 // 横に並べて、はみ出したら流せる
 struct EditChipRow<Content: View>: View {
+    @Environment(\.wrapsEditChoices) private var wraps
+    var minimumWidth: CGFloat = 130
     @ViewBuilder let content: Content
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) { content }
+        if wraps {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: minimumWidth), spacing: 8, alignment: .leading)], alignment: .leading, spacing: 8) { content }
+        } else {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) { content }
+            }
         }
     }
 }

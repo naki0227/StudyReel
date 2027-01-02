@@ -95,6 +95,7 @@ struct VideoReviewView: View {
                             }
                             if tool != nil {
                                 ScrollView { toolPanel }
+                                    .environment(\.wrapsEditChoices, true)
                                     .frame(width: min(300, geometry.size.width * 0.3))
                             }
                             VStack(spacing: 4) { toolButtons }
@@ -397,33 +398,31 @@ struct VideoReviewView: View {
     }
 
     private var filterPanel: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 10) {
-                ForEach(VideoFilter.allCases) { item in
-                    Button {
-                        filter = item
-                    } label: {
-                        VStack(spacing: 6) {
-                            Group {
-                                if let image = filterPreviews[item] {
-                                    Image(uiImage: image).resizable().scaledToFill()
-                                } else {
-                                    ReelTheme.accentSoft
-                                }
+        EditChipRow(minimumWidth: 80) {
+            ForEach(VideoFilter.allCases) { item in
+                Button {
+                    filter = item
+                } label: {
+                    VStack(spacing: 6) {
+                        Group {
+                            if let image = filterPreviews[item] {
+                                Image(uiImage: image).resizable().scaledToFill()
+                            } else {
+                                ReelTheme.accentSoft
                             }
-                            .frame(width: 76, height: 56)
-                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .stroke(filter == item ? ReelTheme.accentDeep : Color.clear, lineWidth: 2)
-                            )
-                            Text(item.title)
-                                .font(ReelTheme.sans(13))
-                                .foregroundColor(filter == item ? ReelTheme.accentDeep : ReelTheme.secondary)
                         }
+                        .frame(width: 76, height: 56)
+                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .stroke(filter == item ? ReelTheme.accentDeep : Color.clear, lineWidth: 2)
+                        )
+                        Text(item.title)
+                            .font(ReelTheme.sans(13))
+                            .foregroundColor(filter == item ? ReelTheme.accentDeep : ReelTheme.secondary)
                     }
-                    .buttonStyle(.plain)
                 }
+                .buttonStyle(.plain)
             }
         }
     }
