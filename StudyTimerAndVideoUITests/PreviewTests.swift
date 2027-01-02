@@ -100,8 +100,6 @@ final class PreviewTests: XCTestCase {
 
         // 録画 → 終了して保存 → モザイクの確認画面
         tap(app.buttons[label("新しい記録", "New Session")])
-        pause(1.5)
-        tap(app.buttons[label("撮影をはじめる", "Start Recording")])
         pause(2)
         tap(app.buttons[label("開始", "Start")], timeout: 15)
         pause(5)

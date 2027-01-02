@@ -119,6 +119,11 @@ struct WeeklyVlogView: View {
                         settings
                         makeButton
                     }
+
+                    // 3.1：ホームから移した。今年の何日分がたまっているか
+                    if week != .thisYear {
+                        HomeYearReelRow(sessions: sessions) { week = .thisYear }
+                    }
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 12)

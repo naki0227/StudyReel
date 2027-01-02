@@ -86,8 +86,6 @@ final class StoreScreenshotTests: XCTestCase {
         let app = launch(["-StudyReelDemoTool", "mosaic"])
         pause(5)
         tap(app.buttons[label("新しい記録", "New Session")])
-        pause(1.5)
-        tap(app.buttons[label("撮影をはじめる", "Start Recording")])
         pause(2)
         tap(app.buttons[label("開始", "Start")], timeout: 15)
         pause(4)

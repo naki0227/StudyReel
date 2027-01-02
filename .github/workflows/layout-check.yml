@@ -20,6 +20,7 @@ on:
       - "StudyTimerAndVideo/Utilities/DemoContent.swift"
       - "StudyTimerAndVideoUITests/LandscapeLayoutTests.swift"
       - "StudyTimerAndVideoUITests/GoalFeatureTests.swift"
+      - "StudyTimerAndVideoUITests/SaveFlowTests.swift"
       - ".github/workflows/layout-check.yml"
 
 jobs:
@@ -83,7 +84,7 @@ jobs:
             -scheme StudyTimerAndVideo \
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tail -20
+            CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E 'error:|TEST BUILD|BUILD FAILED' | sort -u | tail -40
 
       - name: Unit tests
         run: |
@@ -93,7 +94,7 @@ jobs:
             -scheme StudyTimerAndVideo \
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -derivedDataPath build \
-            -only-testing:StudyTimerAndVideoTests/StudyImportTests -only-testing:StudyTimerAndVideoTests/ExamDrillTests -only-testing:StudyTimerAndVideoTests/WeeklyVlogLabelTests -only-testing:StudyTimerAndVideoTests/BreakSessionTests -only-testing:StudyTimerAndVideoTests/RecordingSegmentsTests -only-testing:StudyTimerAndVideoTests/SessionStartTests -only-testing:StudyTimerAndVideoTests/StudySaveEffectsTests -only-testing:StudyTimerAndVideoTests/WeeklySummaryWindowTests -only-testing:StudyTimerAndVideoTests/StudyStreakTests -only-testing:StudyTimerAndVideoTests/FaceMaskTests -only-testing:StudyTimerAndVideoTests/ReelMaterialsTests 2>&1 | grep -E "error|failed|passed|Test|✘|✔" | tail -60
+            -only-testing:StudyTimerAndVideoTests/StudyImportTests -only-testing:StudyTimerAndVideoTests/ExamDrillTests -only-testing:StudyTimerAndVideoTests/WeeklyVlogLabelTests -only-testing:StudyTimerAndVideoTests/BreakSessionTests -only-testing:StudyTimerAndVideoTests/RecordingSegmentsTests -only-testing:StudyTimerAndVideoTests/SessionStartTests -only-testing:StudyTimerAndVideoTests/StudySaveEffectsTests -only-testing:StudyTimerAndVideoTests/WeeklySummaryWindowTests -only-testing:StudyTimerAndVideoTests/StudyStreakTests -only-testing:StudyTimerAndVideoTests/FaceMaskTests -only-testing:StudyTimerAndVideoTests/ReelMaterialsTests -only-testing:StudyTimerAndVideoTests/SessionQuickSaveTests 2>&1 | grep -E "error|failed|passed|Test|✘|✔" | tail -60
 
       - name: Crash report
         if: failure()
@@ -142,6 +143,25 @@ jobs:
             -only-testing:StudyTimerAndVideoUITests/GoalFeatureTests \
             -resultBundlePath Goal.xcresult 2>&1 | grep -E "error|failed|passed|はみ出し|Test Case" | tail -60
 
+      # 撮影から保存、ホームに入るまで。動きを見るために画面も録画する
+      - name: Test save flow
+        if: always()
+        run: |
+          set -o pipefail
+          mkdir -p screens/save
+          xcrun simctl io "${{ steps.sim.outputs.udid }}" recordVideo --codec h264 --force screens/save/flow.mp4 &
+          rec=$!
+          status=0
+          xcodebuild test-without-building \
+            -project StudyTimerAndVideo.xcodeproj \
+            -scheme StudyTimerAndVideo \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build \
+            -only-testing:StudyTimerAndVideoUITests/SaveFlowTests \
+            -resultBundlePath Save.xcresult 2>&1 | grep -E "error|failed|passed|Test Case" | tail -40 || status=$?
+          kill -INT "$rec"; wait "$rec" || true
+          exit "$status"
+
       - name: Export screens
         if: always()
         run: |
@@ -149,6 +169,8 @@ jobs:
           xcrun xcresulttool export attachments --path Layout.xcresult --output-path screens || true
           mkdir -p screens/goal
           xcrun xcresulttool export attachments --path Goal.xcresult --output-path screens/goal || true
+          mkdir -p screens/save
+          xcrun xcresulttool export attachments --path Save.xcresult --output-path screens/save || true
           ls -la screens
 
       - name: Upload

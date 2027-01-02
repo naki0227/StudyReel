@@ -80,10 +80,12 @@ final class CommercialTests: XCTestCase {
 
         // 新しい記録 → 録画
         tap(app.buttons["新しい記録"])
+        pause(2)
+        tap(app.buttons["rec.setup"])
         pause(1.5)
         tap(app.buttons["50分"])
         pause(1.2)
-        tap(app.buttons["撮影をはじめる"])
+        tap(app.buttons["完了"])
         pause(2)
         tap(app.buttons["開始"], timeout: 15)
         pause(4.5)
@@ -105,35 +107,30 @@ final class CommercialTests: XCTestCase {
         pause(2)
         tap(app.buttons["保存"].firstMatch)
         pause(5)
-        tap(app.alerts.buttons["OK"], timeout: 30)
-        pause(1.5)
+        // 保存するとホームに戻り、撮った記録が並びに入る
+        _ = app.buttons["新しい記録"].waitForExistence(timeout: 30)
+        pause(3)
 
-        // 保存画面
-        let titleField = app.textFields.firstMatch
-        if titleField.waitForExistence(timeout: 8) {
-            titleField.tap()
-            titleField.typeText("図書館で数学")
-        }
-        pause(1.2)
-        tap(app.navigationBars.buttons["保存"].firstMatch)
-        pause(2.5)
-
-        // 共有
-        tap(button(app, containing: "共有する"))
+        // 共有（統計から）
+        tap(app.buttons["chart.bar"])
+        pause(2)
+        tap(app.buttons["共有する"].firstMatch)
         pause(3)
         tap(app.buttons["今週"])
         pause(3)
-        tap(app.buttons["閉じる"])
+        tap(app.buttons.matching(identifier: "閉じる").allElementsBoundByIndex.last!)
         pause(1.5)
 
         // 教材
-        tap(button(app, containing: "すべて見る"))
+        tap(app.buttons["教材"].firstMatch)
         pause(2.5)
         tap(app.staticTexts["青チャート 数学I+A"].firstMatch)
         pause(3.5)
         tap(app.navigationBars.buttons.element(boundBy: 0))
         pause(1.2)
-        tap(app.buttons["閉じる"])
+        tap(app.buttons.matching(identifier: "閉じる").allElementsBoundByIndex.last!)
+        pause(1.5)
+        tap(app.navigationBars["統計"].buttons["閉じる"])
         pause(1.5)
 
         // 1週間のVlog

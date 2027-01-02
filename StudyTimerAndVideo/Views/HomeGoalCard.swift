@@ -7,15 +7,12 @@ struct HomeGoalCard: View {
     private var goals: [StudyGoal]
     @Query(sort: \PastPaperResult.date) private var papers: [PastPaperResult]
     let sessions: [StudySession]
-    @EnvironmentObject private var storeKit: StoreKitManager
 
     var onCreate: () -> Void
     var onEdit: (StudyGoal) -> Void
     var onRecordScore: () -> Void
     var onPapers: () -> Void
     var onShare: (StudyGoal) -> Void
-    // ペースは Pro。Pro でない人が押したら案内を出す
-    var onPro: () -> Void = {}
 
     var body: some View {
         if let goal = goals.first {
@@ -75,37 +72,132 @@ struct HomeGoalCard: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("home.goal.edit")
 
-                if let target = goal.targetHours, target > 0 {
-                    meterRow(
+                // 点数の目標がないときだけ、勉強時間の進み具合を出す（両方あるときは目標を開くと見られる）
+                if goal.targetScore == nil, let target = goal.targetHours, target > 0 {
+                    GoalMeterRow(
+                        icon: "timer",
                         label: L10n.string("勉強時間"),
                         value: L10n.format("%@ / %d時間", hoursText(progress.studiedHours), target),
                         ratio: progress.hoursRatio ?? 0
                     )
                 }
-                if let pace = GoalPace(goal: goal, sessions: sessions) {
-                    paceRow(pace)
-                }
                 if let target = goal.targetScore {
-                    meterRow(
+                    GoalMeterRow(
+                        icon: "checkmark.seal",
                         label: L10n.string("過去問の最高点"),
                         value: progress.bestScore.map { L10n.format("%d / %d点", $0, target) } ?? L10n.format("まだ記録なし / %d点", target),
                         ratio: progress.scoreRatio ?? 0
                     )
                 }
 
-                HStack(spacing: 8) {
-                    action(L10n.string("点数を記録"), systemImage: "plus", id: "home.goal.score", run: onRecordScore)
+                Rectangle().fill(ReelTheme.line).frame(height: 0.5)
+                    .padding(.horizontal, -16)
+                    .padding(.top, 16)
+                HStack(spacing: 0) {
+                    action(L10n.string("点数を記録"), systemImage: "square.and.pencil", id: "home.goal.score", run: onRecordScore)
+                    Rectangle().fill(ReelTheme.line).frame(width: 0.5, height: 44)
                     action(L10n.string("過去問"), systemImage: "chart.line.uptrend.xyaxis", id: "home.goal.papers", run: onPapers)
+                    Rectangle().fill(ReelTheme.line).frame(width: 0.5, height: 44)
                     action(L10n.string("カードで共有"), systemImage: "square.and.arrow.up", id: "home.goal.share") { onShare(goal) }
                 }
-                .padding(.top, 14)
+                .padding(.horizontal, -16)
+                .padding(.bottom, -16)
             }
+        }
+    }
+
+    private func action(_ title: String, systemImage: String, id: String, run: @escaping () -> Void) -> some View {
+        Button(action: run) {
+            Label(title, systemImage: systemImage)
+                .labelStyle(.titleAndIcon)
+                .font(ReelTheme.sans(12, weight: .medium))
+                .foregroundColor(ReelTheme.accentDeep)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .padding(.horizontal, 4)
+                .frame(maxWidth: .infinity, minHeight: 46)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressScaleStyle(scale: 0.95))
+        .accessibilityIdentifier(id)
+    }
+
+    private func deadlineText(_ goal: StudyGoal) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = .autoupdatingCurrent
+        formatter.setLocalizedDateFormatFromTemplate("MdE")
+        return formatter.string(from: goal.deadline)
+    }
+}
+
+func hoursText(_ hours: Double) -> String {
+    hours >= 10 || hours == hours.rounded() ? String(Int(hours.rounded(.down))) : String(format: "%.1f", hours)
+}
+
+// 名前・値・棒の1行
+struct GoalMeterRow: View {
+    let icon: String
+    let label: String
+    let value: String
+    let ratio: Double
+
+    var body: some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 5) {
+                Image(systemName: icon)
+                    .font(.system(size: 12, weight: .light))
+                    .foregroundColor(ReelTheme.accentDeep)
+                Text(label)
+                    .font(ReelTheme.sans(11))
+                    .foregroundColor(ReelTheme.secondary)
+                Spacer()
+                Text(value)
+                    .font(ReelTheme.serif(14))
+                    .foregroundColor(ReelTheme.ink)
+                    .monospacedDigit()
+            }
+            GoalMeter(ratio: ratio)
+        }
+        .padding(.top, 12)
+    }
+}
+
+// 3.1：目標を開いた画面に出す、勉強時間の進み具合と試験日までのペース（Pro）。ホームから移した
+struct GoalPaceCard: View {
+    let goal: StudyGoal
+    @Query(filter: StudySession.studyOnly, sort: \StudySession.date, order: .reverse) private var sessions: [StudySession]
+    @Query(sort: \PastPaperResult.date) private var papers: [PastPaperResult]
+    @EnvironmentObject private var storeKit: StoreKitManager
+    @State private var showPaywall = false
+
+    var body: some View {
+        let progress = GoalProgress(goal: goal, sessions: sessions, papers: papers)
+        let pace = GoalPace(goal: goal, sessions: sessions)
+        if (goal.targetHours ?? 0) > 0 || pace != nil {
+            VStack(alignment: .leading, spacing: 0) {
+                if let target = goal.targetHours, target > 0 {
+                    GoalMeterRow(
+                        icon: "timer",
+                        label: L10n.string("勉強時間"),
+                        value: L10n.format("%@ / %d時間", hoursText(progress.studiedHours), target),
+                        ratio: progress.hoursRatio ?? 0
+                    )
+                }
+                if let pace {
+                    paceRow(pace)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 2)
+            .padding(.bottom, 14)
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.white))
+            .sheet(isPresented: $showPaywall) { PaywallView() }
         }
     }
 
     private func paceRow(_ pace: GoalPace) -> some View {
         Button {
-            if !storeKit.isProUnlocked { onPro() }
+            if !storeKit.isProUnlocked { showPaywall = true }
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: pace.leftTodaySeconds == 0 ? "checkmark.circle.fill" : "figure.walk")
@@ -145,47 +237,4 @@ struct HomeGoalCard: View {
         if minutes < 60 { return L10n.format("%d分", minutes) }
         return minutes % 60 == 0 ? L10n.format("%d時間", minutes / 60) : L10n.format("%d時間%d分", minutes / 60, minutes % 60)
     }
-
-    private func meterRow(label: String, value: String, ratio: Double) -> some View {
-        VStack(spacing: 6) {
-            HStack {
-                Text(label)
-                    .font(ReelTheme.sans(11))
-                    .foregroundColor(ReelTheme.secondary)
-                Spacer()
-                Text(value)
-                    .font(ReelTheme.serif(14))
-                    .foregroundColor(ReelTheme.ink)
-                    .monospacedDigit()
-            }
-            GoalMeter(ratio: ratio)
-        }
-        .padding(.top, 12)
-    }
-
-    private func action(_ title: String, systemImage: String, id: String, run: @escaping () -> Void) -> some View {
-        Button(action: run) {
-            Label(title, systemImage: systemImage)
-                .labelStyle(.titleAndIcon)
-                .font(ReelTheme.sans(11, weight: .medium))
-                .foregroundColor(ReelTheme.accentDeep)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity, minHeight: 34)
-                .background(Capsule().fill(ReelTheme.accentSoft))
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier(id)
-    }
-
-    private func deadlineText(_ goal: StudyGoal) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = .autoupdatingCurrent
-        formatter.setLocalizedDateFormatFromTemplate("MdE")
-        return formatter.string(from: goal.deadline)
-    }
-}
-
-func hoursText(_ hours: Double) -> String {
-    hours >= 10 || hours == hours.rounded() ? String(Int(hours.rounded(.down))) : String(format: "%.1f", hours)
 }

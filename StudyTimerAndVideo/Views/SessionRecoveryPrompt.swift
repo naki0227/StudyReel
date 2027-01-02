@@ -34,7 +34,7 @@ struct SessionRecoveryPrompt: ViewModifier {
             .fullScreenCover(item: $reviewResult, onDismiss: {
                 showSaveSheet = true
             }) { result in
-                VideoReviewView(result: result) { _, newMedia in
+                VideoReviewView(result: result) { _, newMedia, _ in
                     media = newMedia
                     reviewResult = nil
                 }

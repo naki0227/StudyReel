@@ -29,6 +29,8 @@ struct SessionSaveView: View {
 
     private let media: SessionMedia
     private let initialDate: Date
+    private let pickedSubject: String?
+    private let onSaved: (StudySession?) -> Void
     // 撮影した時間帯。日時を直したときは使わない（直した日時と食い違うので）
     private let recordedFrom: Date?
     private let recordedUntil: Date?
@@ -50,8 +52,13 @@ struct SessionSaveView: View {
         materialID: UUID? = nil,
         recordedFrom: Date? = nil,
         recordedUntil: Date? = nil,
-        segments: [RecordedSegment] = []
+        segments: [RecordedSegment] = [],
+        // 3.1：確認画面で選んだ教科。教材の教科より優先する
+        subject: String? = nil,
+        onSaved: @escaping (StudySession?) -> Void = { _ in }
     ) {
+        pickedSubject = subject
+        self.onSaved = onSaved
         self.subjectManager = subjectManager
         self.media = media
         let start = SessionStart.initialDate(explicit: date, recordedFrom: recordedFrom, duration: duration)
@@ -126,7 +133,11 @@ struct SessionSaveView: View {
                 if selectedSubject.isEmpty || !subjectManager.subjects.contains(selectedSubject) {
                     updateDefaultSubject()
                 }
-                applyMaterialSubject()
+                if let pickedSubject, subjectManager.subjects.contains(pickedSubject) {
+                    selectedSubject = pickedSubject
+                } else {
+                    applyMaterialSubject()
+                }
                 // 本番の時間で解いた回は、科目の名前をタイトルに入れておく
                 if title.isEmpty, let drill = ExamDrill.pending {
                     title = drill.paperName
@@ -365,6 +376,7 @@ struct SessionSaveView: View {
         if studySeconds > 0 {
             ExamDrill.markSaved(seconds: studySeconds)
         }
+        onSaved(inserted.last { !$0.isBreak })
         dismiss()
     }
 
@@ -477,6 +489,7 @@ struct SessionSaveView: View {
         if !isBreak {
             ExamDrill.markSaved(seconds: duration)
         }
+        onSaved(session)
         dismiss()
     }
 

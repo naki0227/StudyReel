@@ -10,20 +10,14 @@ struct StartView: View {
     @State private var showFirstVideoPaywall = false
     @Query private var goals: [DailyGoal]
     @Query(filter: StudySession.studyOnly, sort: \StudySession.date, order: .reverse) private var sessions: [StudySession]
-    @Query(filter: #Predicate<StudyMaterial> { $0.finishedAt == nil }, sort: \StudyMaterial.createdAt, order: .reverse)
-    private var studyingMaterials: [StudyMaterial]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    // 新しい記録シートが閉じきってから録画画面を開くための印
-    @State private var startAfterSheetCloses = false
     @State private var showStatsView = false
     @State private var showGoalSetting = false
     @State private var showCalendar = false
     @State private var showSettings = false
     @State private var showPaywall = false
-    @State private var showNewSession = false
     @State private var showWeeklyVlog = false
-    // 3.0：ホームの「今年の Reel」から開いたときは、今年を選んだ状態で開く
-    @State private var vlogInitialWeek: WeeklyVlogWeek = .thisWeek
     // 長い目標と過去問
     @State private var showNewGoal = false
     @State private var editingGoal: StudyGoal?
@@ -36,19 +30,11 @@ struct StartView: View {
     @State private var showWatch = false
     @State private var watchJoinLink: WatchJoinLink?
 
-    // タイマー設定値(時・分・秒)
-    @State private var hours = 0
-    @State private var minutes = 25
-    @State private var seconds = 0
-
-    @State private var selectedMode: Mode = .timer
-
     @StateObject var subjectManager = SubjectManager()
     @StateObject var permissionManager = PermissionManager()
     @StateObject private var draftStore = CurrentSessionDraftStore()
 
     @State private var showPermissionAlert = false
-    @State private var selectedMaterialID: UUID? = MaterialSelection.lastID
     @State private var showShare = false
     @State private var showMaterials = false
     @State private var showRewardShop = false
@@ -59,6 +45,15 @@ struct StartView: View {
     // いま照らしている1つ（ホームに来たときに、使えるようになったものを1つずつ）
     @State private var homeTip: [CoachStep] = []
     @State private var sessionBootstrap: SessionBootstrap?
+
+    // 3.1：撮影ボタンからカメラが開く動きと、保存した記録がホームに入る動き
+    @State private var shutterFrame: CGRect = .zero
+    @State private var irisOpen = false
+    @State private var arrival: SessionArrival?
+    @State private var arrivalFrame: CGRect = .zero
+    // 届くまでは、増えた分を「今日」にまだ足さない（届いた瞬間に数字と棒が伸びる）
+    @State private var heldSeconds = 0
+    @State private var landedCount = 0
 
     var today: Date {
         Calendar.current.startOfDay(for: Date())
@@ -74,15 +69,18 @@ struct StartView: View {
             .reduce(0, +)
     }
 
+    private var shownStudyTime: Int { max(todayStudyTime - heldSeconds, 0) }
+
     var progress: Double {
         guard let goal = todayGoal, goal.targetDuration > 0 else { return 0 }
-        return Double(todayStudyTime) / Double(goal.targetDuration)
+        return Double(shownStudyTime) / Double(goal.targetDuration)
     }
 
     var body: some View {
         // 主役の色をここで決める。ホームとここから開く画面は、この色で描く
         let theme = ThemeColor.apply(rawValue: themeRaw)
         NavigationStack {
+            ScrollViewReader { scroll in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     header
@@ -94,18 +92,10 @@ struct StartView: View {
                         onEdit: { editingGoal = $0 },
                         onRecordScore: { showScoreRecord = true },
                         onPapers: { showPapers = true },
-                        onShare: { sharingGoal = $0 },
-                        onPro: { showPaywall = true }
+                        onShare: { sharingGoal = $0 }
                     )
                     .padding(.top, 6)
-                    .padding(.bottom, DemoMode.isActive ? 16 : 10)
-
-                    // 3.0：今年の Reel に何日分たまったか。元旦から1年分ためて、年末に見返す
-                    HomeYearReelRow(sessions: sessions) {
-                        vlogInitialWeek = .thisYear
-                        showWeeklyVlog = true
-                    }
-                    .padding(.bottom, 10)
+                    .padding(.bottom, DemoMode.isActive ? 18 : 10)
 
                     // クエスト（スクショ用のデモでは出さない）。「やってみる」でその画面を開く
                     if !DemoMode.isActive {
@@ -122,29 +112,11 @@ struct StartView: View {
                             .padding(.bottom, 8)
                     }
 
-                    // 3.0：Vlog を作る入口を、今日の勉強時間のすぐ上に。右上のアイコンだけだと、どこにあるか伝わりにくい
-                    Button {
-                        showWeeklyVlog = true
-                    } label: {
-                        Label(L10n.string("Vlogを作る"), systemImage: "film.stack")
-                            .font(ReelTheme.sans(15, weight: .semibold))
-                            .foregroundColor(.white)
-                            .frame(maxWidth: .infinity, minHeight: 48)
-                            .background(Capsule().fill(ReelTheme.accentDeep))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("home.makeVlog")
-                    .padding(.bottom, 14)
-
                     todayStrip
                         .coachMark("home.today")
-                        .padding(.bottom, 12)
-                    weekShareRow
-                        .coachMark("home.share")
-                        .padding(.bottom, 18)
-                    materialsStrip
-                        .coachMark("home.materials")
-                        .padding(.bottom, 22)
+                        .id("home.todayStrip")
+                        .padding(.top, 2)
+                        .padding(.bottom, 20)
 
                     if sessions.isEmpty {
                         emptyState
@@ -180,6 +152,12 @@ struct StartView: View {
             .id(theme)
             .background(ReelTheme.background.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
+            // 保存した記録が入る場所を、先に画面の中へ出しておく
+            .onChange(of: arrival?.sessionID) { _, id in
+                if id != nil { scroll.scrollTo("home.todayStrip", anchor: .top) }
+            }
+            }
             .coachTour(homeTip, isPresented: $showHomeTour) {
                 CoachTips.markSeen(homeTip.map(\.id), screen: CoachTips.home)
                 if CoachTips.remaining(homeTourSteps, screen: CoachTips.home) == 0 {
@@ -199,11 +177,11 @@ struct StartView: View {
                 ContentView(
                     subjectManager: subjectManager,
                     totalSeconds: bootstrap.totalSeconds,
-                    onFinish: {
-                        sessionBootstrap = nil
+                    onFinish: { saved in
+                        closeRecorder(saved: saved)
                         // 本番の時間で解いた回は、ホームに戻ったら点数の記録を開く
                         if let awaiting = ExamDrill.consumeAwaiting() {
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { drillScore = awaiting }
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { drillScore = awaiting }
                             return
                         }
                         // 記録を保存してホームに戻った、いちばん気分のよいところでレビューを頼む（保存せずに閉じたときは頼まない）
@@ -212,9 +190,13 @@ struct StartView: View {
                             let videoCount = sessions.filter { $0.videoFileName != nil }.count
                             if latest.videoFileName != nil, FirstVideoOffer.shouldShow(videoSessionCount: videoCount, isPro: storeKit.isProUnlocked) {
                                 FirstVideoOffer.markShown()
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { showFirstVideoPaywall = true }
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) { showFirstVideoPaywall = true }
                             } else {
-                                ReviewRequest.askIfDeserved(sessionCount: sessions.count, latestHasVideo: latest.videoFileName != nil, latestSeconds: latest.duration)
+                                let hasVideo = latest.videoFileName != nil
+                                let seconds = latest.duration
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) {
+                                    ReviewRequest.askIfDeserved(sessionCount: sessions.count, latestHasVideo: hasVideo, latestSeconds: seconds)
+                                }
                             }
                         }
                     },
@@ -222,27 +204,11 @@ struct StartView: View {
                     bootstrap: bootstrap
                 )
             }
-            .sheet(isPresented: $showNewSession, onDismiss: {
-                // シートを閉じている途中に別の画面を出すと表示されないので、閉じきってから始める
-                guard startAfterSheetCloses else {
-                    // 始めずに閉じたら、選んだ科目は忘れる
-                    ExamDrill.pending = nil
-                    return
-                }
-                startAfterSheetCloses = false
-                beginSession()
-            }) {
-                NewSessionSheet(mode: $selectedMode, hours: $hours, minutes: $minutes, seconds: $seconds, materialID: $selectedMaterialID) {
-                    startAfterSheetCloses = true
-                    showNewSession = false
-                }
-                .presentationDetents([.medium, .large])
-            }
             .sheet(isPresented: $showStatsView) {
                 StudyStatsView(subjectManager: subjectManager)
             }
-            .sheet(isPresented: $showWeeklyVlog, onDismiss: { vlogInitialWeek = .thisWeek }) {
-                WeeklyVlogView(initialWeek: vlogInitialWeek)
+            .sheet(isPresented: $showWeeklyVlog) {
+                WeeklyVlogView()
                     .onAppear { QuestBook.mark(.weeklyVlog) }
             }
             .sheet(isPresented: $showRewardShop) {
@@ -340,6 +306,15 @@ struct StartView: View {
             // 前回の勉強中にアプリが終了していたら、そこまでの記録を保存できるようにする
             .sessionRecoveryPrompt(subjectManager: subjectManager, isEnabled: hasSeenOnboarding)
         }
+        .overlay {
+            ShutterIris(center: CGPoint(x: shutterFrame.midX, y: shutterFrame.midY), isOpen: irisOpen)
+        }
+        .overlay {
+            if let arrival {
+                ArrivingClip(arrival: arrival, target: arrivalFrame)
+            }
+        }
+        .sensoryFeedback(.success, trigger: landedCount)
     }
 
     // MARK: - Subviews
@@ -352,26 +327,103 @@ struct StartView: View {
 
             Spacer()
 
-            HStack(spacing: 16) {
-                headerIcon("film.stack", label: L10n.string("1週間のVlog")) { showWeeklyVlog = true }
-                headerIcon("chart.bar", label: L10n.string("統計")) { showStatsView = true }
+            HStack(spacing: 6) {
                 headerIcon("calendar", label: L10n.string("カレンダー")) { showCalendar = true }
                 headerIcon("gearshape", label: L10n.string("設定・情報")) { showSettings = true }
             }
-            .coachMark("home.tools")
-
-            Button {
-                showNewSession = true
-            } label: {
-                Image(systemName: "plus")
-                    .font(.system(size: 16, weight: .regular))
-                    .foregroundColor(ReelTheme.accentDeep)
-                    .frame(width: 36, height: 36)
-                    .background(Circle().fill(ReelTheme.accentSoft))
-            }
-            .accessibilityLabel(L10n.string("新しい記録"))
-            .coachMark("home.new")
+            .padding(.trailing, -10)
         }
+    }
+
+    // 3.1：片手で届く下に、よく使う3つ。撮影ボタンは前回の時間と教材でカメラを開く
+    private var bottomBar: some View {
+        HStack(alignment: .center) {
+            barItem("chart.bar", title: L10n.string("統計"), label: L10n.string("統計")) { showStatsView = true }
+                .coachMark("home.tools")
+            Spacer()
+            Button(action: beginSession) {
+                ZStack {
+                    Circle()
+                        .stroke(ReelTheme.accent, lineWidth: 3)
+                        .frame(width: 60, height: 60)
+                    Circle()
+                        .fill(ReelTheme.accentDeep)
+                        .frame(width: 48, height: 48)
+                    Image(systemName: "video.fill")
+                        .font(.system(size: 17))
+                        .foregroundColor(.white)
+                }
+                .contentShape(Circle())
+            }
+            .buttonStyle(PressScaleStyle())
+            .accessibilityLabel(L10n.string("新しい記録"))
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { shutterFrame = $0 }
+            .coachMark("home.new")
+            Spacer()
+            barItem("film.stack", title: "Vlog", label: L10n.string("1週間のVlog")) { showWeeklyVlog = true }
+        }
+        .padding(.horizontal, 28)
+        .padding(.top, 8)
+        .padding(.bottom, 4)
+        .frame(maxWidth: 640)
+        .frame(maxWidth: .infinity)
+        .background(ReelTheme.card.ignoresSafeArea(edges: .bottom))
+        .overlay(alignment: .top) {
+            Rectangle().fill(ReelTheme.line).frame(height: 0.5)
+        }
+    }
+
+    private func barItem(_ icon: String, title: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.system(size: 20, weight: .light))
+                    .foregroundColor(ReelTheme.accentDeep)
+                    .frame(height: 24)
+                Text(title)
+                    .font(ReelTheme.sans(11))
+                    .foregroundColor(ReelTheme.ink)
+            }
+            .frame(width: 76, height: 52)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressScaleStyle())
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(icon)
+    }
+
+    // 録画の画面を閉じる。動画を保存したときは、撮った1枚をホームの並びまで運ぶ
+    private func closeRecorder(saved: StudySession?) {
+        guard !reduceMotion, let saved, !saved.isBreak, let image = MediaStore.thumbnail(named: saved.thumbnailFileName) else {
+            sessionBootstrap = nil
+            return
+        }
+        arrivalFrame = .zero
+        heldSeconds = Calendar.current.isDateInToday(saved.date) ? saved.duration : 0
+        arrival = SessionArrival(sessionID: saved.id, image: image)
+        withoutAnimation { sessionBootstrap = nil }
+        Task { @MainActor in
+            // 画面の向きが戻り、並びの場所が決まるのを待つ
+            try? await Task.sleep(for: .seconds(0.6))
+            withAnimation(.spring(duration: 0.6, bounce: 0.15)) { arrival?.isFlying = true }
+            try? await Task.sleep(for: .seconds(0.6))
+            arrival = nil
+            landedCount += 1
+            withAnimation(.easeOut(duration: 0.8)) { heldSeconds = 0 }
+        }
+    }
+
+    private func withoutAnimation(_ body: () -> Void) {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction, body)
+    }
+
+    // 今日の目標まであとどれだけか
+    private var todayRemainingText: String {
+        guard let goal = todayGoal, goal.targetDuration > 0 else { return L10n.string("目標を決める") }
+        let left = goal.targetDuration - shownStudyTime
+        return left > 0 ? L10n.format("あと %@", compactDuration(left)) : L10n.string("今日の分は達成")
     }
 
     private func headerIcon(_ name: String, label: String, action: @escaping () -> Void) -> some View {
@@ -379,6 +431,8 @@ struct StartView: View {
             Image(systemName: name)
                 .font(.system(size: 17, weight: .light))
                 .foregroundColor(ReelTheme.secondary)
+                .frame(width: 40, height: 44)
+                .contentShape(Rectangle())
         }
         .accessibilityLabel(label)
     }
@@ -407,25 +461,29 @@ struct StartView: View {
         } label: {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .firstTextBaseline) {
+                    Image(systemName: "clock")
+                        .font(.system(size: 13, weight: .light))
+                        .foregroundColor(ReelTheme.accentDeep)
                     Text(L10n.string("今日"))
                         .font(ReelTheme.sans(12))
                         .foregroundColor(ReelTheme.secondary)
-                    Text(compactDuration(todayStudyTime))
-                        .font(ReelTheme.serif(20))
-                        .foregroundColor(ReelTheme.ink)
+                    Text(compactDuration(shownStudyTime))
+                        .font(ReelTheme.serif(24))
+                        .foregroundColor(ReelTheme.accentDeep)
+                        .contentTransition(.numericText(value: Double(shownStudyTime)))
                     Spacer()
-                    Text(todayGoal.map { L10n.format("目標 %@", compactDuration($0.targetDuration)) } ?? L10n.string("目標を決める"))
+                    Text(todayRemainingText)
                         .font(ReelTheme.sans(12))
                         .foregroundColor(ReelTheme.secondary)
                 }
                 GeometryReader { geometry in
                     ZStack(alignment: .leading) {
-                        Capsule().fill(ReelTheme.line)
+                        Capsule().fill(ReelTheme.accentSoft)
                         Capsule().fill(ReelTheme.accent)
                             .frame(width: geometry.size.width * min(progress, 1))
                     }
                 }
-                .frame(height: 3)
+                .frame(height: 10)
                 // しばらく休んでいた人を責めずに迎える（戻ったことに意味がある。docs/research/science.md）
                 if todayStudyTime == 0, StudyStreak.daysAway(days: Set(sessions.map { Calendar.current.startOfDay(for: $0.date) })) != nil {
                     Text(L10n.string("おかえりなさい。今日の1回から、また始めましょう"))
@@ -443,18 +501,14 @@ struct StartView: View {
     private var homeTourSteps: [CoachStep] {
         let count = sessions.count
         var steps = [
-            CoachStep(id: "home.new", title: L10n.string("ここから記録を始めます"), message: L10n.string("時間と教材を選んで「撮影をはじめる」を押すだけです。"))
+            CoachStep(id: "home.new", title: L10n.string("ここから記録を始めます"), message: L10n.string("押すとカメラが開きます。時間と教材は、撮影の画面で変えられます。"))
         ]
         if count >= 1 {
             steps.append(CoachStep(id: "home.gallery", title: L10n.string("撮った記録が並びます"), message: L10n.string("タップすると動画を見返したり、メモを書き足したりできます。")))
             steps.append(CoachStep(id: "home.today", title: L10n.string("今日の勉強時間"), message: L10n.string("タップすると、1日の目標を決められます。")))
         }
-        if count >= 2 {
-            steps.append(CoachStep(id: "home.share", title: L10n.string("記録を共有"), message: L10n.string("今日や今週の勉強を、画像にして勉強垢やグループに送れます。")))
-        }
         if count >= 3 {
-            steps.append(CoachStep(id: "home.materials", title: L10n.string("教材ごとに記録"), message: L10n.string("参考書を登録すると、教材ごとに時間がたまります。バーコードでも登録できます。")))
-            steps.append(CoachStep(id: "home.tools", title: L10n.string("Vlog・統計・カレンダー・設定"), message: L10n.string("左から、1週間のVlog作り、統計、カレンダー、設定です。")))
+            steps.append(CoachStep(id: "home.tools", title: L10n.string("Vlog・統計・カレンダー・設定"), message: L10n.string("下の左が統計（教材・共有も）、右がVlog作りです。カレンダーと設定は右上にあります。")))
         }
         return steps
     }
@@ -473,7 +527,7 @@ struct StartView: View {
         case .settings: showSettings = true
         case .dailyGoal: showGoalSetting = true
         case .materials: showMaterials = true
-        case .newSession: showNewSession = true
+        case .newSession: beginSession()
         case .share: showShare = true
         case .weeklyVlog: showWeeklyVlog = true
         case .buddies: showBuddies = true
@@ -491,75 +545,6 @@ struct StartView: View {
                 showHomeTour = true
             }
         }
-    }
-
-    // 勉強中の教材を表紙で並べる。タップで教材の一覧へ
-    private var materialsStrip: some View {
-        Button {
-            showMaterials = true
-        } label: {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text(L10n.string("教材"))
-                        .font(ReelTheme.sans(12))
-                        .foregroundColor(ReelTheme.secondary)
-                    Spacer()
-                    Text(studyingMaterials.isEmpty ? L10n.string("教材を追加") : L10n.string("すべて見る"))
-                        .font(ReelTheme.sans(12))
-                        .foregroundColor(ReelTheme.accentDeep)
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundColor(ReelTheme.accentDeep)
-                }
-
-                if studyingMaterials.isEmpty {
-                    Text(L10n.string("使っている参考書や問題集を入れると、教材ごとに勉強時間がたまります。"))
-                        .font(ReelTheme.sans(12))
-                        .foregroundColor(ReelTheme.secondary)
-                        .multilineTextAlignment(.leading)
-                } else {
-                    // ボタンの中なので横スクロールにはせず、新しい順に5冊まで並べる
-                    HStack(alignment: .top, spacing: 12) {
-                            ForEach(studyingMaterials.prefix(5)) { material in
-                                VStack(alignment: .leading, spacing: 5) {
-                                    MaterialCover(material: material)
-                                        .frame(width: 58, height: 80)
-                                    Text(material.name)
-                                        .font(ReelTheme.sans(10))
-                                        .foregroundColor(ReelTheme.ink)
-                                        .lineLimit(2)
-                                        .frame(width: 58, alignment: .leading)
-                                }
-                            }
-                    }
-                }
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("home.materials")
-    }
-
-    // 今週の合計と、共有ボタン（勉強垢のグループや SNS へ）
-    private var weekShareRow: some View {
-        let weekSeconds: Int = {
-            guard let interval = Calendar.current.dateInterval(of: .weekOfYear, for: Date()) else { return 0 }
-            return sessions.filter { interval.contains($0.date) }.reduce(0) { $0 + $1.duration }
-        }()
-        return Button {
-            showShare = true
-        } label: {
-            HStack(spacing: 6) {
-                Text(L10n.format("今週 %@", compactDuration(weekSeconds)))
-                    .foregroundColor(ReelTheme.secondary)
-                Spacer()
-                Image(systemName: "square.and.arrow.up")
-                Text(L10n.string("共有する"))
-            }
-            .font(ReelTheme.sans(12))
-            .foregroundColor(ReelTheme.accentDeep)
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("home.share")
     }
 
     private func galleryRow(_ session: StudySession, showsDay: Bool) -> some View {
@@ -588,6 +573,10 @@ struct StartView: View {
                     .padding(8)
             }
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .opacity(arrival?.sessionID == session.id ? 0 : 1)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                if arrival?.sessionID == session.id { arrivalFrame = frame }
+            }
 
             Menu {
                 Button(role: .destructive) {
@@ -611,7 +600,7 @@ struct StartView: View {
                 .foregroundColor(ReelTheme.ink)
                 .multilineTextAlignment(.center)
             Button {
-                showNewSession = true
+                beginSession()
             } label: {
                 Text(L10n.string("はじめての記録をつける"))
                     .font(ReelTheme.sans(14, weight: .medium))
@@ -700,15 +689,28 @@ struct StartView: View {
     }
 
     private func startSession(recordTimelapse: Bool) {
-        sessionBootstrap = SessionBootstrap(
-            totalSeconds: hours * 3600 + minutes * 60 + seconds,
-            mode: selectedMode,
+        // 二度押しで2回開かない
+        guard sessionBootstrap == nil, !irisOpen else { return }
+        let bootstrap = SessionBootstrap(
+            totalSeconds: SessionSetup.seconds,
+            mode: SessionSetup.mode,
             startedAt: nil,
             autoStart: false,
             initialRecordingEnabled: recordTimelapse,
             source: .app,
-            materialID: selectedMaterialID
+            materialID: MaterialSelection.lastID
         )
+        guard !reduceMotion else {
+            sessionBootstrap = bootstrap
+            return
+        }
+        withAnimation(.easeIn(duration: 0.3)) { irisOpen = true }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(0.3))
+            withoutAnimation { sessionBootstrap = bootstrap }
+            try? await Task.sleep(for: .seconds(0.4))
+            withoutAnimation { irisOpen = false }
+        }
     }
 
     private func consumePendingSessionDraftIfNeeded() {

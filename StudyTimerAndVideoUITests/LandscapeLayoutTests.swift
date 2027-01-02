@@ -90,8 +90,6 @@ final class LandscapeLayoutTests: XCTestCase {
         app.launch()
         pause(5)
         tap(app.buttons["新しい記録"])
-        pause(1.5)
-        tap(app.buttons["撮影をはじめる"])
         pause(2)
         // 横向きの撮影は、ホームインジケーターが右にくる向き
         XCUIDevice.shared.orientation = .landscapeLeft

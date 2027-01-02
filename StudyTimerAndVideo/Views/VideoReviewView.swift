@@ -33,9 +33,21 @@ struct VideoReviewView: View {
     @State private var newSegmentRate: Double = 10
 
     // 写真への保存結果（保存できたら true、保存しなかったら nil、失敗したら false）と、アプリ内に残したサムネイル・動画
-    let onFinish: (Bool?, SessionMedia) -> Void
+    // 最後は「メモやタグも書く」を選んだか（3.1）
+    let onFinish: (Bool?, SessionMedia, Bool) -> Void
+    // 3.1：ここで教科を決めて、そのまま記録まで保存する。nil なら教科は出さない（区切って撮ったとき・復元したとき）
+    private let subject: Binding<String>?
+    private let subjects: [String]
+    @State private var wantsDetails = false
 
-    init(result: RecordingResult, onFinish: @escaping (Bool?, SessionMedia) -> Void) {
+    init(
+        result: RecordingResult,
+        subject: Binding<String>? = nil,
+        subjects: [String] = [],
+        onFinish: @escaping (Bool?, SessionMedia, Bool) -> Void
+    ) {
+        self.subject = subject
+        self.subjects = subjects
         _result = State(initialValue: result)
         _player = StateObject(wrappedValue: ReviewPlayer(url: result.url))
         self.onFinish = onFinish
@@ -88,7 +100,10 @@ struct VideoReviewView: View {
                                 playbackControls
                             }
                             ScrollView {
-                                toolPanel
+                                VStack(spacing: 12) {
+                                    subjectRow
+                                    toolPanel
+                                }
                             }
                             .frame(width: min(360, geometry.size.width * 0.4))
                         }
@@ -96,6 +111,7 @@ struct VideoReviewView: View {
                         videoArea
                             .frame(maxHeight: geometry.size.height * 0.42)
                         playbackControls
+                        subjectRow
                         ScrollView {
                             toolPanel
                         }
@@ -159,10 +175,49 @@ struct VideoReviewView: View {
                 .foregroundColor(ReelTheme.ink)
             Spacer()
             Button(L10n.string("保存")) {
+                wantsDetails = false
                 startExport()
             }
             .font(ReelTheme.sans(15, weight: .semibold))
             .foregroundColor(ReelTheme.accentDeep)
+        }
+    }
+
+    @ViewBuilder
+    private var subjectRow: some View {
+        if let subject {
+            HStack(spacing: 8) {
+                Menu {
+                    ForEach(subjects, id: \.self) { item in
+                        Button(item) { subject.wrappedValue = item }
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "book.closed")
+                        Text(subject.wrappedValue.isEmpty ? L10n.string("教科") : subject.wrappedValue)
+                            .lineLimit(1)
+                        Image(systemName: "chevron.up.chevron.down").font(.system(size: 9))
+                    }
+                    .font(ReelTheme.sans(13, weight: .medium))
+                    .foregroundColor(ReelTheme.accentDeep)
+                    .padding(.horizontal, 14)
+                    .frame(height: 36)
+                    .background(Capsule().fill(ReelTheme.accentSoft))
+                }
+                .accessibilityIdentifier("review.subject")
+                Spacer(minLength: 0)
+                Button {
+                    wantsDetails = true
+                    startExport()
+                } label: {
+                    Label(L10n.string("メモも書いて保存"), systemImage: "square.and.pencil")
+                        .font(ReelTheme.sans(13))
+                        .foregroundColor(ReelTheme.accentDeep)
+                        .lineLimit(1)
+                        .frame(height: 36)
+                }
+                .accessibilityIdentifier("review.details")
+            }
         }
     }
 
@@ -862,7 +917,7 @@ struct VideoReviewView: View {
                     videoFileName: videoName,
                     awaySeconds: result.awaySeconds,
                     segments: segments
-                ))
+                ), wantsDetails)
             }
         }
     }

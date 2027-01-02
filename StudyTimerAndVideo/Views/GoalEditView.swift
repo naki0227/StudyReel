@@ -71,6 +71,10 @@ struct GoalEditView: View {
                     }
                     .padding(.top, 8)
 
+                    if let goal {
+                        GoalPaceCard(goal: goal)
+                    }
+
                     card {
                         row(icon: "calendar", title: L10n.string("期日")) {
                             DatePicker("", selection: $deadline, in: (goal == nil ? Calendar.current.startOfDay(for: Date()) : .distantPast)..., displayedComponents: .date)

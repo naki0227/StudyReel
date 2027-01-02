@@ -1061,3 +1061,10 @@
 "撮った日がたまって、年末に1本の Reel になります" = "The days you film add up to one Reel at the end of the year";
 "撮った日がたまっています。年末に1本の Reel になります" = "Your filmed days are adding up. They become one Reel at the end of the year";
 "1年分の撮った日を、1本の Vlog にまとめます。" = "Turn every day you filmed this year into one vlog.";
+
+/* 3.1 */
+"押すとカメラが開きます。時間と教材は、撮影の画面で変えられます。" = "Tap to open the camera. You can change the time and material there.";
+"下の左が統計（教材・共有も）、右がVlog作りです。カレンダーと設定は右上にあります。" = "Stats (with materials and sharing) is at the bottom left, and Vlog is at the bottom right. Calendar and settings are at the top right.";
+"時間と教材" = "Time & Material";
+"あと %@" = "%@ left";
+"メモも書いて保存" = "Save with a Note";

@@ -1,13 +1,13 @@
 import SwiftUI
 
-// ホームの「＋」から開く、新しい記録の設定
+// 撮影の画面から開く、時間と教材の設定（3.1。前はホームの「＋」から開いていた）
 struct NewSessionSheet: View {
     @Binding var mode: Mode
     @Binding var hours: Int
     @Binding var minutes: Int
     @Binding var seconds: Int
     @Binding var materialID: UUID?
-    let onStart: () -> Void
+    let onDone: () -> Void
 
     @State private var showsCustom = false
     // 本番の時間で解く科目（2.2）
@@ -16,8 +16,17 @@ struct NewSessionSheet: View {
     private let presets = [25, 50, 90]
 
     var body: some View {
+        // 横向きは高さが足りないので、入りきらないときだけスクロールにする
+        ViewThatFits(in: .vertical) {
+            content
+            ScrollView { content }
+        }
+        .background(ReelTheme.background.ignoresSafeArea())
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 22) {
-            Text(L10n.string("新しい記録"))
+            Text(L10n.string("時間と教材"))
                 .font(ReelTheme.serif(24))
                 .foregroundColor(ReelTheme.ink)
 
@@ -78,8 +87,8 @@ struct NewSessionSheet: View {
 
             Spacer(minLength: 0)
 
-            Button(action: onStart) {
-                Text(L10n.string("撮影をはじめる"))
+            Button(action: onDone) {
+                Text(L10n.string("完了"))
                     .font(ReelTheme.sans(15, weight: .medium))
                     .foregroundColor(.white)
                     .frame(maxWidth: .infinity)
@@ -89,7 +98,6 @@ struct NewSessionSheet: View {
             .disabled(mode == .timer && hours == 0 && minutes == 0)
         }
         .padding(24)
-        .background(ReelTheme.background.ignoresSafeArea())
     }
 
     // 共通テストの科目を選ぶと、本番と同じ時間のタイマーになる。保存したあとに点数を記録できる

@@ -58,22 +58,34 @@ struct ContentView: View {
     @State private var startCountdown: Int?
 
     var subjectManager: SubjectManager
-    var totalSeconds: Int
-    var onFinish: () -> Void
-    var mode: Mode
+    // 3.1：時間と計り方は、始める前ならこの画面で変えられる
+    @State private var totalSeconds: Int
+    @State private var mode: Mode
+    @State private var materialID: UUID?
+    @Query private var materials: [StudyMaterial]
+    @State private var showSetup = false
+    @State private var setupHours = 0
+    @State private var setupMinutes = 0
+    @State private var setupSeconds = 0
+    // 3.1：確認画面で選ぶ教科と、保存できた記録
+    @State private var reviewSubject = ""
+    @State private var reviewWantsDetails = false
+    @State private var savedSession: StudySession?
+    var onFinish: (StudySession?) -> Void
     var bootstrap: SessionBootstrap?
 
     init(
         subjectManager: SubjectManager,
         totalSeconds: Int,
-        onFinish: @escaping () -> Void,
+        onFinish: @escaping (StudySession?) -> Void,
         mode: Mode,
         bootstrap: SessionBootstrap? = nil
     ) {
         self.subjectManager = subjectManager
-        self.totalSeconds = totalSeconds
+        _totalSeconds = State(initialValue: totalSeconds)
         self.onFinish = onFinish
-        self.mode = mode
+        _mode = State(initialValue: mode)
+        _materialID = State(initialValue: bootstrap?.materialID)
         self.bootstrap = bootstrap
         let savedMode = RecordingMode(rawValue: UserDefaults.standard.string(forKey: RecordingMode.storageKey) ?? "") ?? .timelapse
         _recordingMode = State(initialValue: (bootstrap?.initialRecordingEnabled ?? true) ? savedMode : .off)
@@ -153,6 +165,12 @@ struct ContentView: View {
         .sheet(isPresented: $showPaywall) {
             PaywallView()
         }
+        .sheet(isPresented: $showSetup, onDismiss: applySetup) {
+            NewSessionSheet(mode: $mode, hours: $setupHours, minutes: $setupMinutes, seconds: $setupSeconds, materialID: $materialID) {
+                showSetup = false
+            }
+            .presentationDetents([.medium, .large])
+        }
         .onChange(of: recordingMode) { _, newMode in
             if newMode.isPro && !storeKit.isProUnlocked {
                 recordingMode = .timelapse
@@ -180,15 +198,22 @@ struct ContentView: View {
             }
         }
         .fullScreenCover(item: $reviewResult, onDismiss: {
-            if let reviewOutcome {
-                videoSaved = reviewOutcome
+            if reviewOutcome == false {
+                videoSaved = false
                 showSaveAlert = true
+            } else if reviewOutcome == true, !reviewWantsDetails, canQuickSave {
+                quickSave()
             } else {
                 showSaveSheet = true
             }
             reviewOutcome = nil
         }) { result in
-            VideoReviewView(result: result) { outcome, media in
+            VideoReviewView(
+                result: result,
+                subject: pendingSegments.count > 1 || pendingIsBreak ? nil : $reviewSubject,
+                subjects: reviewSubjects
+            ) { outcome, media, wantsDetails in
+                reviewWantsDetails = wantsDetails
                 reviewOutcome = outcome
                 pendingMedia = media
                 reviewResult = nil
@@ -207,10 +232,12 @@ struct ContentView: View {
                 subjectManager: subjectManager,
                 duration: pendingDuration,
                 media: pendingMedia,
-                materialID: bootstrap?.materialID,
+                materialID: materialID,
                 recordedFrom: pendingStartedAt,
                 recordedUntil: pendingEndedAt,
-                segments: pendingSegments
+                segments: pendingSegments,
+                subject: reviewSubject.isEmpty ? nil : reviewSubject,
+                onSaved: { savedSession = $0 }
             )
         }
         .onChange(of: captureOrientationRaw) {
@@ -259,6 +286,8 @@ struct ContentView: View {
                 topLeftButtons
                 Spacer()
                 if !isRecording {
+                    setupButton
+                        .padding(.bottom, 10)
                     modeChips
                 } else if !isOnBreak {
                     segmentControls
@@ -296,6 +325,7 @@ struct ContentView: View {
             Spacer()
             VStack(spacing: 14) {
                 if !isRecording {
+                    setupButton
                     modeChips
                     if recordingMode == .full {
                         storageNote
@@ -813,7 +843,7 @@ struct ContentView: View {
     }
 
     private var displayedTime: String {
-        formatTime(mode == .timer ? timerModel.remaining : stopwatchModel.elapsed)
+        formatTime(mode == .timer ? (isRecording ? timerModel.remaining : totalSeconds) : stopwatchModel.elapsed)
     }
 
     private var saveResultMessage: String {
@@ -1118,6 +1148,12 @@ struct ContentView: View {
         pendingEndedAt = Date()
         pendingSegments = RecordingSegments.segments(from: segmentMarks, endedAt: Date(), finalElapsed: completedDuration)
         let boundaries = RecordingSegments.videoBoundaries(from: segmentMarks)
+        reviewSubject = SessionQuickSave.subject(
+            material: selectedMaterial,
+            segment: pendingSegments.count == 1 ? pendingSegments.first : nil,
+            sessions: sessions,
+            subjects: subjectManager.subjects
+        )
         // 確認画面の途中でアプリが終わっても、勉強時間だけは残せるよう最後の時間で控えておく（区間も一緒に）
         saveRecoveryIfNeeded(force: true, elapsed: completedDuration)
         segmentMarks = []
@@ -1186,7 +1222,86 @@ struct ContentView: View {
     private func finishSession() {
         SessionRecovery.clearSession()
         OrientationLock.unlock()
-        onFinish()
+        onFinish(savedSession)
+    }
+
+    // MARK: - 始める前の設定と、確認画面からの保存（3.1）
+
+    private var selectedMaterial: StudyMaterial? {
+        materialID.flatMap { id in materials.first { $0.id == id } }
+    }
+
+    private var pendingIsBreak: Bool {
+        pendingSegments.count == 1 && pendingSegments[0].isBreak
+    }
+
+    // 教材の教科が一覧にないこともあるので、選べるように足しておく
+    private var reviewSubjects: [String] {
+        let subjects = subjectManager.subjects
+        guard let extra = selectedMaterial?.subject, !extra.isEmpty, !subjects.contains(extra) else { return subjects }
+        return [extra] + subjects
+    }
+
+    // 区切って撮ったときは区間の確認が要るので、これまでどおり保存画面に進む
+    private var canQuickSave: Bool {
+        pendingSegments.count <= 1 && (pendingIsBreak || !reviewSubject.isEmpty)
+    }
+
+    private func quickSave() {
+        if !pendingIsBreak { subjectManager.add(reviewSubject) }
+        savedSession = SessionQuickSave.save(
+            duration: pendingDuration,
+            subject: reviewSubject,
+            isBreak: pendingIsBreak,
+            media: pendingMedia,
+            materialID: materialID,
+            startedAt: pendingStartedAt,
+            endedAt: pendingEndedAt,
+            existing: sessions,
+            context: modelContext,
+            isPro: storeKit.isProUnlocked
+        )
+        finishSession()
+    }
+
+    private func openSetup() {
+        setupHours = totalSeconds / 3600
+        setupMinutes = (totalSeconds % 3600) / 60
+        setupSeconds = totalSeconds % 60
+        showSetup = true
+    }
+
+    private func applySetup() {
+        let seconds = setupHours * 3600 + setupMinutes * 60 + setupSeconds
+        if seconds > 0 { totalSeconds = seconds }
+        SessionSetup.remember(mode: mode, seconds: seconds)
+    }
+
+    // いまの時間と教材。押すと変えられる
+    private var setupButton: some View {
+        Button(action: openSetup) {
+            HStack(spacing: 6) {
+                Image(systemName: mode == .timer ? "timer" : "stopwatch")
+                Text(mode == .timer ? plannedText : L10n.string("ストップウォッチ"))
+                if let name = selectedMaterial?.name {
+                    Image(systemName: "book.closed").padding(.leading, 4)
+                    Text(name).lineLimit(1).truncationMode(.tail)
+                }
+                Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .semibold))
+            }
+            .font(ReelTheme.sans(13, weight: .medium))
+            .foregroundColor(.white)
+            .padding(.horizontal, 14)
+            .frame(height: 38)
+            .background(Capsule().fill(Color.white.opacity(0.22)))
+        }
+        .accessibilityIdentifier("rec.setup")
+    }
+
+    private var plannedText: String {
+        let hours = totalSeconds / 3600
+        let minutes = (totalSeconds % 3600) / 60
+        return hours > 0 ? L10n.format("%d時間%d分", hours, minutes) : L10n.format("%d分", minutes)
     }
 
     // MARK: - 中断と再開
