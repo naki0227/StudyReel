@@ -122,9 +122,9 @@ struct VlogSampleTests {
                 bgm: .lofiStudy,
                 font: .defaultFont,
                 showsWatermark: true,
-                headline: week.headline,
-                length: run.length,
-                caption: "\(week.title) \(WeeklyVlogMaker.durationText(total))"
+                headline: week.openingTitle,
+                period: week.period(),
+                length: run.length
             )
             options.labelsByMonth = tier == .year
             options.showsDateBadge = tier == .year

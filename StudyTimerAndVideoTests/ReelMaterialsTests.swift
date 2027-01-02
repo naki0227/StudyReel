@@ -49,7 +49,7 @@ struct ReelMaterialsTests {
         #expect(one.clips.count == 1)
         #expect(abs(one.seconds.reduce(0, +) - (90 - WeeklyVlogMaker.titleSeconds)) < 0.001)
         // 2日：半分ずつ
-        let two = ReelPlanner.plan(days: [day("2027-01-01", 3600), day("2027-01-02", 600)], length: 61.5, minPerDay: 0.5)
+        let two = ReelPlanner.plan(days: [day("2027-01-01", 3600), day("2027-01-02", 600)], length: 60 + WeeklyVlogMaker.titleSeconds, minPerDay: 0.5)
         #expect(two.seconds == [30, 30])
         // 最低 1秒・使える長さ 3秒に 6日 → 3日だけ。1月から2日、2月から1日（日数の割合）、勉強時間の長い日
         let days = [day("2027-01-01", 100), day("2027-01-02", 900), day("2027-01-03", 500), day("2027-01-04", 300),

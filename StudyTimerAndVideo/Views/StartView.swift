@@ -410,11 +410,14 @@ struct StartView: View {
         arrivalFrame = .zero
         var arrival = SessionArrival(sessionID: saved.id, image: image)
         if Calendar.current.isDateInToday(saved.date) {
-            let earlier = sessions
-                .filter { $0.id != saved.id && !$0.isBreak && Calendar.current.isDateInToday($0.date) }
+            // 教科の切り替えや休憩で区切った回は、いっしょに保存した分をまとめて1本として数える
+            let today = sessions.filter { $0.id != saved.id && !$0.isBreak && Calendar.current.isDateInToday($0.date) }
+            let together = today.filter { abs($0.recordedAt.timeIntervalSince(saved.recordedAt)) < 2 }
+            let earlier = today
+                .filter { session in !together.contains { $0.id == session.id } }
                 .sorted { $0.date < $1.date }
             arrival.earlier = earlier.map(\.duration)
-            arrival.current = saved.duration
+            arrival.current = together.reduce(saved.duration) { $0 + $1.duration }
             arrival.goal = todayGoal?.targetDuration ?? 0
             if arrival.reachesGoal {
                 arrival.pictures = earlier.suffix(5).compactMap { MediaStore.thumbnail(named: $0.thumbnailFileName) } + [image]
