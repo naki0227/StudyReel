@@ -214,7 +214,7 @@ enum CustomDigits {
         }
     }
 
-    private static func trim(_ image: UIImage) -> UIImage? {
+    static func trim(_ image: UIImage) -> UIImage? {
         guard let cgImage = image.cgImage else { return nil }
         let width = cgImage.width, height = cgImage.height
         guard width > 0, height > 0,

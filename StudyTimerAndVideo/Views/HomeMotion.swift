@@ -41,13 +41,15 @@ struct SessionArrival: Equatable {
 }
 
 // フィルムの輪。1本がその長さのフィルムになってつながり、1周で今日の目標
-private struct FilmRing: View, Animatable {
+struct FilmRing: View, Animatable {
     let earlier: [Double]
     let current: Double
     // いま保存した分がどこまで伸びたか（0〜1）
     var grow: Double
     // 達成してつなぎ目が細くなり、全体が濃い色になる（0〜1）
     var closed: Double
+    // 輪の幅に対するフィルムの太さ
+    var thickness: CGFloat = 0.075
 
     var animatableData: AnimatablePair<Double, Double> {
         get { AnimatablePair(grow, closed) }
@@ -59,7 +61,7 @@ private struct FilmRing: View, Animatable {
 
     var body: some View {
         Canvas { context, size in
-            let width = size.width * 0.075
+            let width = size.width * thickness
             let radius = (size.width - width) / 2
             let center = CGPoint(x: size.width / 2, y: size.height / 2)
             func arc(_ from: Double, _ to: Double) -> Path {

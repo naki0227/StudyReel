@@ -45,6 +45,7 @@ struct WeeklyVlogView: View {
     // 期間を変えた直後は、前の並べ替えを引き継がない
     @State private var startsFresh = false
     @State private var showPaywall = false
+    @State private var showThumbnail = false
     @State private var message: String?
     // 共有カードと同じ設定（「ハッシュタグをつける」）
     @AppStorage(StudyShareView.hashtagKey) private var addsHashtags = true
@@ -176,6 +177,23 @@ struct WeeklyVlogView: View {
                     Button(L10n.string("閉じる")) { dismiss() }
                         .foregroundColor(ReelTheme.ink)
                 }
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        preview.pause()
+                        showThumbnail = true
+                    } label: {
+                        Image(systemName: "photo.artframe")
+                    }
+                    .foregroundColor(ReelTheme.ink)
+                    .accessibilityLabel(L10n.string("サムネイルを作る"))
+                    .accessibilityIdentifier("vlog.thumbnail")
+                }
+            }
+            .fullScreenCover(isPresented: $showThumbnail) {
+                ThumbnailMakerView(
+                    sessionID: weekSessions.filter { !$0.isBreak }.max { $0.duration < $1.duration }?.id,
+                    shape: weekSessions.isEmpty ? nil : (orientation == .portrait ? .tall : .wide)
+                )
             }
             .sheet(isPresented: $showPaywall) {
                 PaywallView()

@@ -23,6 +23,7 @@ struct StudyShareView: View {
     @State private var subjectRange: SubjectShareRange = .thisMonth
     @State private var image: UIImage?
     @State private var showVlog = false
+    @State private var showThumbnail = false
 
     init(initialMaterial: StudyMaterial? = nil) {
         _kind = State(initialValue: initialMaterial == nil ? .period : .material)
@@ -125,6 +126,9 @@ struct StudyShareView: View {
             }
             .sheet(isPresented: $showVlog) {
                 WeeklyVlogView()
+            }
+            .fullScreenCover(isPresented: $showThumbnail) {
+                ThumbnailMakerView()
             }
             .task(id: renderKey) {
                 renderImage()
@@ -295,6 +299,16 @@ struct StudyShareView: View {
                         .background(Capsule().fill(ReelTheme.accentSoft))
                 }
             }
+            Button {
+                showThumbnail = true
+            } label: {
+                Label(L10n.string("サムネイルを作る"), systemImage: "photo.artframe")
+                    .font(ReelTheme.sans(14, weight: .medium))
+                    .foregroundColor(ReelTheme.accentDeep)
+                    .frame(maxWidth: .infinity, minHeight: 46)
+                    .background(Capsule().fill(ReelTheme.accentSoft))
+            }
+            .accessibilityIdentifier("share.thumbnail")
 
             Text(L10n.string("写真は顔にモザイクがかかったサムネイルです。動画は「Vlogを共有」から選んだときだけ送ります。"))
                 .font(ReelTheme.sans(11))

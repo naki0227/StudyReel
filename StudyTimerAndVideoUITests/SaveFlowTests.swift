@@ -273,4 +273,87 @@ final class SaveFlowTests: XCTestCase {
         XCTAssert(app.buttons["vlog.share"].isEnabled)
         pause(15)
     }
+
+    // 録画の一場面に、文字と、描いたスタンプと、記録のスタンプをのせてサムネイルにする
+    @MainActor
+    func testThumbnail() throws {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-StudyReelDemo", "-StudyReelDemoGoal", "-StudyReelDemoFlow", "-StudyReelDemoOrientation", "portrait",
+            "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"
+        ]
+        app.launch()
+        pause(4)
+        tap(app.buttons["film.stack"])
+        tap(app.buttons["vlog.thumbnail"])
+        XCTAssert(app.buttons["thumb.share"].waitForExistence(timeout: 10), "サムネイルの画面が開きません")
+        pause(3)
+        shot("thumb-01-start")
+
+        // 横にして、使うコマを選ぶ
+        tap(app.buttons["thumb.tool.shape"])
+        tap(app.buttons["横"])
+        pause(0.8)
+        tap(app.buttons["thumb.tool.scene"])
+        let strip = app.descendants(matching: .any)["thumb.frames"].firstMatch
+        if strip.waitForExistence(timeout: 15) {
+            point(strip, 0.5).press(forDuration: 0.1, thenDragTo: point(strip, 0.15), withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        pause(1)
+        shot("thumb-02-wide")
+
+        // 星を描いて、スタンプにする
+        tap(app.buttons["thumb.tool.sticker"])
+        pause(0.5)
+        shot("thumb-03-stickers")
+        tap(app.buttons["thumb.sticker.draw"])
+        tap(app.buttons["draw.ink.1"])
+        let canvas = app.descendants(matching: .any)["draw.canvas"].firstMatch
+        XCTAssert(canvas.waitForExistence(timeout: 5))
+        let corners = [(0.5, 0.15), (0.71, 0.8), (0.16, 0.4), (0.84, 0.4), (0.29, 0.8), (0.5, 0.15)]
+            .map { canvas.coordinate(withNormalizedOffset: CGVector(dx: $0.0, dy: $0.1)) }
+        for (from, to) in zip(corners, corners.dropFirst()) {
+            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .fast, thenHoldForDuration: 0.05)
+        }
+        pause(0.5)
+        shot("thumb-04-draw")
+        tap(app.buttons["draw.done"])
+        XCTAssert(app.buttons["thumb.remove"].waitForExistence(timeout: 5), "描いたスタンプが貼られません")
+        pause(1)
+        shot("thumb-05-star")
+        // つまみで大きさを変えて、端へ動かす
+        let knob = app.descendants(matching: .any)["thumb.resize"].firstMatch
+        let middle = knob.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        middle.press(forDuration: 0.1, thenDragTo: middle.withOffset(CGVector(dx: -18, dy: -18)), withVelocity: .slow, thenHoldForDuration: 0.2)
+        pause(0.5)
+
+        // 記録のスタンプ
+        tap(app.buttons["thumb.sticker.streak"])
+        pause(0.8)
+        tap(app.buttons["thumb.sticker.dday"])
+        pause(0.8)
+        shot("thumb-06-records")
+        tap(app.buttons["thumb.undo"])
+        pause(0.8)
+
+        // 文字を足して、色を変える
+        tap(app.buttons["thumb.tool.text"])
+        pause(0.5)
+        shot("thumb-07-text")
+        tap(app.buttons["thumb.color.sky"])
+        pause(0.5)
+        tap(app.buttons["thumb.color.white"])
+        let field = app.descendants(matching: .any)["thumb.text.field"].firstMatch
+        tap(field)
+        field.typeText("!")
+        pause(1)
+        shot("thumb-08-typing")
+        tap(app.buttons["thumb.text.done"])
+        pause(0.5)
+
+        tap(app.buttons["thumb.share"])
+        pause(4)
+        shot("thumb-09-share")
+        pause(12)
+    }
 }

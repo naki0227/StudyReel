@@ -13,6 +13,7 @@ struct SessionDetailView: View {
     @State private var player: AVPlayer?
     @State private var isEditing = false
     @State private var showDeleteConfirm = false
+    @State private var showThumbnail = false
 
     var body: some View {
         ScrollView {
@@ -76,6 +77,14 @@ struct SessionDetailView: View {
             }
             ToolbarItem(placement: .navigationBarTrailing) {
                 Menu {
+                    if session.videoFileName != nil || session.thumbnailFileName != nil {
+                        Button {
+                            player?.pause()
+                            showThumbnail = true
+                        } label: {
+                            Label(L10n.string("サムネイルを作る"), systemImage: "photo.artframe")
+                        }
+                    }
                     Button(role: .destructive) {
                         showDeleteConfirm = true
                     } label: {
@@ -90,6 +99,9 @@ struct SessionDetailView: View {
         .tint(ReelTheme.accentDeep)
         .sheet(isPresented: $isEditing) {
             SessionEditView(session: session, subjectManager: subjectManager)
+        }
+        .fullScreenCover(isPresented: $showThumbnail) {
+            ThumbnailMakerView(sessionID: session.id)
         }
         .alert(L10n.string("この記録を削除しますか？"), isPresented: $showDeleteConfirm) {
             Button(L10n.string("戻る"), role: .cancel) {}

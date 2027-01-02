@@ -1060,3 +1060,11 @@
 "文字" = "Text";
 "再生" = "Play";
 "再生位置" = "Playhead";
+"場面" = "Scene";
+"形" = "Shape";
+"正方形" = "Square";
+"横" = "Wide";
+"縦" = "Tall";
+"描く" = "Draw";
+"色" = "Color";
+"サムネイルを作る" = "Make a thumbnail";
