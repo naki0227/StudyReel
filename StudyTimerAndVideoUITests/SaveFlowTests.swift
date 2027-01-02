@@ -35,7 +35,7 @@ final class SaveFlowTests: XCTestCase {
     func testRecordAndSave() throws {
         let app = XCUIApplication()
         app.launchArguments = [
-            "-StudyReelDemo", "-StudyReelDemoGoal", "-StudyReelDemoOrientation", "portrait",
+            "-StudyReelDemo", "-StudyReelDemoGoal", "-StudyReelDemoFlow", "-StudyReelDemoOrientation", "portrait",
             "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"
         ]
         app.launch()

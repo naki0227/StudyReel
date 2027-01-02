@@ -57,6 +57,9 @@ struct ContentView: View {
     // ウィジェット・Siri から開いたとき、撮影が始まる前の3秒（知らないうちに撮られないように）
     @State private var startCountdown: Int?
 
+    // 明るい机やノートの上でも白い文字が読めるように、暗い半透明にする（前は白の半透明で、白い所では消えていた）
+    private static let controlFill = Color.black.opacity(0.38)
+
     var subjectManager: SubjectManager
     // 3.1：時間と計り方は、始める前ならこの画面で変えられる
     @State private var totalSeconds: Int
@@ -71,6 +74,8 @@ struct ContentView: View {
     @State private var reviewSubject = ""
     @State private var reviewWantsDetails = false
     @State private var savedSession: StudySession?
+    // 確認画面からそのままホームへ戻るとき、後ろの撮影の画面を見せない
+    @State private var isLeaving = false
     var onFinish: (StudySession?) -> Void
     var bootstrap: SessionBootstrap?
 
@@ -145,6 +150,11 @@ struct ContentView: View {
                 dimmedView
                     .transition(.opacity)
             }
+
+            if isLeaving {
+                ReelTheme.background
+                    .ignoresSafeArea()
+            }
         }
         .animation(.easeOut(duration: 0.25), value: isDimmed)
         .animation(.easeOut(duration: 0.25), value: showResumeCard)
@@ -216,7 +226,14 @@ struct ContentView: View {
                 reviewWantsDetails = wantsDetails
                 reviewOutcome = outcome
                 pendingMedia = media
-                reviewResult = nil
+                if outcome == true, !wantsDetails, canQuickSave {
+                    isLeaving = true
+                    var transaction = Transaction()
+                    transaction.disablesAnimations = true
+                    withTransaction(transaction) { reviewResult = nil }
+                } else {
+                    reviewResult = nil
+                }
             }
         }
         .alert(L10n.string("記録を中断しますか？"), isPresented: $showDiscardAlert) {
@@ -361,7 +378,7 @@ struct ContentView: View {
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundColor(.white)
                     .frame(width: 38, height: 38)
-                    .background(Circle().fill(Color.white.opacity(0.22)))
+                    .background(Circle().fill(Self.controlFill))
             }
             .accessibilityLabel(L10n.string("中断"))
 
@@ -381,7 +398,7 @@ struct ContentView: View {
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundColor(.white)
                         .frame(width: 38, height: 38)
-                        .background(Circle().fill(Color.white.opacity(0.22)))
+                        .background(Circle().fill(Self.controlFill))
                 }
                 .accessibilityLabel(L10n.format("%@に切り替える", recorder.cameraPosition.toggled.title))
 
@@ -394,7 +411,7 @@ struct ContentView: View {
                             .font(ReelTheme.sans(13, weight: .semibold))
                             .foregroundColor(.white)
                             .frame(width: 38, height: 38)
-                            .background(Circle().fill(Color.white.opacity(0.22)))
+                            .background(Circle().fill(Self.controlFill))
                     }
                     .accessibilityLabel(L10n.format("%@に切り替える", recorder.lens.toggled.title))
                 }
@@ -412,7 +429,7 @@ struct ContentView: View {
                     .foregroundColor(.white)
                     .padding(.horizontal, 12)
                     .frame(height: 38)
-                    .background(Capsule().fill(Color.white.opacity(0.22)))
+                    .background(Capsule().fill(Self.controlFill))
                 }
                 .coachMark("rec.orientation")
                 .accessibilityLabel(L10n.format("%@に切り替える", captureOrientation.toggled.title))
@@ -493,7 +510,7 @@ struct ContentView: View {
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundColor(.white)
                 .frame(width: 44, height: 44)
-                .background(Circle().fill(Color.white.opacity(0.22)))
+                .background(Circle().fill(Self.controlFill))
         }
         .accessibilityLabel(L10n.string(isPaused ? "再開" : "一時停止"))
     }
@@ -584,7 +601,7 @@ struct ContentView: View {
             .foregroundColor(.white)
             .padding(.horizontal, pomodoro == .off ? 0 : 12)
             .frame(minWidth: 38, minHeight: 38)
-            .background(Capsule().fill(Color.white.opacity(0.22)))
+            .background(Capsule().fill(Self.controlFill))
         }
         .accessibilityLabel(L10n.string("休憩"))
     }
@@ -680,7 +697,7 @@ struct ContentView: View {
             .foregroundColor(.white)
             .padding(.horizontal, savedSound == .none ? 0 : 12)
             .frame(minWidth: 38, minHeight: 38)
-            .background(Capsule().fill(Color.white.opacity(0.22)))
+            .background(Capsule().fill(Self.controlFill))
         }
         .coachMark("rec.music")
         .accessibilityLabel(L10n.string("勉強中の音"))
@@ -707,7 +724,7 @@ struct ContentView: View {
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundColor(.white)
                 .frame(width: 44, height: 44)
-                .background(Circle().fill(Color.white.opacity(0.22)))
+                .background(Circle().fill(Self.controlFill))
         }
         .accessibilityLabel(L10n.string("画面を暗くする"))
     }
@@ -796,7 +813,7 @@ struct ContentView: View {
                     .padding(.horizontal, 12)
                     .padding(.vertical, 7)
                     .foregroundColor(recordingMode == option ? ReelTheme.ink : .white)
-                    .background(Capsule().fill(recordingMode == option ? Color.white : Color.white.opacity(0.22)))
+                    .background(Capsule().fill(recordingMode == option ? Color.white : Self.controlFill))
                 }
             }
         }
@@ -1013,7 +1030,7 @@ struct ContentView: View {
                 .foregroundColor(.white)
                 .padding(.horizontal, 12)
                 .frame(height: 38)
-                .background(Capsule().fill(Color.white.opacity(0.22)))
+                .background(Capsule().fill(Self.controlFill))
             }
             .accessibilityLabel(L10n.format("教科：%@", currentSegmentTitle))
 
@@ -1029,7 +1046,7 @@ struct ContentView: View {
                     .foregroundColor(isOnBreakSegment ? ReelTheme.ink : .white)
                     .padding(.horizontal, 12)
                     .frame(height: 38)
-                    .background(Capsule().fill(isOnBreakSegment ? Color.white : Color.white.opacity(0.22)))
+                    .background(Capsule().fill(isOnBreakSegment ? Color.white : Self.controlFill))
                 }
             }
         }
@@ -1143,7 +1160,7 @@ struct ContentView: View {
 
     private func stopAndSave() {
         let completedDuration = mode == .timer ? max(totalSeconds - timerModel.remaining, 0) : stopwatchModel.elapsed
-        pendingDuration = completedDuration
+        pendingDuration = DemoMode.simulatesFullTime ? totalSeconds : completedDuration
         pendingStartedAt = sessionStartedAt
         pendingEndedAt = Date()
         pendingSegments = RecordingSegments.segments(from: segmentMarks, endedAt: Date(), finalElapsed: completedDuration)
@@ -1293,7 +1310,7 @@ struct ContentView: View {
             .foregroundColor(.white)
             .padding(.horizontal, 14)
             .frame(height: 38)
-            .background(Capsule().fill(Color.white.opacity(0.22)))
+            .background(Capsule().fill(Self.controlFill))
         }
         .accessibilityIdentifier("rec.setup")
     }

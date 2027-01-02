@@ -139,6 +139,7 @@ struct StartView: View {
                                 .coachMarkIf(session.id == sessions.first?.id, "home.gallery")
                                 .buttonStyle(.plain)
                                 .padding(.bottom, 14)
+                                .id("session.\(session.id)")
                             }
                         }
                     }
@@ -153,9 +154,21 @@ struct StartView: View {
             .background(ReelTheme.background.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
+            // スクロールした中身が時計や電池の表示と重ならないようにする
+            .safeAreaInset(edge: .top, spacing: 0) {
+                Color.clear.frame(height: 0)
+                    .frame(maxWidth: .infinity)
+                    .background(ReelTheme.background, ignoresSafeAreaEdges: .top)
+            }
             // 保存した記録が入る場所を、先に画面の中へ出しておく
             .onChange(of: arrival?.sessionID) { _, id in
-                if id != nil { scroll.scrollTo("home.todayStrip", anchor: .top) }
+                guard let id else { return }
+                // いちばん新しい記録なら「今日」の下に入る。日時が前の記録は、入る場所まで送る
+                if sessions.first(where: { !$0.isBreak })?.id == id {
+                    scroll.scrollTo("home.todayStrip", anchor: .top)
+                } else {
+                    scroll.scrollTo("session.\(id)", anchor: .center)
+                }
             }
             }
             .coachTour(homeTip, isPresented: $showHomeTour) {

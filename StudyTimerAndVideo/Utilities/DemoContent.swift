@@ -33,6 +33,11 @@ enum DemoMode {
     // 確認画面で最初に開く道具（-StudyReelDemoTool mosaic など）
     static var reviewTool: String? { value(after: "-StudyReelDemoTool") }
 
+    // 撮影から保存までの流れを撮る用（-StudyReelDemoFlow）。数秒の撮影でも決めた時間だけ勉強したことにし、今日の記録は今より前にする
+    static var simulatesFullTime: Bool {
+        isActive && ProcessInfo.processInfo.arguments.contains("-StudyReelDemoFlow")
+    }
+
     // 撮影の向き（-StudyReelDemoOrientation landscape）。書かなければ縦向き
     static var orientation: CaptureOrientation {
         value(after: "-StudyReelDemoOrientation").flatMap(CaptureOrientation.init(rawValue:)) ?? .portrait
@@ -245,6 +250,13 @@ enum DemoSeeder {
             insertGoalDemo(context: context, today: Calendar.current.startOfDay(for: Date()), materialID: materialID)
         }
         try? context.save()
+        // 流れを撮るときは、前のテストの記録を消して写真入りの記録から始める
+        if DemoMode.simulatesFullTime {
+            try? context.delete(model: StudySession.self)
+            try? context.delete(model: StudyMaterial.self)
+            try? context.delete(model: DailyGoal.self)
+            try? context.save()
+        }
         guard (try? context.fetchCount(FetchDescriptor<StudySession>())) ?? 0 == 0 else { return }
 
         let subjects = ["数学", "英語", "物理", "国語"]
@@ -276,7 +288,12 @@ enum DemoSeeder {
 
         for (index, item) in plan.enumerated() {
             guard let day = calendar.date(byAdding: .day, value: -item.day, to: today),
-                  let date = calendar.date(bySettingHour: item.hour, minute: 0, second: 0, of: day) else { continue }
+                  let planned = calendar.date(bySettingHour: item.hour, minute: 0, second: 0, of: day) else { continue }
+            // 流れを撮るときは、今日の記録を今より前に置く（これから保存する1本がいちばん上に来るように）
+            let sinceMidnight = Date().timeIntervalSince(today)
+            let date = DemoMode.simulatesFullTime && item.day == 0
+                ? today.addingTimeInterval(sinceMidnight * (index == 0 ? 0.3 : 0.6))
+                : planned
             let scene = DemoArt.scenes[index % DemoArt.scenes.count]
             let thumbnail = MediaStore.storeImage(DemoArt.image(size: CGSize(width: 720, height: 1280), scene: scene, mosaic: true))
             var videoName: String?
@@ -288,7 +305,7 @@ enum DemoSeeder {
             }
             context.insert(StudySession(
                 date: date,
-                duration: item.minutes * 60,
+                duration: (DemoMode.simulatesFullTime && index == 0 ? 45 : item.minutes) * 60,
                 subject: materials[item.material].subject,
                 recordedAt: date,
                 title: item.title,
