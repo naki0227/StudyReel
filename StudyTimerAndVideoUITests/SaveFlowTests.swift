@@ -115,6 +115,8 @@ final class SaveFlowTests: XCTestCase {
         XCTAssert(home.isHittable, "ホームに戻りません")
         pause(1)
         shot("goal-04-home")
+        // 画面の録画が遅れて届くので、達成の演出が切れないように待つ
+        pause(15)
     }
 
     // 休憩は勉強中と同じ操作で撮れて、カメラだけオフにできる

@@ -7,6 +7,11 @@ name: Layout check
 # 担当の分け方は docs/ci.md。Actions の画面から手動でも動かせる
 on:
   workflow_dispatch:
+    inputs:
+      save_only:
+        description: 保存の流れだけを通す
+        type: boolean
+        default: false
   pull_request:
     paths:
       - "StudyTimerAndVideo/Views/**"
@@ -87,6 +92,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E 'error:|TEST BUILD|BUILD FAILED' | sort -u | tail -40
 
       - name: Unit tests
+        if: ${{ !inputs.save_only }}
         run: |
           set -o pipefail
           xcodebuild test-without-building \
@@ -120,7 +126,7 @@ jobs:
           done
 
       - name: Test landscape layout
-        if: always()
+        if: ${{ always() && !inputs.save_only }}
         run: |
           set -o pipefail
           xcodebuild test-without-building \
@@ -132,7 +138,7 @@ jobs:
             -resultBundlePath Layout.xcresult 2>&1 | grep -E "error|failed|passed|セーフエリア|Test Case" | tail -60
 
       - name: Test goal screens
-        if: always()
+        if: ${{ always() && !inputs.save_only }}
         run: |
           set -o pipefail
           xcodebuild test-without-building \
