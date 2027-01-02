@@ -70,8 +70,10 @@ struct ThumbnailDesignTests {
         let sticker = StickerStore.outlined(circle)
         // まわりの余白は切り落とし、ふちの分だけ広い
         #expect(sticker.size.width > 100 && sticker.size.width < 130)
-        let edge = pixel(sticker, x: Int(sticker.size.width / 2), y: 2)
-        #expect(edge.alpha > 200 && edge.red > 240 && edge.blue > 240)
+        // 上から見ていって、絵より先に白いふちが来る
+        let column = (0..<20).map { pixel(sticker, x: Int(sticker.size.width / 2), y: $0) }
+        let edge = try #require(column.first { $0.alpha > 200 })
+        #expect(edge.red > 240 && edge.blue > 240, "\(column)")
         #expect(pixel(sticker, x: 0, y: 0).alpha < 20)
 
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)

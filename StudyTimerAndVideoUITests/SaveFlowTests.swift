@@ -419,7 +419,7 @@ final class SaveFlowTests: XCTestCase {
         tap(app.buttons["vlog.tool.subjects"])
         pause(1)
         shot("goalvlog-02-subjects")
-        tap(app.buttons["数学"])
+        tap(app.buttons["vlog.subject.数学"])
         pause(4)
         tap(app.buttons["vlog.tool.card"])
         pause(1)

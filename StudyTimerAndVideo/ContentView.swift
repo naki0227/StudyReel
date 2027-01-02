@@ -1084,10 +1084,10 @@ struct ContentView: View {
                 }
             }
             .font(ReelTheme.sans(13, weight: .medium))
-            .foregroundColor(.white)
+            .foregroundColor(momentLeft == nil && isOnBreak ? ReelTheme.accentDeep : .white)
             .padding(.horizontal, 12)
             .frame(height: 38)
-            .background(Capsule().fill(momentLeft == nil ? Self.controlFill : Color(red: 1.0, green: 0.36, blue: 0.33)))
+            .background(Capsule().fill(momentLeft == nil ? (isOnBreak ? ReelTheme.accentSoft : Self.controlFill) : Color(red: 1.0, green: 0.36, blue: 0.33)))
         }
         .accessibilityIdentifier("rec.moment")
         .accessibilityAddTraits(momentLeft == nil ? [] : .isSelected)
@@ -1104,10 +1104,11 @@ struct ContentView: View {
                 Text(recordsBreak ? L10n.string("カメラ オン") : L10n.string("カメラ オフ"))
             }
             .font(ReelTheme.sans(13, weight: .medium))
-            .foregroundColor(recordsBreak ? ReelTheme.ink : .white)
+            // ポモドーロの休憩では白いカードの上に出る
+            .foregroundColor(isOnBreak ? (recordsBreak ? ReelTheme.accentDeep : ReelTheme.secondary) : recordsBreak ? ReelTheme.ink : .white)
             .padding(.horizontal, 12)
             .frame(height: 38)
-            .background(Capsule().fill(recordsBreak ? Color.white : Self.controlFill))
+            .background(Capsule().fill(isOnBreak ? (recordsBreak ? ReelTheme.accentSoft : ReelTheme.background) : recordsBreak ? Color.white : Self.controlFill))
         }
         .accessibilityIdentifier("rec.breakCamera")
     }

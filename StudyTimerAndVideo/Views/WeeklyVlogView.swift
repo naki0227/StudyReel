@@ -486,6 +486,7 @@ struct WeeklyVlogView: View {
                         // 全部外すと何も残らないので、最後の1つは外さない
                         if !next.isDisjoint(with: studiedSubjects) { goalSubjects = next }
                     }
+                    .accessibilityIdentifier("vlog.subject.\(subject)")
                 }
             }
         case .card:

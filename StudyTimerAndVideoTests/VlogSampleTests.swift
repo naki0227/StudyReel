@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import SwiftUI
 import Testing
 @testable import StudyTimerAndVideo
 
@@ -131,6 +132,28 @@ struct VlogSampleTests {
             options.totalStudySeconds = total
             options.monthStudySeconds = Dictionary(grouping: periodSources) { WeeklyVlogMaker.monthKey($0.date) }
                 .mapValues { $0.reduce(0) { $0 + $1.studySeconds } }
+            // 3.1：ひとことと、目標の Vlog の最後のカード（今週は点数、今月は勉強時間）
+            if tier == .week {
+                let notes = ["1次関数、難しかった", "長文、時間内に読めた"]
+                for (index, source) in periodSources.enumerated() { options.notes[source.sessionID] = notes[index % 2] }
+                options.hidesSubjectOf = Set(periodSources.prefix(1).map(\.sessionID))
+            }
+            if tier != .year {
+                let goal = StudyGoal(title: "TOEIC 800点", deadline: now, targetScore: 800, maxScore: 990, targetHours: 300, createdAt: interval.start)
+                if tier == .week {
+                    goal.achievedAt = now
+                    goal.achievedScore = 815
+                }
+                let studied = periodSources.map { StudySession(date: $0.date, duration: $0.studySeconds, subject: $0.subject) }
+                let card = GoalShareCard(kind: tier == .week ? .achieved : .progress, content: GoalCardContent(
+                    goal: goal, progress: GoalProgress(goal: goal, sessions: studied, papers: []), series: nil,
+                    photo: DemoArt.image(size: CGSize(width: 1080, height: 1920), scene: DemoArt.scenes[0], mosaic: true)
+                ))
+                let renderer = ImageRenderer(content: card.frame(width: 360, height: 640))
+                renderer.scale = 3
+                options.ending = renderer.cgImage
+                #expect(options.ending != nil)
+            }
             // アプリと同じ：日ごとの材料を揃えて、長さを決めて日数で分ける
             let days = keys.map { key -> ReelDay in
                 let material = materials.first { $0.day == key }
