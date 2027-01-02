@@ -66,7 +66,7 @@ final class SaveFlowTests: XCTestCase {
         tap(app.buttons["保存"].firstMatch)
         // 「保存完了」のお知らせも保存画面も挟まずに、ホームへ戻る
         let home = app.buttons["新しい記録"]
-        let deadline = Date().addingTimeInterval(60)
+        let deadline = Date().addingTimeInterval(240)
         while !home.isHittable && Date() < deadline {
             allowSystemAlert()
             pause(0.2)

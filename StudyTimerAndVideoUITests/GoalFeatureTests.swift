@@ -98,7 +98,7 @@ final class GoalFeatureTests: XCTestCase {
         pause(1.5)
         shot("goal-02-papers")
         assertInsideScreen(app, "過去問")
-        tap(app.buttons["papers.add"])
+        open(app, app.buttons["papers.add"], "点数を記録")
         pause(1.5)
         tap(app.buttons["公式問題集10 Test 1"])
         pause(1)
