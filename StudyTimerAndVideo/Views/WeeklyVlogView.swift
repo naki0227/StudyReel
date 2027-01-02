@@ -241,7 +241,7 @@ struct WeeklyVlogView: View {
                     preview.togglePlay()
                 }
             )
-            .containerRelativeFrame(.vertical) { height, _ in height * (orientation == .portrait ? 0.52 : 0.3) }
+            .containerRelativeFrame(.vertical) { height, _ in height * (orientation == .portrait ? (tool == nil ? 0.52 : 0.44) : 0.3) }
             .frame(maxWidth: .infinity)
 
             HStack(spacing: 12) {

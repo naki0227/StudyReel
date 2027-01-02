@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import Testing
 @testable import StudyTimerAndVideo
@@ -74,5 +75,28 @@ struct EditPiecesTests {
         let scenes = VlogScene.make(clips: [clip, clip, clip], seconds: [3, 4, 0])
         #expect(scenes.count == 2)
         #expect(Set(scenes.map(\.id)).count == 2)
+    }
+
+    // 途中を消して書き出すと、その分だけ短い1本になる
+    @Test @MainActor func exportSkipsRemovedMiddle() async throws {
+        let result = try #require(DemoSeeder.recordingResult(sessionStart: Date(timeIntervalSince1970: 0)))
+        defer { try? FileManager.default.removeItem(at: result.url) }
+        var cuts = EditPieces(duration: 8)
+        cuts.split(at: 3)
+        cuts.split(at: 6)
+        cuts.toggleRemoved(at: 1)
+        var options = VideoExportOptions(
+            hidesFaces: false, hideStyle: .mosaic, stamp: FaceStamp.defaultStamp,
+            overlay: VideoOverlayStyle(font: .mincho, showsWatermark: false, decor: OverlayDecor.current(isPro: false))
+        )
+        options.trim = 1...8
+        options.removed = cuts.removedRanges
+        let exported = await withCheckedContinuation { continuation in
+            VideoExporter.export(result: result, options: options, progress: { _ in }, completion: { continuation.resume(returning: $0) })
+        }
+        let url = try #require(exported)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let seconds = try await AVURLAsset(url: url).load(.duration).seconds
+        #expect(abs(seconds - 4) < 0.25)
     }
 }
