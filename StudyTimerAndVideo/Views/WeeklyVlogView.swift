@@ -13,6 +13,10 @@ struct WeeklyVlogView: View {
     @AppStorage(VlogClipLabels.subjectKey) private var labelSubject = true
     @AppStorage(VlogClipLabels.durationKey) private var labelDuration = true
     @AppStorage(VlogClipLabels.breakKey) private var labelBreak = true
+    // 3.1：下に出す合計。オープニングにも出るので、はじめは出さない
+    @AppStorage("vlog_label_total") private var labelTotal = false
+    // 3.1：オープニングの文字
+    @AppStorage("vlog_label_opening") private var labelOpening = true
 
     @State private var week: WeeklyVlogWeek
 
@@ -159,6 +163,8 @@ struct WeeklyVlogView: View {
             .onChange(of: labelSubject) { resetOutput() }
             .onChange(of: labelDuration) { resetOutput() }
             .onChange(of: labelBreak) { resetOutput() }
+            .onChange(of: labelTotal) { resetOutput() }
+            .onChange(of: labelOpening) { resetOutput() }
             .onDisappear {
                 makeTask?.cancel()
                 resetOutput()
@@ -224,23 +230,24 @@ struct WeeklyVlogView: View {
                         }
                     }
                     .pickerStyle(.segmented)
-                    Text(L10n.string("縦向き・15秒は、Instagram のストーリーズや TikTok にそのまま出せます。下に勉強時間と続いた日数が入ります。"))
-                        .font(ReelTheme.sans(11))
-                        .foregroundColor(ReelTheme.secondary)
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(L10n.string("動画ごとに出す文字"))
+                    Text(L10n.string("動画に出す文字"))
                         .font(ReelTheme.sans(12))
                         .foregroundColor(ReelTheme.secondary)
+                    ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
+                        labelChip(L10n.string("オープニング"), isOn: $labelOpening)
                         labelChip(week == .today ? L10n.string("時間帯") : L10n.string("日付"), isOn: $labelWhen)
                         labelChip(L10n.string("教科"), isOn: $labelSubject)
                         labelChip(L10n.string("勉強時間"), isOn: $labelDuration)
+                        labelChip(L10n.string("合計"), isOn: $labelTotal)
                         // 休憩が入るのは今日の Vlog だけなので、休憩の記録があるときだけ出す
                         if weekSessions.contains(where: \.isBreak) {
                             labelChip(L10n.string("休憩"), isOn: $labelBreak)
                         }
+                    }
                     }
                 }
 
@@ -339,6 +346,7 @@ struct WeeklyVlogView: View {
                     .background(Capsule().fill(ReelTheme.accentDeep))
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("vlog.make")
             .padding(.top, 6)
         }
     }
@@ -370,6 +378,7 @@ struct WeeklyVlogView: View {
                 .clipShape(RoundedRectangle(cornerRadius: ReelTheme.cornerRadius, style: .continuous))
                 .frame(maxWidth: .infinity)
                 .onAppear { player.play() }
+                .accessibilityIdentifier("vlog.player")
 
             ShareLink(item: url, message: Text(shareMessage)) {
                 Label(L10n.string("共有する"), systemImage: "square.and.arrow.up")
@@ -425,12 +434,14 @@ struct WeeklyVlogView: View {
             bgm: bgm.isPro && !isPro ? .none : bgm,
             font: OverlayFont.resolved(rawValue: overlayFontRaw, isPro: isPro),
             showsWatermark: RecordingSettings.showsWatermark(isPro: isPro),
-            headline: week.headline,
+            headline: week.openingTitle,
+            period: week.period(),
             length: length.seconds,
-            caption: caption,
+            caption: labelTotal ? caption : nil,
             showsTimeOfDay: week == .today,
             labels: VlogClipLabels(showsWhen: labelWhen, showsSubject: labelSubject, showsDuration: labelDuration, showsBreak: labelBreak)
         )
+        options.showsOpeningText = labelOpening
         options.labelsByMonth = tier == .year
         options.showsDateBadge = tier == .year
         if tier != nil {

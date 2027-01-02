@@ -76,6 +76,10 @@ struct ContentView: View {
     @State private var savedSession: StudySession?
     // 確認画面からそのままホームへ戻るとき、後ろの撮影の画面を見せない
     @State private var isLeaving = false
+    // 3.1：普通の速さで撮っている間の残り秒。nil ならタイムラプス
+    @State private var momentLeft: Int?
+    @State private var momentTask: Task<Void, Never>?
+    @AppStorage("break_camera") private var recordsBreak = true
     var onFinish: (StudySession?) -> Void
     var bootstrap: SessionBootstrap?
 
@@ -968,6 +972,7 @@ struct ContentView: View {
     }
 
     private func pauseClock() {
+        stopMoment()
         if mode == .timer {
             timerModel.pause()
         } else {
@@ -1006,6 +1011,7 @@ struct ContentView: View {
     // 撮影中に教科を切り替える・休憩する。休憩は勉強時間に数えず、保存すると別の記録になる
     private var segmentControls: some View {
         HStack(spacing: 8) {
+            if !isOnBreakSegment {
             Menu {
                 ForEach(subjectManager.subjects, id: \.self) { subject in
                     Button {
@@ -1033,6 +1039,7 @@ struct ContentView: View {
                 .background(Capsule().fill(Self.controlFill))
             }
             .accessibilityLabel(L10n.format("教科：%@", currentSegmentTitle))
+            }
 
             if !isPaused {
                 Button {
@@ -1048,8 +1055,78 @@ struct ContentView: View {
                     .frame(height: 38)
                     .background(Capsule().fill(isOnBreakSegment ? Color.white : Self.controlFill))
                 }
+                if isRecordingVideo && isOnBreakSegment {
+                    breakCameraButton
+                }
+                if isRecordingVideo && recordingMode == .timelapse {
+                    momentButton
+                }
             }
         }
+    }
+
+    // 3.1：いまだけ普通の速さの動画で撮る。もう一度押すか、15秒たつとタイムラプスに戻る
+    private var momentButton: some View {
+        Button {
+            if momentLeft == nil { startMoment(seconds: 15) } else { stopMoment() }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: momentLeft == nil ? "video" : "video.fill")
+                Text(L10n.string("動画"))
+                if let momentLeft {
+                    Text("\(momentLeft)").monospacedDigit()
+                }
+            }
+            .font(ReelTheme.sans(13, weight: .medium))
+            .foregroundColor(.white)
+            .padding(.horizontal, 12)
+            .frame(height: 38)
+            .background(Capsule().fill(momentLeft == nil ? Self.controlFill : Color(red: 1.0, green: 0.36, blue: 0.33)))
+        }
+        .accessibilityIdentifier("rec.moment")
+        .accessibilityAddTraits(momentLeft == nil ? [] : .isSelected)
+    }
+
+    // 3.1：休憩も勉強中と同じように撮る。撮りたくないときだけオフにでき、その間は動画が次の勉強まで飛ぶ
+    private var breakCameraButton: some View {
+        Button {
+            recordsBreak.toggle()
+            recorder.setRecordsBreak(recordsBreak)
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: recordsBreak ? "camera.fill" : "camera")
+                Text(recordsBreak ? L10n.string("カメラ オン") : L10n.string("カメラ オフ"))
+            }
+            .font(ReelTheme.sans(13, weight: .medium))
+            .foregroundColor(recordsBreak ? ReelTheme.ink : .white)
+            .padding(.horizontal, 12)
+            .frame(height: 38)
+            .background(Capsule().fill(recordsBreak ? Color.white : Self.controlFill))
+        }
+        .accessibilityIdentifier("rec.breakCamera")
+    }
+
+    private func startMoment(seconds: Int) {
+        guard isRecording, isRecordingVideo, recordingMode == .timelapse else { return }
+        momentTask?.cancel()
+        recorder.setRealTimeMoment(true)
+        momentLeft = seconds
+        momentTask = Task { @MainActor in
+            for left in stride(from: seconds - 1, through: 0, by: -1) {
+                try? await Task.sleep(for: .seconds(1))
+                if Task.isCancelled { return }
+                momentLeft = left
+            }
+            stopMoment()
+        }
+    }
+
+    private func stopMoment() {
+        momentTask?.cancel()
+        momentTask = nil
+        guard momentLeft != nil else { return }
+        momentLeft = nil
+        recorder.setRealTimeMoment(false)
     }
 
     private func toggleBreakSegment() {
@@ -1078,7 +1155,10 @@ struct ContentView: View {
         if nowBreak {
             // タイマーだけ止める。撮影は続けて、動画の文字の勉強時間は止める
             if mode == .timer { timerModel.pause() } else { stopwatchModel.pause() }
-            if isRecordingVideo { recorder.setBreakSegment(true) }
+            if isRecordingVideo {
+                recorder.setRecordsBreak(recordsBreak)
+                recorder.setBreakSegment(true)
+            }
             StudyNotificationManager.shared.clearPomodoro()
             // 勉強仲間・見守りには、休憩の間は「勉強中」と見せない
             BuddyCloud.shared.studyEnded()
@@ -1089,6 +1169,7 @@ struct ContentView: View {
             } else {
                 stopwatchModel.resume()
             }
+            stopMoment()
             if isRecordingVideo { recorder.setBreakSegment(false) }
             scheduleFocusEnd()
             // 始めた時刻は同じにして戻す（仲間に「勉強を始めました」がもう一度届かないように）
@@ -1159,6 +1240,7 @@ struct ContentView: View {
     }
 
     private func stopAndSave() {
+        stopMoment()
         let completedDuration = mode == .timer ? max(totalSeconds - timerModel.remaining, 0) : stopwatchModel.elapsed
         pendingDuration = DemoMode.simulatesFullTime ? totalSeconds : completedDuration
         pendingStartedAt = sessionStartedAt
@@ -1215,6 +1297,7 @@ struct ContentView: View {
     }
 
     private func discardSession() {
+        stopMoment()
         UIApplication.shared.isIdleTimerDisabled = false
         timerModel.stop()
         stopwatchModel.stop()
@@ -1345,6 +1428,7 @@ struct ContentView: View {
     }
 
     private func stopRecordingWhileAway() {
+        stopMoment()
         guard isRecording, isRecordingVideo, !isPaused, !isOnBreak, !stoppedWhileAway else { return }
         recorder.pause()
         stoppedWhileAway = true

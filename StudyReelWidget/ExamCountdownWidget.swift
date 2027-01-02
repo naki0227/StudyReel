@@ -121,6 +121,7 @@ struct ExamCountdownWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "StudyReelExamCountdown", provider: ExamCountdownProvider()) { entry in
             ExamCountdownWidgetView(entry: entry)
+                .fontDesign(.serif)
                 .containerBackground(for: .widget) {
                     WidgetTheme.background
                 }

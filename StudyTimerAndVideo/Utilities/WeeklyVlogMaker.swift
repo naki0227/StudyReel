@@ -54,6 +54,30 @@ enum WeeklyVlogWeek: String, CaseIterable, Identifiable {
         }
     }
 
+    // 3.1：オープニングの題名。どの言語でも英語の小文字で出す
+    var openingTitle: String {
+        switch self {
+        case .today: return "today"
+        case .thisWeek: return "this week"
+        case .lastWeek: return "last week"
+        case .thisMonth: return "this month"
+        case .lastMonth: return "last month"
+        case .thisYear: return "this year"
+        }
+    }
+
+    // 「12.13 – 12.19」。今日は「12.19」、今年は「2026」
+    func period(calendar: Calendar = .current, now: Date = Date()) -> String {
+        guard let interval = interval(calendar: calendar, now: now) else { return "" }
+        func day(_ date: Date) -> String {
+            let parts = calendar.dateComponents([.month, .day], from: date)
+            return "\(parts.month ?? 0).\(parts.day ?? 0)"
+        }
+        if isYear { return "\(calendar.component(.year, from: interval.start))" }
+        if self == .today { return day(interval.start) }
+        return "\(day(interval.start)) – \(day(interval.end.addingTimeInterval(-1)))"
+    }
+
     func interval(calendar: Calendar = .current, now: Date = Date()) -> DateInterval? {
         if self == .today {
             return calendar.dateInterval(of: .day, for: now)
@@ -143,6 +167,10 @@ struct WeeklyVlogOptions {
     var font: OverlayFont
     var showsWatermark: Bool
     var headline: String
+    // 3.1：オープニングに出す期間（「12.13 – 12.19」）
+    var period = ""
+    // オープニングの文字を出すか（場面の並びは、文字を消しても出す）
+    var showsOpeningText = true
     // 2.1：SNS 用の長さ（秒）。nil なら本数に合わせて30〜60秒
     var length: Double? = nil
     // 2.1：ずっと下に出す一言（「今日 3時間12分 · 12日連続」など）
@@ -213,7 +241,7 @@ enum WeeklyVlogError: Error {
 // 1週間ぶんの動画を、日付の文字とBGMを付けて30〜60秒くらいの1本にまとめる
 enum WeeklyVlogMaker {
     static let frameRate: Int32 = 30
-    static let titleSeconds = 1.5
+    static let titleSeconds = 2.0
 
     static func clips(from sessions: [StudySession], in week: WeeklyVlogWeek) -> [WeeklyVlogClip] {
         guard let interval = week.interval() else { return [] }
@@ -400,20 +428,19 @@ enum WeeklyVlogMaker {
         }
 
         do {
-            // はじめの1.5秒：1本目の最初のコマをぼかした上にタイトル
+            // はじめの2秒：期間の場面を6つ並べて、期間と合計を出す。最後に1本目が画面いっぱいに広がって本編に入る
             let totalStudy = options.totalStudySeconds ?? clips.filter { !$0.isBreak }.reduce(0) { $0 + $1.studySeconds }
-            let titleOverlay = textImage(canvasSize: canvasSize, options: options) { rect in
-                drawTitle(
-                    headline: options.headline,
-                    detail: L10n.format("合計 %@", durationText(totalStudy)),
-                    font: options.font,
-                    in: rect
-                )
+            let titleOverlay = !options.showsOpeningText ? nil : textImage(canvasSize: canvasSize, options: options) { rect in
+                drawOpening(period: options.period, title: options.headline, total: compactDuration(totalStudy), font: options.font, in: rect)
             }
-            let firstFrame = await firstImage(of: clips[0].videoURL)
-            let titleBackground = firstFrame.map { blurredBackground($0, canvasSize: canvasSize, darken: -0.25) }
-                ?? CIImage(color: CIColor(red: 0.18, green: 0.23, blue: 0.27)).cropped(to: bounds)
-            try append(titleOverlay.map { $0.composited(over: titleBackground) } ?? titleBackground, frames: Int(titleSeconds * Double(frameRate)))
+            let pictures = await openingPictures(clips: clips, durations: sourceDurations)
+            let titleFrames = Int(titleSeconds * Double(frameRate))
+            for index in 0..<titleFrames {
+                try autoreleasepool {
+                    let frame = openingFrame(pictures, overlay: titleOverlay, time: Double(index) / Double(frameRate), options: options)
+                    try append(frame, frames: 1)
+                }
+            }
 
             // 1年の Vlog は、月ごとの合計を左上に出す。同じ文字の絵は使い回す（365日ぶん描き直さない）
             let monthTotals: [String: Int] = options.labelsByMonth
@@ -515,6 +542,12 @@ enum WeeklyVlogMaker {
             return
         }
 
+        // 普通の速さで撮ったところは、縮めずに見せる
+        let pace = VlogPace(
+            sourceDuration: sourceDuration,
+            outputDuration: Double(frames) / Double(frameRate),
+            moments: await realTimeMoments(asset: asset, track: track)
+        )
         let reader = try AVAssetReader(asset: asset)
         let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
@@ -533,7 +566,7 @@ enum WeeklyVlogMaker {
             guard let sample = output.copyNextSampleBuffer() else { break }
             guard let pixelBuffer = CMSampleBufferGetImageBuffer(sample) else { continue }
             let seconds = CMSampleBufferGetPresentationTimeStamp(sample).seconds
-            let target = min(frames, Int((seconds / sourceDuration) * Double(frames)) + 1)
+            let target = min(frames, Int(pace.output(at: seconds) * Double(frameRate)) + 1)
             guard target > written else { continue }
             try autoreleasepool {
                 let image = compose(CIImage(cvPixelBuffer: pixelBuffer))
@@ -548,10 +581,25 @@ enum WeeklyVlogMaker {
         }
     }
 
-    private static func firstImage(of url: URL) async -> CIImage? {
-        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
-        guard let image = try? await generator.image(at: .zero).image else { return nil }
-        return CIImage(cgImage: image)
+    // コマの時刻だけを読む（映像は展開しないので軽い）
+    static func realTimeMoments(asset: AVAsset, track: AVAssetTrack) async -> [ClosedRange<Double>] {
+        // 長い全部録画は、全部が普通の速さ。何 GB も読むことになるので調べない
+        let rate = (try? await track.load(.nominalFrameRate)) ?? 0
+        let duration = (try? await asset.load(.duration))?.seconds ?? 0
+        if rate >= 20 && duration > 600 { return [] }
+        guard let reader = try? AVAssetReader(asset: asset) else { return [] }
+        let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
+        output.alwaysCopiesSampleData = false
+        guard reader.canAdd(output) else { return [] }
+        reader.add(output)
+        guard reader.startReading() else { return [] }
+        defer { reader.cancelReading() }
+        var times: [Double] = []
+        while let sample = output.copyNextSampleBuffer() {
+            guard CMSampleBufferGetNumSamples(sample) > 0 else { continue }
+            times.append(CMSampleBufferGetPresentationTimeStamp(sample).seconds)
+        }
+        return RealTimeMoments.ranges(frameTimes: times.sorted())
     }
 
     // 動画を枠に収め、余白は同じ映像をぼかして暗くしたもので埋める
@@ -663,30 +711,109 @@ enum WeeklyVlogMaker {
         return shadow
     }
 
-    private static func drawTitle(headline: String, detail: String, font: OverlayFont, in rect: CGRect) {
+    // 「11h 42m」。オープニングだけは、どの言語でもこの書き方にする
+    static func compactDuration(_ seconds: Int) -> String {
+        let hours = seconds / 3600
+        let minutes = (seconds % 3600) / 60
+        return hours > 0 ? (minutes > 0 ? "\(hours)h \(minutes)m" : "\(hours)h") : "\(minutes)m"
+    }
+
+    // オープニングに並べる6枚。1枚目は本編の最初のコマ（広がったときにそのままつながる）
+    private static func openingPictures(clips: [WeeklyVlogClip], durations: [Double]) async -> [CIImage] {
+        var result: [CIImage] = []
+        for slot in 0..<6 {
+            // 記録が6本より多ければ期間全体から均等に、少なければ同じ記録の別の時刻から
+            let index = clips.count >= 6 ? slot * (clips.count - 1) / 5 : slot % clips.count
+            let round = Double(slot / max(clips.count, 1) + 1)
+            let time = slot == 0 ? 0 : durations[index] * (round / (round + 1))
+            let generator = AVAssetImageGenerator(asset: AVURLAsset(url: clips[index].videoURL))
+            generator.appliesPreferredTrackTransform = true
+            generator.maximumSize = CGSize(width: 1920, height: 1920)
+            if let image = try? await generator.image(at: CMTime(seconds: time, preferredTimescale: 600)).image {
+                result.append(CIImage(cgImage: image))
+            }
+        }
+        return result
+    }
+
+    private static func openingFrame(_ pictures: [CIImage], overlay: CIImage?, time: Double, options: WeeklyVlogOptions) -> CIImage {
+        let canvas = options.orientation.canvasSize
+        let bounds = CGRect(origin: .zero, size: canvas)
+        var frame = CIImage(color: CIColor(red: 0.18, green: 0.23, blue: 0.27)).cropped(to: bounds)
+        guard !pictures.isEmpty else { return overlay.map { $0.composited(over: frame) } ?? frame }
+
+        let columns = canvas.width > canvas.height ? 3 : 2
+        let rows = 6 / columns
+        let cell = CGSize(width: canvas.width / CGFloat(columns), height: canvas.height / CGFloat(rows))
+        let drift = 1 + 0.03 * time
+        // 左上から順に。1つおきに手元へ寄せて、同じ構図が並ばないようにする
+        for slot in 0..<6 {
+            let picture = pictures[slot % pictures.count]
+            let column = slot % columns, row = slot / columns
+            let rect = CGRect(x: cell.width * CGFloat(column), y: canvas.height - cell.height * CGFloat(row + 1), width: cell.width, height: cell.height)
+            let isClose = (column + row) % 2 == 1
+            frame = filling(picture, rect: rect, zoom: (isClose ? 1.8 : 1) * drift, anchorFromBottom: isClose ? 0.12 : 0.5).composited(over: frame)
+        }
+        let open = smooth((time - (titleSeconds - 0.5)) / 0.45)
+        let shade = CIImage(color: CIColor(red: 0.08, green: 0.12, blue: 0.16, alpha: 0.24 * (1 - open))).cropped(to: bounds)
+        frame = shade.composited(over: frame)
+        if open > 0 {
+            let width = cell.width + (canvas.width - cell.width) * open
+            let height = cell.height + (canvas.height - cell.height) * open
+            let rect = CGRect(x: 0, y: canvas.height - height, width: width, height: height)
+            frame = filling(pictures[0], rect: rect, zoom: 1 + (drift - 1) * (1 - open), anchorFromBottom: 0.5).composited(over: frame)
+        }
+        let textAlpha = 1 - smooth((time - (titleSeconds - 0.6)) / 0.2)
+        if let overlay, textAlpha > 0 {
+            let text = textAlpha >= 1 ? overlay : overlay.applyingFilter("CIColorMatrix", parameters: [
+                "inputAVector": CIVector(x: 0, y: 0, z: 0, w: textAlpha)
+            ])
+            frame = text.composited(over: frame)
+        }
+        return frame.cropped(to: bounds)
+    }
+
+    private static func smooth(_ value: Double) -> Double {
+        let x = min(1, max(0, value))
+        return x * x * (3 - 2 * x)
+    }
+
+    // rect をすき間なく埋める。上下に余る分は、anchorFromBottom（0 は下端）の位置を残す
+    private static func filling(_ source: CIImage, rect: CGRect, zoom: CGFloat, anchorFromBottom: CGFloat) -> CIImage {
+        let extent = source.extent
+        guard extent.width > 0, extent.height > 0 else { return source }
+        let scale = max(rect.width / extent.width, rect.height / extent.height) * zoom
+        let width = extent.width * scale, height = extent.height * scale
+        return source
+            .transformed(by: CGAffineTransform(translationX: -extent.minX, y: -extent.minY))
+            .transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+            .transformed(by: CGAffineTransform(translationX: rect.minX - (width - rect.width) / 2, y: rect.minY - (height - rect.height) * anchorFromBottom))
+            .cropped(to: rect)
+    }
+
+    // 真ん中に「12.13 – 12.19」「this week」「11h 42m」
+    private static func drawOpening(period: String, title: String, total: String, font: OverlayFont, in rect: CGRect) {
         let base = min(rect.width, rect.height)
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.alignment = .center
-        let headlineSize = base * 0.085
-        let primary = NSAttributedString(string: headline, attributes: [
-            .font: font.uiFont(size: headlineSize),
-            .foregroundColor: UIColor.white,
-            .shadow: shadow(base: base),
-            .paragraphStyle: paragraph,
-            .kern: font == .wide ? headlineSize * 0.02 : 0
-        ])
-        let secondary = NSAttributedString(string: detail, attributes: [
-            .font: font.uiFont(size: base * 0.045),
-            .foregroundColor: UIColor.white.withAlphaComponent(0.92),
-            .shadow: shadow(base: base),
-            .paragraphStyle: paragraph
-        ])
-        let primaryHeight = primary.boundingRect(with: rect.size, options: .usesLineFragmentOrigin, context: nil).height
-        let secondaryHeight = secondary.boundingRect(with: rect.size, options: .usesLineFragmentOrigin, context: nil).height
-        let gap = base * 0.02
-        let top = (rect.height - primaryHeight - gap - secondaryHeight) / 2
-        primary.draw(in: CGRect(x: 0, y: top, width: rect.width, height: primaryHeight))
-        secondary.draw(in: CGRect(x: 0, y: top + primaryHeight + gap, width: rect.width, height: secondaryHeight))
+        let lines = [(period, base * 0.08), (title, base * 0.185), (total, base * 0.115)].filter { !$0.0.isEmpty }.map { text, size in
+            NSAttributedString(string: text, attributes: [
+                .font: font == .mincho ? UIFont.systemFont(ofSize: size, weight: .regular).withSerifDesign() : font.uiFont(size: size),
+                .foregroundColor: UIColor.white,
+                .shadow: shadow(base: base * 1.6)
+            ])
+        }
+        let sizes = lines.map { $0.size() }
+        var y = (rect.height - sizes.reduce(0) { $0 + $1.height }) / 2
+        for (line, size) in zip(lines, sizes) {
+            // 太い書体で幅に収まらないときは縮める
+            let fit = min(1, rect.width * 0.9 / max(size.width, 1))
+            let context = UIGraphicsGetCurrentContext()
+            context?.saveGState()
+            context?.translateBy(x: rect.midX, y: y + size.height / 2)
+            context?.scaleBy(x: fit, y: fit)
+            line.draw(at: CGPoint(x: -size.width / 2, y: -size.height / 2))
+            context?.restoreGState()
+            y += size.height
+        }
     }
 
     private static let dayFormatter: DateFormatter = {
@@ -846,7 +973,7 @@ enum WeeklyVlogMaker {
     private static func drawWatermark(in rect: CGRect) {
         let base = min(rect.width, rect.height)
         let system = UIFont.systemFont(ofSize: base * 0.035, weight: .regular)
-        let font = system.fontDescriptor.withDesign(.serif).map { UIFont(descriptor: $0, size: system.pointSize) } ?? system
+        let font = system.withSerifDesign()
         let watermark = NSAttributedString(string: "StudyReel", attributes: [
             .font: font,
             .foregroundColor: UIColor.white.withAlphaComponent(0.8),

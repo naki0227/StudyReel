@@ -75,11 +75,70 @@ final class SaveFlowTests: XCTestCase {
         XCTAssertFalse(app.alerts.firstMatch.exists, "お知らせが残っています")
         pause(0.3)
         shot("save-05-arriving")
-        pause(3)
+        pause(4)
         shot("save-06-arrived")
 
         tap(app.buttons["film.stack"])
         pause(2)
         shot("save-07-vlog")
+        // Vlog を作って、オープニングから流す
+        let make = app.buttons["vlog.make"]
+        for _ in 0..<4 where !make.isHittable { app.swipeUp() }
+        tap(make)
+        let player = app.descendants(matching: .any)["vlog.player"].firstMatch
+        let made = Date().addingTimeInterval(240)
+        while !player.exists && Date() < made { pause(0.3) }
+        XCTAssert(player.exists, "Vlog ができません")
+        for index in 0..<8 {
+            shot("save-08-opening-\(index)")
+            pause(0.2)
+        }
+        pause(4)
+        shot("save-09-vlog")
+    }
+
+    // 目標に届いた回。休憩は勉強中と同じ操作で、カメラだけオフにできる
+    @MainActor
+    func testReachGoalWithBreak() throws {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-StudyReelDemo", "-StudyReelDemoGoal", "-StudyReelDemoFlow", "-StudyReelDemoNearGoal", "-StudyReelDemoOrientation", "portrait",
+            "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"
+        ]
+        app.launch()
+        pause(4)
+        tap(app.buttons["新しい記録"])
+        XCTAssert(app.buttons["開始"].waitForExistence(timeout: 10))
+        tap(app.buttons["開始"])
+        tap(app.buttons["rec.moment"])
+        pause(1)
+        shot("goal-01-moment")
+        tap(app.buttons["rec.moment"])
+        tap(app.buttons["休憩"].firstMatch)
+        XCTAssert(app.buttons["rec.moment"].waitForExistence(timeout: 5), "休憩中も動画を撮れるはずです")
+        tap(app.buttons["rec.breakCamera"])
+        pause(0.5)
+        shot("goal-02-break")
+        tap(app.buttons["rec.breakCamera"])
+        tap(app.buttons["休憩おわり"])
+        pause(2)
+        tap(app.buttons["終了して保存"])
+        XCTAssert(app.buttons["review.subject"].waitForExistence(timeout: 15))
+        tap(app.buttons["保存"].firstMatch)
+        let message = app.staticTexts["reel.message"]
+        let deadline = Date().addingTimeInterval(240)
+        while !message.exists && Date() < deadline {
+            allowSystemAlert()
+            pause(0.1)
+        }
+        XCTAssert(message.exists, "ゲージの画面が出ません")
+        pause(1)
+        shot("goal-03-gauge")
+        let home = app.buttons["新しい記録"]
+        let back = Date().addingTimeInterval(30)
+        while !home.isHittable && Date() < back { pause(0.2) }
+        XCTAssert(home.isHittable, "ホームに戻りません")
+        pause(1)
+        shot("goal-04-home")
     }
 }

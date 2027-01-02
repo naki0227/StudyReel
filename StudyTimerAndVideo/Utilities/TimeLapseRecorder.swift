@@ -59,7 +59,6 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
     private let videoQueue = DispatchQueue(label: "com.studyTimer.videoQueue")
     private let ciContext = CIContext()
 
-    private static let timelapseFrameRate: Int32 = 10
     private static let fullFrameDuration = 1.0 / 30.0
     // 空き容量がこれより少なくなったら撮影を止め、倍まで戻ったら再開する
     private static let minimumFreeBytes: Int64 = 300_000_000
@@ -88,9 +87,13 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
 
     private var activeSeconds: Double = 0
     private var lastFramePTS: CMTime?
-    private var lastCaptureActiveSeconds: Double?
+    // タイムラプスのコマを、動画の何秒に置くか
+    private var clock = TimelapseClock(interval: 5)
+    // 3.1：いまだけ普通の速さで撮る
+    private var isRealTimeMoment = false
+    // 3.1：休憩の間もカメラで撮るか。撮らない間は、動画は次の勉強まで飛ぶ
+    private var recordsBreak = true
     private var lastAppendedTime: CMTime?
-    private var frameIndex: Int64 = 0
     private var lastRecoverySave = Date.distantPast
     // 熱い・空きがない間は、フレームを書かずに時間だけ進める
     private var isHot = false
@@ -131,7 +134,7 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
         guard let device = captureDevice else { return }
         let serious = ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
         let wanted: Double
-        if isCapturing && mode == .timelapse {
+        if isCapturing && mode == .timelapse && !isRealTimeMoment {
             wanted = serious ? 5 : 15
         } else {
             wanted = serious ? 24 : 30
@@ -344,10 +347,11 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
             self.elapsedOffset = Double(elapsedOffset)
             self.activeSeconds = 0
             self.lastFramePTS = nil
-            self.lastCaptureActiveSeconds = nil
+            self.clock = TimelapseClock(interval: interval)
+            self.isRealTimeMoment = false
+            self.recordsBreak = true
             self.lastAppendedTime = nil
             self.lastSampleTime = nil
-            self.frameIndex = 0
             self.track = FaceTrack(isRealTime: mode == .full)
             self.faceTracker.reset()
             self.isCapturing = mode != .off
@@ -381,6 +385,20 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
     }
 
     // 2.3：休憩の区間を始める・終える。撮影は止めずに、動画の文字の勉強時間だけ止める
+    // 3.1：いまだけ普通の速さで撮る・タイムラプスに戻す
+    func setRealTimeMoment(_ isOn: Bool) {
+        videoQueue.async {
+            self.isRealTimeMoment = isOn && self.mode == .timelapse
+            self.applyFrameRate()
+        }
+    }
+
+    func setRecordsBreak(_ isOn: Bool) {
+        videoQueue.async {
+            self.recordsBreak = isOn
+        }
+    }
+
     func setBreakSegment(_ isBreak: Bool) {
         videoQueue.async {
             self.isOnBreakSegment = isBreak
@@ -391,7 +409,7 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
     func currentVideoTime() -> Double? {
         videoQueue.sync { () -> Double? in
             switch mode {
-            case .timelapse: return Double(frameIndex) / Double(Self.timelapseFrameRate)
+            case .timelapse: return clock.nextTime
             case .full: return lastAppendedTime?.seconds ?? 0
             case .off: return nil
             }
@@ -517,12 +535,25 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
             return
         }
 
+        // 休憩の間、撮らないことにしているとき。動画の時間は進めないので、次の勉強へそのままつながる
+        if isOnBreakSegment && !recordsBreak && !isRealTimeMoment {
+            if mode == .timelapse, let lastFramePTS {
+                let gap = max(0, CMTimeSubtract(pts, lastFramePTS).seconds)
+                activeSeconds += gap
+                breakSeconds += gap
+            }
+            lastFramePTS = pts
+            return
+        }
+
         // 録画中は画面に出さず、顔の位置だけ記録しておく（確認画面と書き出しで使う）
         faceTracker.process(pixelBuffer, time: pts.seconds)
 
         // 一時停止していた時間は含めずに、勉強した時間だけを積み上げる
+        var frameGap = 0.0
         if let lastFramePTS {
             let gap = max(0, CMTimeSubtract(pts, lastFramePTS).seconds)
+            frameGap = gap
             activeSeconds += gap
             if isOnBreakSegment { breakSeconds += gap }
         }
@@ -530,11 +561,10 @@ class TimeLapseRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
 
         switch mode {
         case .timelapse:
-            if let lastCaptureActiveSeconds, activeSeconds - lastCaptureActiveSeconds < interval { return }
-            lastCaptureActiveSeconds = activeSeconds
-            let time = CMTime(value: frameIndex, timescale: Self.timelapseFrameRate)
+            guard let frame = clock.step(gap: frameGap, isRealTime: isRealTimeMoment) else { return }
+            let time = CMTime(seconds: frame.time, preferredTimescale: 6000)
             if append(pixelBuffer, at: time) {
-                frameIndex += 1
+                clock.advance(by: frame.duration)
                 recordSample(pixelBuffer, videoTime: time.seconds)
             }
         case .full:

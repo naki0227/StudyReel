@@ -123,6 +123,7 @@ struct TodayGoalWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "StudyReelToday", provider: TodayGoalProvider()) { entry in
             TodayGoalWidgetView(entry: entry)
+                .fontDesign(.serif)
                 .containerBackground(for: .widget) {
                     WidgetTheme.background
                 }

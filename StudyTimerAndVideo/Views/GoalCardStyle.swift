@@ -150,7 +150,7 @@ struct Polaroid: View {
                 }
             }
             Text(caption)
-                .font(ReelTheme.serif(13).italic())
+                .font(ReelTheme.serif(13))
                 .foregroundColor(ReelTheme.ink)
                 .padding(.leading, 2)
         }
@@ -212,7 +212,7 @@ struct GoalScript: View {
 
     var body: some View {
         Text(text)
-            .font(ReelTheme.serif(size).italic())
+            .font(ReelTheme.serif(size))
             .foregroundColor(color)
     }
 }

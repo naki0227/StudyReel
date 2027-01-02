@@ -9,6 +9,7 @@ struct StudyLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: StudyActivityAttributes.self) { context in
             lockScreen(context)
+                .fontDesign(.serif)
                 .activityBackgroundTint(Color(red: 0.953, green: 0.965, blue: 0.976))
                 .activitySystemActionForegroundColor(WidgetTheme.ink)
         } dynamicIsland: { context in

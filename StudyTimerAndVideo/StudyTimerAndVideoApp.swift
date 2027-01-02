@@ -35,6 +35,7 @@ struct StudyTimerAndVideoApp: App {
         if DemoMode.isActive {
             DemoSeeder.applyDefaults()
         }
+        ReelTheme.applySystemFonts()
     }
     
     private static var isUnitTestHost: Bool {
@@ -70,6 +71,7 @@ struct StudyTimerAndVideoApp: App {
             .environmentObject(storeKit)
             // 明るい見た目に固定する（ダークモードには切り替えない）
             .preferredColorScheme(.light)
+            .fontDesign(.serif)
             .task {
                 try? await Task.sleep(nanoseconds: 1_200_000_000)
                 withAnimation(.easeOut(duration: 0.5)) {

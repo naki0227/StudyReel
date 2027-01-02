@@ -293,6 +293,7 @@ struct StudyReelWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: Provider()) { entry in
             StudyReelWidgetEntryView(entry: entry)
+                .fontDesign(.serif)
                 .containerBackground(for: .widget) {
                     WidgetTheme.background
                 }

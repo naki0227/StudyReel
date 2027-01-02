@@ -98,7 +98,7 @@ struct ReelMaterialsTests {
     // 素材をそのまま使い、長さを選んだときは同じ割合で縮める
     @Test func wholeClipPlan() {
         #expect(WeeklyVlogMaker.wholeClipPlan(sourceDurations: [4, 4], length: nil) == [4, 4])
-        let shrunk = WeeklyVlogMaker.wholeClipPlan(sourceDurations: [4, 4], length: 5.5)
+        let shrunk = WeeklyVlogMaker.wholeClipPlan(sourceDurations: [4, 4], length: 4 + WeeklyVlogMaker.titleSeconds)
         #expect(abs(shrunk.reduce(0, +) - 4) < 0.001)
         #expect(WeeklyVlogMaker.wholeClipPlan(sourceDurations: [1, 1], length: 60) == [1, 1])
     }

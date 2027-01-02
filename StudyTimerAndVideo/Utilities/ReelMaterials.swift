@@ -165,6 +165,23 @@ enum ReelMaterialPlan {
         let start = (duration - span) / 2
         return (0..<count).map { start + (Double($0) + 0.5) * step }
     }
+
+    // 3.1：普通の速さで撮ったところがあれば、そこから始めて、続きのタイムラプスへつなぐ（氷を置く → 溶けていく）
+    // 普通の速さの分は全体の6割まで。なければ nil（これまでどおり真ん中から取る）
+    static func momentTimes(count: Int, duration: Double, moments: [ClosedRange<Double>]) -> [Double]? {
+        guard count > 0, let moment = moments.first else { return nil }
+        let length = moment.upperBound - moment.lowerBound
+        let real = min(Int(length * 30), Int((Double(count) * 0.6).rounded(.up)))
+        guard real > 0 else { return nil }
+        // 長いときは終わりのほうを使う（続きのタイムラプスにつながる）
+        let start = moment.upperBound - Double(real) / 30
+        let first = (0..<real).map { start + (Double($0) + 0.5) / 30 }
+        let rest = count - real
+        let left = max(0, duration - moment.upperBound)
+        let step = min(TimelapseClock.frameDuration, left / Double(max(rest, 1)))
+        let after = (0..<rest).map { moment.upperBound + (Double($0) + 0.5) * step }
+        return first + after
+    }
 }
 
 enum ReelMaterialError: Error {
@@ -344,17 +361,19 @@ actor ReelMaterialStore {
         let duration = (try? await asset.load(.duration))?.seconds ?? 0
         guard duration.isFinite, duration > 0 else { return 0 }
         var sourceRate = 10.0
-        if let track = try? await asset.loadTracks(withMediaType: .video).first,
-           let rate = try? await track.load(.nominalFrameRate), rate > 0 {
-            sourceRate = Double(rate)
+        var moments: [ClosedRange<Double>] = []
+        if let track = try? await asset.loadTracks(withMediaType: .video).first {
+            if let rate = try? await track.load(.nominalFrameRate), rate > 0 { sourceRate = Double(rate) }
+            moments = await WeeklyVlogMaker.realTimeMoments(asset: asset, track: track)
         }
-        let times = ReelMaterialPlan.contiguousTimes(count: count, duration: duration, frameRate: sourceRate)
+        let times = ReelMaterialPlan.momentTimes(count: count, duration: duration, moments: moments)
+            ?? ReelMaterialPlan.contiguousTimes(count: count, duration: duration, frameRate: sourceRate)
 
         let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true
         generator.maximumSize = CGSize(width: tier.maxDimension, height: tier.maxDimension)
         // 続いたコマを取るので、ずれは1コマの半分まで
-        let gap = times.count > 1 ? times[1] - times[0] : duration
+        let gap = zip(times.dropFirst(), times).map { $0 - $1 }.min() ?? duration
         let tolerance = CMTime(seconds: max(0.01, gap / 2), preferredTimescale: 600)
         generator.requestedTimeToleranceBefore = tolerance
         generator.requestedTimeToleranceAfter = tolerance

@@ -38,6 +38,11 @@ enum DemoMode {
         isActive && ProcessInfo.processInfo.arguments.contains("-StudyReelDemoFlow")
     }
 
+    // 次の1本で今日の目標に届く（-StudyReelDemoNearGoal）
+    static var nearGoal: Bool {
+        isActive && ProcessInfo.processInfo.arguments.contains("-StudyReelDemoNearGoal")
+    }
+
     // 撮影の向き（-StudyReelDemoOrientation landscape）。書かなければ縦向き
     static var orientation: CaptureOrientation {
         value(after: "-StudyReelDemoOrientation").flatMap(CaptureOrientation.init(rawValue:)) ?? .portrait
@@ -315,7 +320,7 @@ enum DemoSeeder {
             ))
         }
 
-        context.insert(DailyGoal(date: today, targetDuration: 3 * 60 * 60))
+        context.insert(DailyGoal(date: today, targetDuration: DemoMode.nearGoal ? 2 * 60 * 60 : 3 * 60 * 60))
         if DemoMode.showsGoal, (try? context.fetchCount(FetchDescriptor<StudyGoal>())) ?? 0 == 0 {
             insertGoalDemo(context: context, today: today, materialID: materials[1].id)
         }

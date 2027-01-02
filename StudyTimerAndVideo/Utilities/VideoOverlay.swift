@@ -2,8 +2,10 @@ import CoreText
 import SwiftUI
 import UIKit
 
-// 動画に焼き込む文字のフォント。ワイドと標準は無料、それ以外は Pro
+// 動画に焼き込む文字のフォント。明朝・ワイド・標準は無料、それ以外は Pro
 enum OverlayFont: String, CaseIterable, Identifiable {
+    // 3.1：アプリと同じ明朝。自分で選んでいない人は、これになる
+    case mincho
     case wide
     case standard
     case futura
@@ -13,16 +15,17 @@ enum OverlayFont: String, CaseIterable, Identifiable {
     case handwritten
 
     static let storageKey = "overlay_font"
-    static let defaultFont: OverlayFont = .wide
+    static let defaultFont: OverlayFont = .mincho
 
     var id: String { rawValue }
 
     // もともと Pro のフォントか。交換所でジェムと交換したら、Pro でなくても使える
-    var needsPro: Bool { self != .wide && self != .standard }
+    var needsPro: Bool { self != .mincho && self != .wide && self != .standard }
     var isPro: Bool { needsPro && !Rewards.isUnlocked("font.\(rawValue)") }
 
     var displayName: String {
         switch self {
+        case .mincho: return L10n.string("明朝")
         case .wide: return L10n.string("ワイド")
         case .standard: return L10n.string("丸ゴシック")
         case .futura: return "Futura"
@@ -36,6 +39,8 @@ enum OverlayFont: String, CaseIterable, Identifiable {
     func uiFont(size: CGFloat) -> UIFont {
         let name: String
         switch self {
+        case .mincho:
+            return UIFont.systemFont(ofSize: size, weight: .semibold).withSerifDesign()
         case .wide:
             // アプリに同梱した Unbounded（OFL）。読み込めなければ丸ゴシックで代わりにする
             FontRegistrar.registerBundledFonts()
@@ -344,7 +349,7 @@ enum VideoOverlayRenderer {
     }
 }
 
-private extension UIFont {
+extension UIFont {
     func withSerifDesign() -> UIFont {
         guard let descriptor = fontDescriptor.withDesign(.serif) else { return self }
         return UIFont(descriptor: descriptor, size: pointSize)

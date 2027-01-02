@@ -51,8 +51,6 @@ struct StartView: View {
     @State private var irisOpen = false
     @State private var arrival: SessionArrival?
     @State private var arrivalFrame: CGRect = .zero
-    // 届くまでは、増えた分を「今日」にまだ足さない（届いた瞬間に数字と棒が伸びる）
-    @State private var heldSeconds = 0
     @State private var landedCount = 0
 
     var today: Date {
@@ -69,11 +67,9 @@ struct StartView: View {
             .reduce(0, +)
     }
 
-    private var shownStudyTime: Int { max(todayStudyTime - heldSeconds, 0) }
-
     var progress: Double {
         guard let goal = todayGoal, goal.targetDuration > 0 else { return 0 }
-        return Double(shownStudyTime) / Double(goal.targetDuration)
+        return Double(todayStudyTime) / Double(goal.targetDuration)
     }
 
     var body: some View {
@@ -194,7 +190,7 @@ struct StartView: View {
                         closeRecorder(saved: saved)
                         // 本番の時間で解いた回は、ホームに戻ったら点数の記録を開く
                         if let awaiting = ExamDrill.consumeAwaiting() {
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { drillScore = awaiting }
+                            afterArrival { drillScore = awaiting }
                             return
                         }
                         // 記録を保存してホームに戻った、いちばん気分のよいところでレビューを頼む（保存せずに閉じたときは頼まない）
@@ -203,11 +199,11 @@ struct StartView: View {
                             let videoCount = sessions.filter { $0.videoFileName != nil }.count
                             if latest.videoFileName != nil, FirstVideoOffer.shouldShow(videoSessionCount: videoCount, isPro: storeKit.isProUnlocked) {
                                 FirstVideoOffer.markShown()
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) { showFirstVideoPaywall = true }
+                                afterArrival { showFirstVideoPaywall = true }
                             } else {
                                 let hasVideo = latest.videoFileName != nil
                                 let seconds = latest.duration
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) {
+                                afterArrival {
                                     ReviewRequest.askIfDeserved(sessionCount: sessions.count, latestHasVideo: hasVideo, latestSeconds: seconds)
                                 }
                             }
@@ -324,7 +320,7 @@ struct StartView: View {
         }
         .overlay {
             if let arrival {
-                ArrivingClip(arrival: arrival, target: arrivalFrame)
+                ArrivingClip(arrival: arrival, target: arrivalFrame) { landArrival() }
             }
         }
         .sensoryFeedback(.success, trigger: landedCount)
@@ -412,17 +408,38 @@ struct StartView: View {
             return
         }
         arrivalFrame = .zero
-        heldSeconds = Calendar.current.isDateInToday(saved.date) ? saved.duration : 0
-        arrival = SessionArrival(sessionID: saved.id, image: image)
+        var arrival = SessionArrival(sessionID: saved.id, image: image)
+        if Calendar.current.isDateInToday(saved.date) {
+            let earlier = sessions
+                .filter { $0.id != saved.id && !$0.isBreak && Calendar.current.isDateInToday($0.date) }
+                .sorted { $0.date < $1.date }
+            arrival.earlier = earlier.map(\.duration)
+            arrival.current = saved.duration
+            arrival.goal = todayGoal?.targetDuration ?? 0
+            if arrival.reachesGoal {
+                arrival.pictures = earlier.suffix(5).compactMap { MediaStore.thumbnail(named: $0.thumbnailFileName) } + [image]
+            }
+        }
+        self.arrival = arrival
         withoutAnimation { sessionBootstrap = nil }
+    }
+
+    // ゲージを見せ終わったら（押して飛ばしたときも）、撮った1枚をホームの並びへ
+    private func landArrival() {
+        guard let current = arrival, !current.isFlying else { return }
+        withAnimation(.spring(duration: 0.6, bounce: 0.15)) { arrival?.isFlying = true }
         Task { @MainActor in
-            // 画面の向きが戻り、並びの場所が決まるのを待つ
-            try? await Task.sleep(for: .seconds(0.6))
-            withAnimation(.spring(duration: 0.6, bounce: 0.15)) { arrival?.isFlying = true }
             try? await Task.sleep(for: .seconds(0.6))
             arrival = nil
             landedCount += 1
-            withAnimation(.easeOut(duration: 0.8)) { heldSeconds = 0 }
+        }
+    }
+
+    // 保存したあとの動きが終わってから
+    private func afterArrival(_ action: @escaping @MainActor () -> Void) {
+        Task { @MainActor in
+            repeat { try? await Task.sleep(for: .seconds(0.8)) } while arrival != nil
+            action()
         }
     }
 
@@ -435,7 +452,7 @@ struct StartView: View {
     // 今日の目標まであとどれだけか
     private var todayRemainingText: String {
         guard let goal = todayGoal, goal.targetDuration > 0 else { return L10n.string("目標を決める") }
-        let left = goal.targetDuration - shownStudyTime
+        let left = goal.targetDuration - todayStudyTime
         return left > 0 ? L10n.format("あと %@", compactDuration(left)) : L10n.string("今日の分は達成")
     }
 
@@ -480,10 +497,10 @@ struct StartView: View {
                     Text(L10n.string("今日"))
                         .font(ReelTheme.sans(12))
                         .foregroundColor(ReelTheme.secondary)
-                    Text(compactDuration(shownStudyTime))
+                    Text(compactDuration(todayStudyTime))
                         .font(ReelTheme.serif(24))
                         .foregroundColor(ReelTheme.accentDeep)
-                        .contentTransition(.numericText(value: Double(shownStudyTime)))
+                        .contentTransition(.numericText(value: Double(todayStudyTime)))
                     Spacer()
                     Text(todayRemainingText)
                         .font(ReelTheme.sans(12))
