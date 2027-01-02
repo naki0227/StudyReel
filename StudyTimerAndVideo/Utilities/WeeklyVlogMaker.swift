@@ -139,8 +139,11 @@ struct WeeklyVlogClip {
     let isBreak: Bool
     let startedAt: Date?
     let endedAt: Date?
+    // 3.1：ひとことと「教科を出さない」は記録のほうに持つ（素材を作り直さずに変えられる）
+    let sessionID: UUID?
 
-    init(videoURL: URL, date: Date, studySeconds: Int, subject: String, isBreak: Bool = false, startedAt: Date? = nil, endedAt: Date? = nil) {
+    init(videoURL: URL, date: Date, studySeconds: Int, subject: String, isBreak: Bool = false, startedAt: Date? = nil, endedAt: Date? = nil, sessionID: UUID? = nil) {
+        self.sessionID = sessionID
         self.videoURL = videoURL
         self.date = date
         self.studySeconds = studySeconds
@@ -159,6 +162,7 @@ struct WeeklyVlogClip {
         isBreak = session.isBreak
         startedAt = session.startedAt
         endedAt = session.endedAt
+        sessionID = session.id
     }
 }
 
@@ -192,6 +196,11 @@ struct WeeklyVlogOptions {
     // 3.0：日を選んで入れるので、合計はクリップからではなく、その期間の記録から数えたものを使う
     var totalStudySeconds: Int? = nil
     var monthStudySeconds: [String: Int]? = nil
+    // 3.1：場面ごとのひとことと、教科を出さない場面（記録の ID）
+    var notes: [UUID: String] = [:]
+    var hidesSubjectOf: Set<UUID> = []
+    // 3.1：最後に出すカード（目標の Vlog）
+    var ending: CGImage? = nil
     // 3.1：プレビューは小さく描く。nil なら書き出す大きさ
     var previewSize: CGSize? = nil
 
@@ -204,6 +213,7 @@ struct VlogClipLabels: Equatable {
     static let subjectKey = "vlog_label_subject"
     static let durationKey = "vlog_label_duration"
     static let breakKey = "vlog_label_break"
+    static let noteKey = "vlog_label_note"
 
     // 日付（1日ぶんの Vlog では時間帯）
     var showsWhen = true
@@ -211,6 +221,8 @@ struct VlogClipLabels: Equatable {
     var showsDuration = true
     // 休憩のクリップの「休憩」。教科とは別に選べる（教科は消して、休憩だけ出したいときのため）
     var showsBreak = true
+    // 3.1：場面ごとのひとこと
+    var showsNote = true
 }
 
 // SNS に出しやすい長さ
@@ -247,6 +259,7 @@ enum WeeklyVlogError: Error {
 enum WeeklyVlogMaker {
     static let frameRate: Int32 = 30
     static let titleSeconds = 2.0
+    static let endingSeconds = 3.0
 
     static func clips(from sessions: [StudySession], in week: WeeklyVlogWeek) -> [WeeklyVlogClip] {
         guard let interval = week.interval() else { return [] }
@@ -296,7 +309,7 @@ enum WeeklyVlogMaker {
             ?? (options.usesWholeClips
                 ? wholeClipPlan(sourceDurations: durations, length: options.length)
                 : allocate(clips: clips, sourceDurations: durations, length: options.length))
-        let total = titleSeconds + plan.reduce(0, +)
+        let total = titleSeconds + plan.reduce(0, +) + (options.ending == nil ? 0 : endingSeconds)
 
         let silentURL = FileManager.default.temporaryDirectory.appendingPathComponent("studyreel-week-\(UUID().uuidString).mp4")
         do {
@@ -340,7 +353,8 @@ enum WeeklyVlogMaker {
                     studySeconds: item.studySeconds,
                     subject: item.subject,
                     startedAt: item.startedAt,
-                    endedAt: item.endedAt
+                    endedAt: item.endedAt,
+                    sessionID: item.sessionID
                 )
             }
         }
@@ -411,7 +425,8 @@ enum WeeklyVlogMaker {
 
         let context = CIContext()
         let colorSpace = CGColorSpaceCreateDeviceRGB()
-        let totalFrames = max(1, Int(titleSeconds * Double(frameRate)) + plan.reduce(0) { $0 + Int(($1 * Double(frameRate)).rounded()) })
+        let endingFrames = options.ending == nil ? 0 : Int(endingSeconds * Double(frameRate))
+        let totalFrames = max(1, Int(titleSeconds * Double(frameRate)) + endingFrames + plan.reduce(0) { $0 + Int(($1 * Double(frameRate)).rounded()) })
         var frameIndex: Int64 = 0
         var lastProgress = 0.0
 
@@ -478,6 +493,16 @@ enum WeeklyVlogMaker {
                     overlay: overlay,
                     append: append
                 )
+            }
+
+            if let ending = options.ending {
+                let moving = Int(endingMotion * Double(frameRate))
+                for index in 0..<moving {
+                    try autoreleasepool {
+                        try append(endingFrame(ending, time: Double(index) / Double(frameRate), canvas: canvasSize), frames: 1)
+                    }
+                }
+                try append(endingFrame(ending, time: endingMotion, canvas: canvasSize), frames: endingFrames - moving)
             }
 
             input.markAsFinished()
@@ -766,6 +791,28 @@ enum WeeklyVlogMaker {
         return frame.cropped(to: bounds)
     }
 
+    // 最後のカード。下から少し上がって、ぴたっと止まる
+    static let endingMotion = 0.5
+
+    static func endingFrame(_ card: CGImage, time: Double, canvas: CGSize) -> CIImage {
+        let bounds = CGRect(origin: .zero, size: canvas)
+        let image = CIImage(cgImage: card)
+        let paper = CIImage(color: CIColor(red: 0.953, green: 0.965, blue: 0.976)).cropped(to: bounds)
+        let scale = min(canvas.width / image.extent.width, canvas.height / image.extent.height)
+        let arrived = smooth(time / endingMotion)
+        return image
+            .transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+            .transformed(by: CGAffineTransform(
+                translationX: (canvas.width - image.extent.width * scale) / 2,
+                y: (canvas.height - image.extent.height * scale) / 2 - canvas.height * 0.12 * (1 - arrived)
+            ))
+            .applyingFilter("CIColorMatrix", parameters: [
+                "inputAVector": CIVector(x: 0, y: 0, z: 0, w: arrived)
+            ])
+            .composited(over: paper)
+            .cropped(to: bounds)
+    }
+
     private static func smooth(_ value: Double) -> Double {
         let x = min(1, max(0, value))
         return x * x * (3 - 2 * x)
@@ -912,7 +959,18 @@ enum WeeklyVlogMaker {
     }
 
     // 出さないと選んだ行は描かず、残った行を上に詰める
-    private static func drawClipLabel(_ clip: WeeklyVlogClip, showsTimeOfDay: Bool, labels: VlogClipLabels, font: OverlayFont, in rect: CGRect) {
+    // 場面に出す名前・その下に出すひとこと。休憩のひとことは「休憩」の代わりに出す
+    static func clipWords(_ clip: WeeklyVlogClip, options: WeeklyVlogOptions) -> (subject: String, note: String?) {
+        let note = clip.sessionID.flatMap { options.notes[$0] }?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let words = note?.isEmpty == false ? note : nil
+        if clip.isBreak { return (words ?? clip.subject, nil) }
+        let isHidden = clip.sessionID.map(options.hidesSubjectOf.contains) ?? false
+        return (isHidden ? "" : clip.subject, words)
+    }
+
+    private static func drawClipLabel(_ clip: WeeklyVlogClip, options: WeeklyVlogOptions, in rect: CGRect) {
+        let showsTimeOfDay = options.showsTimeOfDay, labels = options.labels, font = options.font
+        let words = clipWords(clip, options: options)
         let base = min(rect.width, rect.height)
         let margin = base * 0.06
         let dateSize = base * 0.05
@@ -928,13 +986,25 @@ enum WeeklyVlogMaker {
             dateText.draw(at: CGPoint(x: margin, y: y))
             y += dateText.size().height + base * 0.008
         }
-        if let detail = clipDetail(subject: clip.subject, studySeconds: clip.studySeconds, isBreak: clip.isBreak, labels: labels) {
+        if let detail = clipDetail(subject: words.subject, studySeconds: clip.studySeconds, isBreak: clip.isBreak, labels: labels) {
             let studyText = NSAttributedString(string: detail, attributes: [
                 .font: font.uiFont(size: base * 0.032),
                 .foregroundColor: UIColor.white.withAlphaComponent(0.9),
                 .shadow: shadow(base: base)
             ])
             studyText.draw(at: CGPoint(x: margin, y: y))
+            y += studyText.size().height + base * 0.012
+        }
+        if labels.showsNote, let note = words.note {
+            let paragraph = NSMutableParagraphStyle()
+            paragraph.lineBreakMode = .byWordWrapping
+            let text = NSAttributedString(string: note, attributes: [
+                .font: font.uiFont(size: base * 0.046),
+                .foregroundColor: UIColor.white,
+                .shadow: shadow(base: base),
+                .paragraphStyle: paragraph
+            ])
+            text.draw(with: CGRect(x: margin, y: y, width: rect.width - margin * 2, height: base * 0.2), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], context: nil)
         }
     }
 
@@ -1015,7 +1085,7 @@ enum WeeklyVlogMaker {
             if options.labelsByMonth {
                 drawMonthLabel(date: clip.date, study: monthTotals[monthKey(clip.date)] ?? 0, labels: options.labels, font: options.font, in: rect)
             } else {
-                drawClipLabel(clip, showsTimeOfDay: options.showsTimeOfDay, labels: options.labels, font: options.font, in: rect)
+                drawClipLabel(clip, options: options, in: rect)
             }
             if options.showsDateBadge {
                 drawDateBadge(date: clip.date, font: options.font, in: rect)

@@ -40,6 +40,11 @@ struct SessionSaveView: View {
     @State private var segmentSubjects: [String]
     // 区間ごとの休憩かどうか。確認画面で勉強・休憩を入れ替えられる
     @State private var segmentIsBreak: [Bool]
+    // 3.1：Vlog に出すひとことと、教科を出さない印
+    @State private var segmentNotes: [String]
+    @State private var segmentHidesSubject: [Bool]
+    @State private var note = ""
+    @State private var hidesSubject = false
     @State private var showSegmentReview = false
     @State private var didReviewSegments = false
 
@@ -68,6 +73,8 @@ struct SessionSaveView: View {
         self.segments = segments
         _segmentSubjects = State(initialValue: segments.map { $0.subject ?? "" })
         _segmentIsBreak = State(initialValue: segments.map(\.isBreak))
+        _segmentNotes = State(initialValue: segments.map { _ in "" })
+        _segmentHidesSubject = State(initialValue: segments.map { _ in false })
         _duration = State(initialValue: duration)
         _date = State(initialValue: start)
         _materialID = State(initialValue: materialID)
@@ -95,6 +102,7 @@ struct SessionSaveView: View {
                             MaterialChooserRow(selection: $materialID)
                         }
                         detailCard
+                        wordsCard
                         if !isBreak {
                             tagCard
                         }
@@ -158,6 +166,8 @@ struct SessionSaveView: View {
                     segments: segments,
                     subjects: $segmentSubjects,
                     isBreak: $segmentIsBreak,
+                    notes: $segmentNotes,
+                    hidesSubject: $segmentHidesSubject,
                     defaultSubject: selectedSubject,
                     onConfirm: { didReviewSegments = true }
                 )
@@ -317,66 +327,28 @@ struct SessionSaveView: View {
         .background(RoundedRectangle(cornerRadius: ReelTheme.cornerRadius, style: .continuous).fill(ReelTheme.card))
     }
 
-    // 区間ごとに記録を作る。動画とサムネイルは区間ごとに切り分けたものを使う
     private func saveSegments() {
-        let trimmedMemo = memo.trimmingCharacters(in: .whitespacesAndNewlines)
-        let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        let files = media.segments
-        let firstStudy = segments.indices.first { !segmentIsBreakNow($0) }
-        let material = materialID.flatMap { id in materials.first { $0.id == id } }
-        // 教材は、その教材の教科の区間につける。なければ最初の勉強の区間
-        let materialIndex = material.flatMap { material in
-            segments.indices.first { !segmentIsBreakNow($0) && effectiveSubject(at: $0) == material.subject }
-        } ?? firstStudy
-        var studySeconds = 0
-        var inserted: [StudySession] = []
-
-        for (index, segment) in segments.enumerated() {
-            let breakNow = segmentIsBreakNow(index)
-            let seconds = segmentSeconds(index)
-            var thumbnail = index < files.count ? files[index].thumbnailFileName : nil
-            var video = index < files.count ? files[index].videoFileName : nil
-            // 切り分けられなかったときは、元の1本を最初の区間（勉強の区間があればそこ）につける
-            if files.isEmpty && index == (firstStudy ?? 0) {
-                thumbnail = media.thumbnailFileName
-                video = media.videoFileName
-            }
-            // 時間も動画もない区間は残さない
-            guard seconds > 0 || video != nil else {
-                MediaStore.delete(thumbnail)
-                continue
-            }
-            let session = StudySession(
-                date: SessionStart.date(of: segment),
-                duration: seconds,
-                subject: breakNow ? L10n.string("休憩") : effectiveSubject(at: index),
-                tags: breakNow ? [] : Array(selectedTags),
-                recordedAt: Date(),
-                title: trimmedTitle,
-                memo: trimmedMemo.isEmpty ? nil : trimmedMemo,
-                thumbnailFileName: thumbnail,
-                videoFileName: video,
-                materialID: index == materialIndex ? materialID : nil,
-                awaySeconds: index == firstStudy ? media.awaySeconds : nil,
-                isBreak: breakNow,
-                startedAt: segment.startedAt,
-                endedAt: segment.endedAt
+        let choices = segments.indices.map { index in
+            SessionQuickSave.SegmentChoice(
+                subject: effectiveSubject(at: index),
+                isBreak: segmentIsBreakNow(index),
+                note: segmentNotes[index],
+                hidesSubject: segmentHidesSubject[index]
             )
-            modelContext.insert(session)
-            inserted.append(session)
-            if !breakNow { studySeconds += seconds }
         }
-        // 区間ごとのサムネイルを使ったときは、全体のサムネイルは要らない
-        if !files.isEmpty {
-            MediaStore.delete(media.thumbnailFileName)
-        }
-
         didSave = true
-        StudySaveEffects.didSave(inserted: inserted, existing: sessions, context: modelContext, isPro: storeKit.isProUnlocked)
-        if studySeconds > 0 {
-            ExamDrill.markSaved(seconds: studySeconds)
-        }
-        onSaved(inserted.last { !$0.isBreak })
+        onSaved(SessionQuickSave.saveSegments(
+            segments,
+            choices: choices,
+            media: media,
+            title: title,
+            memo: memo,
+            tags: Array(selectedTags),
+            material: materialID.flatMap { id in materials.first { $0.id == id } },
+            existing: sessions,
+            context: modelContext,
+            isPro: storeKit.isProUnlocked
+        ))
         dismiss()
     }
 
@@ -394,10 +366,6 @@ struct SessionSaveView: View {
                 }
             }
             .tint(ReelTheme.accent)
-            Text(L10n.string("勉強時間には数えず、今日の Vlog にだけ入ります。ご飯中などに。"))
-                .font(ReelTheme.sans(12))
-                .foregroundColor(ReelTheme.secondary)
-                .padding(.leading, 32)
         }
         .padding(16)
         .background(RoundedRectangle(cornerRadius: ReelTheme.cornerRadius, style: .continuous).fill(ReelTheme.card))
@@ -441,6 +409,12 @@ struct SessionSaveView: View {
         .background(RoundedRectangle(cornerRadius: ReelTheme.cornerRadius, style: .continuous).fill(ReelTheme.card))
     }
 
+    private var wordsCard: some View {
+        ClipWordsRow(note: $note, hidesSubject: $hidesSubject, subject: selectedSubject, isBreak: isBreak)
+            .padding(12)
+            .background(RoundedRectangle(cornerRadius: ReelTheme.cornerRadius, style: .continuous).fill(ReelTheme.card))
+    }
+
     private var memoCard: some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: "pencil")
@@ -465,6 +439,7 @@ struct SessionSaveView: View {
         }
         let trimmedMemo = memo.trimmingCharacters(in: .whitespacesAndNewlines)
         let keepsRecordedTimes = date == initialDate
+        let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
         let session = StudySession(
             date: date,
             duration: duration,
@@ -479,7 +454,9 @@ struct SessionSaveView: View {
             awaySeconds: media.awaySeconds,
             isBreak: isBreak,
             startedAt: keepsRecordedTimes ? recordedFrom : nil,
-            endedAt: keepsRecordedTimes ? recordedUntil : nil
+            endedAt: keepsRecordedTimes ? recordedUntil : nil,
+            note: trimmedNote.isEmpty ? nil : trimmedNote,
+            hidesSubject: !isBreak && hidesSubject
         )
         modelContext.insert(session)
         didSave = true

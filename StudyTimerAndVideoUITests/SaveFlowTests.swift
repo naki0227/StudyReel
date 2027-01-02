@@ -263,6 +263,12 @@ final class SaveFlowTests: XCTestCase {
         pause(1)
         shot("vlog-06-text")
         tap(app.buttons["教科"])
+        // ひとことを書くと、その場面にすぐ映る
+        let note = app.textFields["words.note"].firstMatch
+        tap(note)
+        note.typeText("1次関数、難しかった\n")
+        pause(1.5)
+        shot("vlog-06b-note")
         tap(app.buttons["vlog.tool.music"])
         pause(1)
         shot("vlog-07-music")
@@ -354,6 +360,74 @@ final class SaveFlowTests: XCTestCase {
         tap(app.buttons["thumb.share"])
         pause(4)
         shot("thumb-09-share")
+        pause(12)
+    }
+
+    // ポモドーロの休憩も撮り続けて、そのまま保存できる
+    @MainActor
+    func testPomodoroBreak() throws {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-StudyReelDemo", "-StudyReelDemoGoal", "-StudyReelDemoFlow", "-StudyReelDemoShortPomodoro", "-pomodoro_plan", "classic",
+            "-StudyReelDemoOrientation", "portrait", "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"
+        ]
+        app.launch()
+        pause(4)
+        tap(app.buttons["新しい記録"])
+        tap(app.buttons["開始"])
+        XCTAssert(app.buttons["休憩をおわる"].waitForExistence(timeout: 20), "休憩になりません")
+        XCTAssert(app.buttons["rec.breakCamera"].exists && app.buttons["rec.moment"].exists, "休憩中も撮れるはずです")
+        shot("pomodoro-01-break")
+        tap(app.buttons["rec.breakCamera"])
+        tap(app.buttons["rec.breakCamera"])
+        pause(8)
+        if app.buttons["休憩をおわる"].exists { app.buttons["休憩をおわる"].tap() }
+        pause(3)
+        shot("pomodoro-02-focus")
+        tap(app.buttons["終了して保存"])
+        XCTAssert(app.buttons["review.subject"].waitForExistence(timeout: 15), "教科を1つにできません")
+        tap(app.buttons["保存"].firstMatch)
+        let home = app.buttons["新しい記録"]
+        let deadline = Date().addingTimeInterval(240)
+        while !home.isHittable && Date() < deadline {
+            allowSystemAlert()
+            pause(0.2)
+        }
+        XCTAssert(home.isHittable, "ホームに戻りません")
+    }
+
+    // 目標の Vlog。その目標の教科だけを集めて、最後にカードを出す
+    @MainActor
+    func testGoalVlog() throws {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-StudyReelDemo", "-StudyReelDemoGoal", "-StudyReelDemoFlow", "-StudyReelDemoOrientation", "portrait",
+            "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"
+        ]
+        app.launch()
+        pause(4)
+        shot("goalvlog-00-home")
+        tap(app.buttons["home.goal.vlog"])
+        XCTAssert(app.buttons["vlog.scene.0"].waitForExistence(timeout: 60), "場面が並びません")
+        pause(5)
+        shot("goalvlog-01-play")
+        tap(app.buttons["vlog.tool.subjects"])
+        pause(1)
+        shot("goalvlog-02-subjects")
+        tap(app.buttons["数学"])
+        pause(4)
+        tap(app.buttons["vlog.tool.card"])
+        pause(1)
+        // 終わり近くへ動かして、カードを見る
+        let preview = app.descendants(matching: .any)["vlog.preview"].firstMatch
+        let length = app.staticTexts["vlog.length"]
+        XCTAssert(length.waitForExistence(timeout: 5))
+        let bar = length.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: -24, dy: 0))
+        bar.tap()
+        pause(1.5)
+        shot("goalvlog-03-card")
+        XCTAssert(preview.exists)
+        XCTAssert(app.buttons["vlog.share"].isEnabled)
         pause(12)
     }
 }

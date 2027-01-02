@@ -158,6 +158,8 @@ struct SessionEditView: View {
     @State private var title = ""
     @State private var memo = ""
     @State private var subject = ""
+    @State private var note = ""
+    @State private var hidesSubject = false
 
     var body: some View {
         NavigationStack {
@@ -185,6 +187,10 @@ struct SessionEditView: View {
                     }
                     .background(RoundedRectangle(cornerRadius: ReelTheme.cornerRadius, style: .continuous).fill(ReelTheme.card))
 
+                    ClipWordsRow(note: $note, hidesSubject: $hidesSubject, subject: subject, isBreak: session.isBreak)
+                        .padding(12)
+                        .background(RoundedRectangle(cornerRadius: ReelTheme.cornerRadius, style: .continuous).fill(ReelTheme.card))
+
                     TextField(L10n.string("メモ（任意）"), text: $memo, axis: .vertical)
                         .font(ReelTheme.sans(14))
                         .lineLimit(4...10)
@@ -207,6 +213,10 @@ struct SessionEditView: View {
                         let trimmedMemo = memo.trimmingCharacters(in: .whitespacesAndNewlines)
                         session.memo = trimmedMemo.isEmpty ? nil : trimmedMemo
                         if !subject.isEmpty { session.subject = subject }
+                        let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
+                        session.note = trimmedNote.isEmpty ? nil : trimmedNote
+                        session.hidesSubject = hidesSubject
+                        CloudBackup.markChanged()
                         dismiss()
                     }
                     .font(ReelTheme.sans(15, weight: .semibold))
@@ -217,6 +227,8 @@ struct SessionEditView: View {
                 title = session.title ?? ""
                 memo = session.memo ?? ""
                 subject = session.subject
+                note = session.note ?? ""
+                hidesSubject = session.hidesSubject
             }
         }
     }

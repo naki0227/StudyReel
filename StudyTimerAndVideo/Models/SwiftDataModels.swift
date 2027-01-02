@@ -24,6 +24,9 @@ class StudySession {
     // 2.3 で追加。撮影した時刻（始めた・終えた）。Vlog に時間帯を出すのに使う。手で足した記録や古い記録は nil
     var startedAt: Date?
     var endedAt: Date?
+    // 3.1 で追加。Vlog に出すひとこと（休憩では「休憩」の代わりの言葉）と、Vlog に教科を出さない印
+    var note: String?
+    var hidesSubject: Bool = false
     
     @Relationship(inverse: \Tag.sessions)
     var tags: [Tag]? = []
@@ -43,7 +46,9 @@ class StudySession {
         awaySeconds: Int? = nil,
         isBreak: Bool = false,
         startedAt: Date? = nil,
-        endedAt: Date? = nil
+        endedAt: Date? = nil,
+        note: String? = nil,
+        hidesSubject: Bool = false
     ) {
         self.id = id
         self.date = date
@@ -60,6 +65,8 @@ class StudySession {
         self.isBreak = isBreak
         self.startedAt = startedAt
         self.endedAt = endedAt
+        self.note = note
+        self.hidesSubject = hidesSubject
     }
 
     // タイトルが空なら教科名を見出しにする

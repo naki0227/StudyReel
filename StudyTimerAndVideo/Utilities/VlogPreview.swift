@@ -59,9 +59,12 @@ final class VlogPreview: ObservableObject {
     private var audio: AVAudioPlayer?
     private var track: BGMTrack = .none
     private var wantsAutoplay = true
+    private var endingStep: Int?
+    private lazy var endingContext = CIContext()
     private var isStopped = false
 
-    var total: Double { WeeklyVlogMaker.titleSeconds + scenes.reduce(0) { $0 + $1.seconds } }
+    private var scenesEnd: Double { WeeklyVlogMaker.titleSeconds + scenes.reduce(0) { $0 + $1.seconds } }
+    var total: Double { scenesEnd + (options?.ending == nil ? 0 : WeeklyVlogMaker.endingSeconds) }
     var canUndo: Bool { !history.isEmpty }
 
     // MARK: - 場面
@@ -126,6 +129,8 @@ final class VlogPreview: ObservableObject {
         guard let options else { return }
         monthTotals = WeeklyVlogMaker.monthTotals(clips: scenes.map(\.clip), options: options)
         textKey = nil
+        endingStep = nil
+        if clock.time > total { clock.time = total }
         show()
     }
 
@@ -265,6 +270,7 @@ final class VlogPreview: ObservableObject {
         let time = clock.time
         guard time >= WeeklyVlogMaker.titleSeconds else {
             if currentID != nil { currentID = nil }
+            endingStep = nil
             let index = Int(time * Self.frameRate)
             if let data = opening.isEmpty ? frame(of: scenes[0], at: 0) : opening[min(index, opening.count - 1)] {
                 clock.picture = UIImage(data: data)
@@ -273,6 +279,12 @@ final class VlogPreview: ObservableObject {
             clock.textOpacity = WeeklyVlogMaker.openingTextOpacity(at: time)
             return
         }
+        if let ending = options.ending, time >= scenesEnd {
+            if currentID != nil { currentID = nil }
+            showEnding(ending, time: time - scenesEnd, options: options)
+            return
+        }
+        endingStep = nil
         var start = WeeklyVlogMaker.titleSeconds
         var index = 0
         while index < scenes.count - 1, time >= start + scenes[index].seconds {
@@ -290,6 +302,19 @@ final class VlogPreview: ObservableObject {
             WeeklyVlogMaker.clipText(scene.clip, monthTotals: monthTotals, options: options)
         }
         clock.textOpacity = 1
+    }
+
+    // 最後のカード。動いている間だけ描き直す
+    private func showEnding(_ card: CGImage, time: Double, options: WeeklyVlogOptions) {
+        setText(key: "ending") { nil }
+        let step = Int(min(time, WeeklyVlogMaker.endingMotion) * Self.frameRate)
+        guard endingStep != step else { return }
+        endingStep = step
+        let canvas = Self.small(options).canvasSize
+        let frame = WeeklyVlogMaker.endingFrame(card, time: Double(step + 1) / Self.frameRate, canvas: canvas)
+        if let image = endingContext.createCGImage(frame, from: CGRect(origin: .zero, size: canvas)) {
+            clock.picture = UIImage(cgImage: image)
+        }
     }
 
     private func setText(key: String, make: () -> CGImage?) {

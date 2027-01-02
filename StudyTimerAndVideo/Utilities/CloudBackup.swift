@@ -114,6 +114,9 @@ struct BackupSnapshot: Codable {
         var isBreak: Bool?
         var startedAt: Date?
         var endedAt: Date?
+        // 3.1 で追加
+        var note: String?
+        var hidesSubject: Bool?
     }
 
     struct MaterialRecord: Codable {
@@ -207,7 +210,9 @@ struct BackupSnapshot: Codable {
                 awaySeconds: $0.awaySeconds,
                 isBreak: $0.isBreak ? true : nil,
                 startedAt: $0.startedAt,
-                endedAt: $0.endedAt
+                endedAt: $0.endedAt,
+                note: $0.note,
+                hidesSubject: $0.hidesSubject ? true : nil
             )
         }
         self.tags = tags.map { TagRecord(name: $0.name, colorHex: $0.colorHex) }
@@ -314,7 +319,9 @@ struct BackupSnapshot: Codable {
                 awaySeconds: record.awaySeconds,
                 isBreak: record.isBreak ?? false,
                 startedAt: record.startedAt,
-                endedAt: record.endedAt
+                endedAt: record.endedAt,
+                note: record.note,
+                hidesSubject: record.hidesSubject ?? false
             )
             context.insert(session)
             session.tags = record.tagNames.compactMap { tagsByName[$0] }

@@ -22,6 +22,7 @@ struct StartView: View {
     @State private var showNewGoal = false
     @State private var editingGoal: StudyGoal?
     @State private var sharingGoal: StudyGoal?
+    @State private var vlogGoal: StudyGoal?
     @State private var showScoreRecord = false
     @State private var drillScore: ExamDrill.Awaiting?
     @State private var showPapers = false
@@ -88,7 +89,8 @@ struct StartView: View {
                         onEdit: { editingGoal = $0 },
                         onRecordScore: { showScoreRecord = true },
                         onPapers: { showPapers = true },
-                        onShare: { sharingGoal = $0 }
+                        onShare: { sharingGoal = $0 },
+                        onVlog: { vlogGoal = $0 }
                     )
                     .padding(.top, 6)
                     .padding(.bottom, DemoMode.isActive ? 18 : 10)
@@ -244,6 +246,9 @@ struct StartView: View {
             }
             .sheet(item: $sharingGoal) { goal in
                 GoalShareView(goal: goal, initialKind: goal.isAchieved ? .achieved : (goal.dayNumber() <= 1 ? .declaration : ((0...14).contains(goal.daysLeft()) ? .eve : .progress)))
+            }
+            .sheet(item: $vlogGoal) { goal in
+                WeeklyVlogView(goal: goal)
             }
             .sheet(isPresented: $showScoreRecord) {
                 ScoreRecordSheet(result: nil, paperName: nil)

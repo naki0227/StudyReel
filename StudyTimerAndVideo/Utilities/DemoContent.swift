@@ -38,6 +38,11 @@ enum DemoMode {
         isActive && ProcessInfo.processInfo.arguments.contains("-StudyReelDemoFlow")
     }
 
+    // ポモドーロの集中と休憩を数秒にする（-StudyReelDemoShortPomodoro）
+    static var shortPomodoro: Bool {
+        isActive && ProcessInfo.processInfo.arguments.contains("-StudyReelDemoShortPomodoro")
+    }
+
     // 次の1本で今日の目標に届く（-StudyReelDemoNearGoal）
     static var nearGoal: Bool {
         isActive && ProcessInfo.processInfo.arguments.contains("-StudyReelDemoNearGoal")

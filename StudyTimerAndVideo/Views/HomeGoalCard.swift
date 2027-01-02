@@ -13,6 +13,7 @@ struct HomeGoalCard: View {
     var onRecordScore: () -> Void
     var onPapers: () -> Void
     var onShare: (StudyGoal) -> Void
+    var onVlog: (StudyGoal) -> Void
 
     var body: some View {
         if let goal = goals.first {
@@ -95,10 +96,12 @@ struct HomeGoalCard: View {
                     .padding(.top, 16)
                 HStack(spacing: 0) {
                     action(L10n.string("点数を記録"), systemImage: "square.and.pencil", id: "home.goal.score", run: onRecordScore)
-                    Rectangle().fill(ReelTheme.line).frame(width: 0.5, height: 44)
+                    Rectangle().fill(ReelTheme.line).frame(width: 0.5, height: 54)
                     action(L10n.string("過去問"), systemImage: "chart.line.uptrend.xyaxis", id: "home.goal.papers", run: onPapers)
-                    Rectangle().fill(ReelTheme.line).frame(width: 0.5, height: 44)
-                    action(L10n.string("カードで共有"), systemImage: "square.and.arrow.up", id: "home.goal.share") { onShare(goal) }
+                    Rectangle().fill(ReelTheme.line).frame(width: 0.5, height: 54)
+                    action("Vlog", systemImage: "film.stack", id: "home.goal.vlog") { onVlog(goal) }
+                    Rectangle().fill(ReelTheme.line).frame(width: 0.5, height: 54)
+                    action(L10n.string("共有する"), systemImage: "square.and.arrow.up", id: "home.goal.share") { onShare(goal) }
                 }
                 .padding(.horizontal, -16)
                 .padding(.bottom, -16)
@@ -108,14 +111,17 @@ struct HomeGoalCard: View {
 
     private func action(_ title: String, systemImage: String, id: String, run: @escaping () -> Void) -> some View {
         Button(action: run) {
-            Label(title, systemImage: systemImage)
-                .labelStyle(.titleAndIcon)
+            VStack(spacing: 4) {
+                Image(systemName: systemImage).font(.system(size: 15))
+                    .frame(height: 18)
+                Text(title)
+            }
                 .font(ReelTheme.sans(12, weight: .medium))
                 .foregroundColor(ReelTheme.accentDeep)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .padding(.horizontal, 4)
-                .frame(maxWidth: .infinity, minHeight: 46)
+                .frame(maxWidth: .infinity, minHeight: 56)
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressScaleStyle(scale: 0.95))

@@ -172,7 +172,7 @@ struct RecordStickerArt: View {
                 .minimumScaleFactor(0.5)
                 .padding(.horizontal, width * 0.1)
                 .frame(width: width, height: width * 0.3)
-                .background(TapeShape().fill(ReelTheme.accentSoft.opacity(0.94)))
+                .background(TornTape().fill(ReelTheme.accentSoft.opacity(0.94)))
         }
     }
 
@@ -186,7 +186,7 @@ struct RecordStickerArt: View {
 }
 
 // 手でちぎったテープ。両端がぎざぎざ
-private struct TapeShape: Shape {
+private struct TornTape: Shape {
     func path(in rect: CGRect) -> Path {
         let teeth = 7
         let depth = rect.height * 0.09

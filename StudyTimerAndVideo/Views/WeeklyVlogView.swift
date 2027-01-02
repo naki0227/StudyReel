@@ -14,6 +14,7 @@ struct WeeklyVlogView: View {
     @AppStorage(VlogClipLabels.subjectKey) private var labelSubject = true
     @AppStorage(VlogClipLabels.durationKey) private var labelDuration = true
     @AppStorage(VlogClipLabels.breakKey) private var labelBreak = true
+    @AppStorage(VlogClipLabels.noteKey) private var labelNote = true
     // 3.1：下に出す合計。オープニングにも出るので、はじめは出さない
     @AppStorage("vlog_label_total") private var labelTotal = false
     // 3.1：オープニングの文字
@@ -22,9 +23,20 @@ struct WeeklyVlogView: View {
     @State private var week: WeeklyVlogWeek
 
     // 3.0：ホームの「今年の Reel」から開いたときは、今年を選んだ状態で開く
-    init(initialWeek: WeeklyVlogWeek = .thisWeek) {
+    // 3.1：目標を渡すと、その目標の勉強だけの Vlog になる
+    init(initialWeek: WeeklyVlogWeek = .thisWeek, goal: StudyGoal? = nil) {
         _week = State(initialValue: initialWeek)
+        self.goal = goal
     }
+
+    private let goal: StudyGoal?
+    @Query private var materials: [StudyMaterial]
+    @Query(sort: \PastPaperResult.date) private var papers: [PastPaperResult]
+    @State private var goalRange: GoalVlogRange = .all
+    // nil は、まだ決めていない（目標の教材の教科から決める）
+    @State private var goalSubjects: Set<String>?
+    @AppStorage("goal_vlog_card") private var showsGoalCard = true
+    @State private var endingCard: CGImage?
     @State private var orientation: WeeklyVlogOrientation = .portrait
     // 3.0：向きの初期値は、その期間の記録に多い向き。自分で選んだあとは変えない
     @State private var userPickedOrientation = false
@@ -50,11 +62,44 @@ struct WeeklyVlogView: View {
     // 共有カードと同じ設定（「ハッシュタグをつける」）
     @AppStorage(StudyShareView.hashtagKey) private var addsHashtags = true
 
+    // MARK: - 期間
+
+    private var interval: DateInterval? {
+        guard let goal else { return week.interval() }
+        return goalRange.interval(createdAt: goal.createdAt, deadline: goal.deadline, achievedAt: goal.achievedAt)
+    }
+
+    private var tier: ReelTier? {
+        guard goal != nil else { return week.materialTier }
+        return interval.map { GoalVlogPlan.tier($0) }
+    }
+
+    private var includesBreaks: Bool { goal == nil && week.includesBreaks }
+
+    private func isIncluded(_ session: StudySession) -> Bool {
+        guard goal != nil, let goalSubjects else { return true }
+        return goalSubjects.contains(session.subject)
+    }
+
+    // その期間に勉強した教科（時間の長い順）
+    private var studiedSubjects: [String] {
+        guard let interval else { return [] }
+        let studies = sessions.filter { interval.contains($0.date) && !$0.isBreak }
+        return Dictionary(grouping: studies, by: \.subject)
+            .mapValues { $0.reduce(0) { $0 + $1.duration } }
+            .sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
+            .map(\.key)
+    }
+
+    // ひとことは、その日と1週間の Vlog に出す（月と年は1場面が短くて読めない）
+    private var showsNotes: Bool { tier == nil || tier == .week }
+
     private var weekSessions: [StudySession] {
-        guard let interval = week.interval() else { return [] }
+        guard let interval = interval else { return [] }
         return sessions.filter {
             interval.contains($0.date)
-                && (week.includesBreaks || !$0.isBreak)
+                && isIncluded($0)
+                && (includesBreaks || !$0.isBreak)
                 && MediaStore.videoURL(named: $0.videoFileName) != nil
         }
     }
@@ -62,16 +107,16 @@ struct WeeklyVlogView: View {
     // 休憩は Vlog に入っても、勉強時間の合計には数えない。
     // 動画のない記録も含めて、その期間の記録をすべて数える（タイトルの合計と同じ数にする。動画がある記録だけだと、1本の中に違う数字が2つ出た）
     private var totalStudy: Int {
-        guard let interval = week.interval() else {
+        guard let interval = interval else {
             return weekSessions.filter { !$0.isBreak }.reduce(0) { $0 + $1.duration }
         }
-        return sessions.filter { interval.contains($0.date) && !$0.isBreak }.reduce(0) { $0 + $1.duration }
+        return sessions.filter { interval.contains($0.date) && !$0.isBreak && isIncluded($0) }.reduce(0) { $0 + $1.duration }
     }
 
     // 動画の下にずっと出す一言。「今日 3時間12分 · 12日連続」
     private var caption: String {
         let streak = StudyStreak.count(days: Set(sessions.filter { !$0.isBreak }.map { Calendar.current.startOfDay(for: $0.date) }))
-        let total = "\(week.title) \(WeeklyVlogMaker.durationText(totalStudy))"
+        let total = "\(goal?.title ?? week.title) \(WeeklyVlogMaker.durationText(totalStudy))"
         return streak >= 2 ? L10n.format("%@ · %d日連続", total, streak) : total
     }
 
@@ -82,13 +127,15 @@ struct WeeklyVlogView: View {
     //   数学 3時間35分 / 物理 1時間20分 / 英語 50分
     //   #勉強垢 #勉強記録 #StudyReel
     private var shareMessage: String {
-        guard let interval = week.interval() else { return week.headline }
+        let headline = goal?.title ?? week.headline
+        let isToday = goal == nil && week == .today
+        guard let interval = interval else { return headline }
         let calendar = Calendar.current
-        let studies = sessions.filter { interval.contains($0.date) && !$0.isBreak }
+        let studies = sessions.filter { interval.contains($0.date) && !$0.isBreak && isIncluded($0) }
         let formatter = DateFormatter()
         formatter.locale = Locale.current
         let range: String
-        if week == .today {
+        if isToday {
             formatter.setLocalizedDateFormatFromTemplate("MMMdEEE")
             range = formatter.string(from: interval.start)
         } else {
@@ -97,8 +144,8 @@ struct WeeklyVlogView: View {
             range = "\(formatter.string(from: interval.start)) – \(formatter.string(from: last))"
         }
         let total = studies.reduce(0) { $0 + $1.duration }
-        var lines = [L10n.format("%@（%@）", week.headline, range)]
-        if week == .today {
+        var lines = [L10n.format("%@（%@）", headline, range)]
+        if isToday {
             lines.append(L10n.format("合計 %@", WeeklyVlogMaker.durationText(total)))
         } else {
             let days = Set(studies.map { calendar.startOfDay(for: $0.date) }).count
@@ -116,12 +163,14 @@ struct WeeklyVlogView: View {
     }
 
     enum VlogTool: String, CaseIterable, Identifiable {
-        case text, music, length, orientation
+        case subjects, text, card, music, length, orientation
 
         var id: String { rawValue }
 
         var title: String {
             switch self {
+            case .subjects: return L10n.string("教科")
+            case .card: return L10n.string("カード")
             case .text: return L10n.string("文字")
             case .music: return L10n.string("音楽")
             case .length: return L10n.string("長さ")
@@ -131,6 +180,8 @@ struct WeeklyVlogView: View {
 
         var icon: String {
             switch self {
+            case .subjects: return "book.closed"
+            case .card: return "checkmark.seal"
             case .text: return "textformat"
             case .music: return "music.note"
             case .length: return "timer"
@@ -141,19 +192,37 @@ struct WeeklyVlogView: View {
 
     // 文字の設定。変わったらプレビューの文字だけを描き直す
     private var textSettings: [Bool] {
-        [labelOpening, labelWhen, labelSubject, labelDuration, labelTotal, labelBreak]
+        [labelOpening, labelWhen, labelSubject, labelDuration, labelTotal, labelBreak, labelNote, showsGoalCard]
+    }
+
+    // 場面ごとのひとことと、教科を出さない印
+    private var words: [String] {
+        showsNotes ? weekSessions.map { "\($0.note ?? "")|\($0.hidesSubject)" } : []
+    }
+
+    private var tools: [VlogTool] {
+        VlogTool.allCases.filter { goal != nil || ($0 != .subjects && $0 != .card) }
     }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Picker(L10n.string("週"), selection: $week) {
-                        ForEach(WeeklyVlogWeek.allCases) { item in
-                            Text(item.title).tag(item)
+                    if goal != nil {
+                        Picker(L10n.string("期間"), selection: $goalRange) {
+                            ForEach(GoalVlogRange.allCases) { item in
+                                Text(item.title).tag(item)
+                            }
                         }
+                        .pickerStyle(.segmented)
+                    } else {
+                        Picker(L10n.string("週"), selection: $week) {
+                            ForEach(WeeklyVlogWeek.allCases) { item in
+                                Text(item.title).tag(item)
+                            }
+                        }
+                        .pickerStyle(.segmented)
                     }
-                    .pickerStyle(.segmented)
 
                     if weekSessions.isEmpty {
                         emptyState
@@ -162,7 +231,7 @@ struct WeeklyVlogView: View {
                     }
 
                     // 3.1：ホームから移した。今年の何日分がたまっているか
-                    if week != .thisYear {
+                    if goal == nil, week != .thisYear {
                         HomeYearReelRow(sessions: sessions) { week = .thisYear }
                     }
                 }
@@ -170,7 +239,7 @@ struct WeeklyVlogView: View {
                 .padding(.vertical, 12)
             }
             .background(ReelTheme.background.ignoresSafeArea())
-            .navigationTitle("Vlog")
+            .navigationTitle(goal?.title ?? "Vlog")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -211,12 +280,22 @@ struct WeeklyVlogView: View {
                 Button(L10n.string("OK"), role: .cancel) {}
             }
             .onAppear {
+                chooseGoalSubjects()
                 preview.setBGM(playableBGM)
                 open()
             }
             .onChange(of: week) {
                 userPickedOrientation = false
                 open()
+            }
+            .onChange(of: goalRange) {
+                userPickedOrientation = false
+                open()
+            }
+            .onChange(of: goalSubjects) { before, _ in if before != nil { open() } }
+            .onChange(of: words) {
+                resetOutput()
+                preview.update(options: makeOptions())
             }
             .onChange(of: orientation) { prepare(keepsEdits: true) }
             .onChange(of: length) { prepare(keepsEdits: true) }
@@ -230,6 +309,7 @@ struct WeeklyVlogView: View {
             }
             .onChange(of: preview.scenes) { resetOutput() }
             .onDisappear {
+                CloudBackup.markChanged()
                 prepareTask?.cancel()
                 makeTask?.cancel()
                 preview.stop()
@@ -265,7 +345,7 @@ struct WeeklyVlogView: View {
             HStack(spacing: 12) {
                 VlogSeekBar(
                     clock: preview.clock,
-                    lengths: [WeeklyVlogMaker.titleSeconds] + preview.scenes.map(\.seconds),
+                    lengths: [WeeklyVlogMaker.titleSeconds] + preview.scenes.map(\.seconds) + (goalCard == nil ? [] : [WeeklyVlogMaker.endingSeconds]),
                     onSeek: { time in
                         preview.pause()
                         preview.seek(to: time)
@@ -284,7 +364,7 @@ struct WeeklyVlogView: View {
             sceneStrip
 
             HStack(spacing: 4) {
-                ForEach(VlogTool.allCases) { item in
+                ForEach(tools) { item in
                     EditToolButton(icon: item.icon, title: item.title, isSelected: tool == item) {
                         withAnimation(.snappy(duration: 0.25)) { tool = tool == item ? nil : item }
                     }
@@ -375,7 +455,24 @@ struct WeeklyVlogView: View {
     @ViewBuilder
     private var toolPanel: some View {
         switch tool {
+        case .subjects:
+            EditChipRow {
+                ForEach(studiedSubjects, id: \.self) { subject in
+                    let isOn = goalSubjects?.contains(subject) ?? true
+                    EditChip(title: subject, icon: isOn ? "checkmark" : nil, isSelected: isOn) {
+                        var next = goalSubjects ?? Set(studiedSubjects)
+                        if isOn { next.remove(subject) } else { next.insert(subject) }
+                        // 全部外すと何も残らないので、最後の1つは外さない
+                        if !next.isDisjoint(with: studiedSubjects) { goalSubjects = next }
+                    }
+                }
+            }
+        case .card:
+            EditChipRow {
+                labelChip(goal?.achievedScore == nil ? L10n.string("勉強時間") : L10n.string("点数"), isOn: $showsGoalCard)
+            }
         case .text:
+            wordsRow
             EditChipRow {
                 labelChip(L10n.string("オープニング"), isOn: $labelOpening)
                 labelChip(week == .today ? L10n.string("時間帯") : L10n.string("日付"), isOn: $labelWhen)
@@ -385,6 +482,9 @@ struct WeeklyVlogView: View {
                 // 休憩が入るのは今日の Vlog だけなので、休憩の記録があるときだけ出す
                 if weekSessions.contains(where: \.isBreak) {
                     labelChip(L10n.string("休憩"), isOn: $labelBreak)
+                }
+                if showsNotes, weekSessions.contains(where: { $0.note?.isEmpty == false && !$0.isBreak }) {
+                    labelChip(L10n.string("ひとこと"), isOn: $labelNote)
                 }
             }
         case .music:
@@ -427,6 +527,69 @@ struct WeeklyVlogView: View {
         case nil:
             EmptyView()
         }
+    }
+
+    // 3.1：いまの場面に出す言葉。書くとその場で映る
+    @ViewBuilder
+    private var wordsRow: some View {
+        if showsNotes,
+           let id = (preview.scenes.first { $0.id == preview.currentID } ?? preview.scenes.first)?.clip.sessionID,
+           let session = sessions.first(where: { $0.id == id }) {
+            ClipWordsRow(
+                note: Binding {
+                    session.note ?? ""
+                } set: { value in
+                    pauseOnScene(of: id)
+                    session.note = value.isEmpty ? nil : value
+                },
+                hidesSubject: Binding {
+                    session.hidesSubject
+                } set: { value in
+                    pauseOnScene(of: id)
+                    session.hidesSubject = value
+                },
+                subject: session.subject,
+                isBreak: session.isBreak
+            )
+            .id(id)
+        }
+    }
+
+    private func pauseOnScene(of sessionID: UUID) {
+        if preview.clock.isPlaying { preview.pause() }
+        let current = preview.scenes.first { $0.id == preview.currentID }
+        if current?.clip.sessionID != sessionID, let scene = preview.scenes.first(where: { $0.clip.sessionID == sessionID }) {
+            preview.showScene(scene.id)
+        }
+    }
+
+    // MARK: - 目標
+
+    private func chooseGoalSubjects() {
+        guard let goal, goalSubjects == nil else { return }
+        goalSubjects = GoalVlogPlan.initialSubjects(
+            materials: materials.map { ($0.id, $0.subject) },
+            goalMaterials: goal.materialIDs,
+            studied: studiedSubjects
+        )
+    }
+
+    private var goalCard: CGImage? { goal != nil && showsGoalCard ? endingCard : nil }
+
+    // 本番の点数を記録してあれば点数のカード、なければ勉強時間のカード（共有カードと同じもの）
+    private func renderGoalCard() {
+        guard let goal else { return }
+        let studies = sessions.filter { !$0.isBreak && isIncluded($0) && $0.date < (interval?.end ?? .distantFuture) }
+        let content = GoalCardContent(
+            goal: goal,
+            progress: GoalProgress(goal: goal, sessions: studies, papers: papers),
+            series: nil,
+            photo: studies.last { $0.thumbnailFileName != nil }.flatMap { MediaStore.thumbnail(named: $0.thumbnailFileName) }
+        )
+        let kind: GoalCardKind = goal.achievedScore != nil && goal.isAchieved ? .achieved : .progress
+        let renderer = ImageRenderer(content: GoalShareCard(kind: kind, content: content).frame(width: 360, height: 640))
+        renderer.scale = 3
+        endingCard = renderer.cgImage
     }
 
     // 押すたびに出す・出さないが切り替わる
@@ -508,25 +671,32 @@ struct WeeklyVlogView: View {
     }
 
     private var periodSessions: [StudySession] {
-        guard week.materialTier != nil, let interval = week.interval() else { return [] }
-        return sessions.filter { interval.contains($0.date) && !$0.isBreak }
+        guard tier != nil, let interval = interval else { return [] }
+        return sessions.filter { interval.contains($0.date) && !$0.isBreak && isIncluded($0) }
     }
 
     private func makeOptions() -> WeeklyVlogOptions {
         let isPro = storeKit.isProUnlocked
-        let tier = week.materialTier
+        let tier = self.tier
         var options = WeeklyVlogOptions(
             orientation: orientation,
             bgm: playableBGM,
             font: OverlayFont.resolved(rawValue: overlayFontRaw, isPro: isPro),
             showsWatermark: RecordingSettings.showsWatermark(isPro: isPro),
-            headline: week.openingTitle,
-            period: week.period(),
+            headline: goal?.title ?? week.openingTitle,
+            period: goal == nil ? week.period() : interval.map { GoalVlogPlan.period($0) } ?? "",
             length: length.seconds,
             caption: labelTotal ? caption : nil,
-            showsTimeOfDay: week == .today,
-            labels: VlogClipLabels(showsWhen: labelWhen, showsSubject: labelSubject, showsDuration: labelDuration, showsBreak: labelBreak)
+            showsTimeOfDay: tier == nil,
+            labels: VlogClipLabels(showsWhen: labelWhen, showsSubject: labelSubject, showsDuration: labelDuration, showsBreak: labelBreak, showsNote: labelNote)
         )
+        options.ending = goalCard
+        if showsNotes {
+            for session in weekSessions {
+                if let note = session.note { options.notes[session.id] = note }
+                if session.hidesSubject { options.hidesSubjectOf.insert(session.id) }
+            }
+        }
         options.showsOpeningText = labelOpening
         options.labelsByMonth = tier == .year
         options.showsDateBadge = tier == .year
@@ -546,6 +716,7 @@ struct WeeklyVlogView: View {
         makeTask?.cancel()
         resetOutput()
         preview.clear()
+        renderGoalCard()
         guard !weekSessions.isEmpty else { return }
         preparing = 0
         let names = weekSessions.compactMap(\.thumbnailFileName)
@@ -574,10 +745,13 @@ struct WeeklyVlogView: View {
         prepareTask?.cancel()
         makeTask?.cancel()
         resetOutput()
-        let tier = week.materialTier
+        let tier = self.tier
         // 今日は元の動画から。それ以外は日ごとの素材から（素材は日の記録が変わったときだけ作り直す）
         let todayClips = tier == nil ? WeeklyVlogMaker.clips(from: sessions, in: week) : []
-        let sourcesByDay = Dictionary(grouping: periodSessions.compactMap(ReelSource.init(session:))) { ReelMaterialPlan.dayKey($0.date) }
+        // 素材は1日の記録全部で1つなので、教科でしぼるときも全部の記録で探して、あとから抜き出す
+        let allStudies = sessions.filter { !$0.isBreak && (interval?.contains($0.date) ?? false) }
+        let sourcesByDay = Dictionary(grouping: allStudies.compactMap(ReelSource.init(session:))) { ReelMaterialPlan.dayKey($0.date) }
+        let wanted: Set<UUID>? = goal == nil ? nil : Set(periodSessions.map(\.id))
         // 日が少ないうちは元の動画から作るので、元の動画も日ごとに
         let originalsByDay = Dictionary(grouping: periodSessions.compactMap(WeeklyVlogClip.init(session:))) { ReelMaterialPlan.dayKey($0.date) }
         let options = makeOptions()
@@ -591,7 +765,8 @@ struct WeeklyVlogView: View {
                 var days: [ReelDay] = []
                 for (index, key) in keys.enumerated() {
                     // 作ってある素材を集める。まだない日は、作るのを待たずに元の動画から見せる
-                    let material = await ReelMaterialStore.shared.readyMaterial(tier, day: key, sources: sourcesByDay[key] ?? [])
+                    let material = await ReelMaterialStore.shared.readyMaterial(tier, day: key, sources: sourcesByDay[key] ?? [])?
+                        .filtered(keeping: wanted)
                     guard !Task.isCancelled else { return }
                     let originals = originalsByDay[key] ?? []
                     days.append(ReelDay(

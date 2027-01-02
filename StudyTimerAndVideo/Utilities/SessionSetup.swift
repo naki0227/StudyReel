@@ -73,4 +73,89 @@ enum SessionQuickSave {
         }
         return session
     }
+
+    // 区切って撮った1回に、どの教科で残すか
+    struct SegmentChoice {
+        var subject: String
+        var isBreak: Bool
+        var note = ""
+        var hidesSubject = false
+    }
+
+    // 教科を撮影中に1つしか選んでいなければ、区間を確かめなくてもそのまま保存できる
+    static func needsReview(_ segments: [RecordedSegment]) -> Bool {
+        Set(segments.filter { !$0.isBreak }.compactMap(\.subject)).count > 1
+    }
+
+    // 区間ごとに記録を作る。動画とサムネイルは区間ごとに切り分けたものを使う
+    static func saveSegments(
+        _ segments: [RecordedSegment],
+        choices: [SegmentChoice],
+        media: SessionMedia,
+        title: String,
+        memo: String,
+        tags: [Tag],
+        material: StudyMaterial?,
+        existing: [StudySession],
+        context: ModelContext,
+        isPro: Bool
+    ) -> StudySession? {
+        let trimmedMemo = memo.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let files = media.segments
+        let firstStudy = choices.indices.first { !choices[$0].isBreak }
+        // 教材は、その教材の教科の区間につける。なければ最初の勉強の区間
+        let materialIndex = material.flatMap { material in
+            choices.indices.first { !choices[$0].isBreak && choices[$0].subject == material.subject }
+        } ?? firstStudy
+        var studySeconds = 0
+        var inserted: [StudySession] = []
+
+        for (index, (segment, choice)) in zip(segments, choices).enumerated() {
+            let seconds = SegmentText.seconds(segment, isBreak: choice.isBreak)
+            var thumbnail = index < files.count ? files[index].thumbnailFileName : nil
+            var video = index < files.count ? files[index].videoFileName : nil
+            // 切り分けられなかったときは、元の1本を最初の区間（勉強の区間があればそこ）につける
+            if files.isEmpty && index == (firstStudy ?? 0) {
+                thumbnail = media.thumbnailFileName
+                video = media.videoFileName
+            }
+            // 時間も動画もない区間は残さない
+            guard seconds > 0 || video != nil else {
+                MediaStore.delete(thumbnail)
+                continue
+            }
+            let note = choice.note.trimmingCharacters(in: .whitespacesAndNewlines)
+            let session = StudySession(
+                date: SessionStart.date(of: segment),
+                duration: seconds,
+                subject: choice.isBreak ? L10n.string("休憩") : choice.subject,
+                tags: choice.isBreak ? [] : tags,
+                recordedAt: Date(),
+                title: trimmedTitle,
+                memo: trimmedMemo.isEmpty ? nil : trimmedMemo,
+                thumbnailFileName: thumbnail,
+                videoFileName: video,
+                materialID: index == materialIndex ? material?.id : nil,
+                awaySeconds: index == firstStudy ? media.awaySeconds : nil,
+                isBreak: choice.isBreak,
+                startedAt: segment.startedAt,
+                endedAt: segment.endedAt,
+                note: note.isEmpty ? nil : note,
+                hidesSubject: !choice.isBreak && choice.hidesSubject
+            )
+            context.insert(session)
+            inserted.append(session)
+            if !choice.isBreak { studySeconds += seconds }
+        }
+        // 区間ごとのサムネイルを使ったときは、全体のサムネイルは要らない
+        if !files.isEmpty {
+            MediaStore.delete(media.thumbnailFileName)
+        }
+        StudySaveEffects.didSave(inserted: inserted, existing: existing, context: context, isPro: isPro)
+        if studySeconds > 0 {
+            ExamDrill.markSaved(seconds: studySeconds)
+        }
+        return inserted.last { !$0.isBreak }
+    }
 }

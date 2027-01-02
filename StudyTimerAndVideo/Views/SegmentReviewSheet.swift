@@ -9,6 +9,9 @@ struct SegmentReviewSheet: View {
     let segments: [RecordedSegment]
     @Binding var subjects: [String]
     @Binding var isBreak: [Bool]
+    // 3.1：Vlog に出すひとことと、教科を出さない印
+    @Binding var notes: [String]
+    @Binding var hidesSubject: [Bool]
     // 教科を選ばなかった区間に使う教科
     let defaultSubject: String
     let onConfirm: () -> Void
@@ -17,18 +20,9 @@ struct SegmentReviewSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(L10n.string("この区間はこれで合っていますか？違うところは、教科を選び直してください。"))
-                        .font(ReelTheme.sans(14))
-                        .foregroundColor(ReelTheme.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-
                     ForEach(Array(segments.enumerated()), id: \.element.id) { index, segment in
                         row(index: index, segment: segment)
                     }
-
-                    Text(L10n.string("休憩は勉強時間に数えず、今日の Vlog にだけ入ります。"))
-                        .font(ReelTheme.sans(12))
-                        .foregroundColor(ReelTheme.secondary)
                 }
                 .padding(16)
             }
@@ -71,7 +65,8 @@ struct SegmentReviewSheet: View {
 
     private func row(index: Int, segment: RecordedSegment) -> some View {
         let breakNow = kindIsBreak(index)
-        return HStack(spacing: 12) {
+        return VStack(spacing: 10) {
+            HStack(spacing: 12) {
             Image(systemName: breakNow ? "cup.and.saucer" : "book.closed")
                 .foregroundColor(ReelTheme.secondary)
                 .frame(width: 22)
@@ -121,6 +116,15 @@ struct SegmentReviewSheet: View {
                 .frame(minHeight: 36)
                 .background(Capsule().fill(ReelTheme.accentSoft))
             }
+            }
+            if index < notes.count, index < hidesSubject.count {
+                ClipWordsRow(
+                    note: $notes[index],
+                    hidesSubject: $hidesSubject[index],
+                    subject: subject(at: index),
+                    isBreak: breakNow
+                )
+            }
         }
         .padding(14)
         .background(RoundedRectangle(cornerRadius: ReelTheme.cornerRadius, style: .continuous).fill(ReelTheme.card))
@@ -130,6 +134,32 @@ struct SegmentReviewSheet: View {
         guard index < subjects.count, index < isBreak.count else { return }
         subjects[index] = subject
         isBreak[index] = value
+    }
+}
+
+// 3.1：Vlog に出す言葉。勉強はひとことと、教科を出すか。休憩は「休憩」の代わりの言葉
+struct ClipWordsRow: View {
+    @Binding var note: String
+    @Binding var hidesSubject: Bool
+    let subject: String
+    let isBreak: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            TextField(isBreak ? L10n.string("休憩") : L10n.string("ひとこと"), text: $note)
+                .font(ReelTheme.sans(16))
+                .foregroundColor(ReelTheme.ink)
+                .submitLabel(.done)
+                .padding(.horizontal, 12)
+                .frame(height: 42)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(ReelTheme.background))
+                .accessibilityIdentifier("words.note")
+            if !isBreak, !subject.isEmpty {
+                EditChip(title: subject, icon: hidesSubject ? "eye.slash" : "eye", isSelected: !hidesSubject) { hidesSubject.toggle() }
+                    .fixedSize()
+                    .accessibilityIdentifier("words.subject")
+            }
+        }
     }
 }
 

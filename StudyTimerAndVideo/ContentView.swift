@@ -224,7 +224,7 @@ struct ContentView: View {
         }) { result in
             VideoReviewView(
                 result: result,
-                subject: pendingSegments.count > 1 || pendingIsBreak ? nil : $reviewSubject,
+                subject: SessionQuickSave.needsReview(pendingSegments) || pendingIsBreak ? nil : $reviewSubject,
                 subjects: reviewSubjects
             ) { outcome, media, wantsDetails in
                 reviewWantsDetails = wantsDetails
@@ -585,7 +585,7 @@ struct ContentView: View {
         breakEndsAt != nil
     }
 
-    // 集中と休憩のくり返しを選ぶ。休憩の間はタイマーも撮影も止まる
+    // 集中と休憩のくり返しを選ぶ。休憩の間はタイマーが止まる
     private var pomodoroButton: some View {
         Menu {
             Picker(L10n.string("休憩"), selection: $pomodoroRaw) {
@@ -613,12 +613,9 @@ struct ContentView: View {
     // 休憩中。スマホから離れるよう勧める（休憩中にスマホを触ると、そのあとの勉強がはかどらない。docs/research/science.md）
     private func breakCard(endsAt: Date) -> some View {
         ZStack {
-            Color.black.opacity(0.45)
+            Color.black.opacity(isOnBreakSegment ? 0.2 : 0.45)
                 .ignoresSafeArea()
             VStack(spacing: 12) {
-                Text(L10n.format("%d回目の集中、おつかれさまでした", focusRound))
-                    .font(ReelTheme.sans(13))
-                    .foregroundColor(ReelTheme.secondary)
                 Text(L10n.string("休憩"))
                     .font(ReelTheme.serif(22))
                     .foregroundColor(ReelTheme.ink)
@@ -627,10 +624,13 @@ struct ContentView: View {
                     .foregroundColor(ReelTheme.ink)
                     .monospacedDigit()
                     .multilineTextAlignment(.center)
-                Text(L10n.string("スマホから少し離れて、遠くを見たり水を飲んだりしましょう。休憩の間は撮影もタイマーも止まっています。"))
-                    .font(ReelTheme.sans(13))
-                    .foregroundColor(ReelTheme.secondary)
-                    .multilineTextAlignment(.center)
+                // 3.1：休憩も撮っている。勉強中と同じように「動画」も押せて、カメラだけオフにもできる
+                if isOnBreakSegment {
+                    HStack(spacing: 8) {
+                        breakCameraButton
+                        if recordingMode == .timelapse { momentButton }
+                    }
+                }
                 Button {
                     endBreak()
                 } label: {
@@ -971,19 +971,11 @@ struct ContentView: View {
         updateLiveActivity()
     }
 
-    private func pauseClock() {
-        stopMoment()
-        if mode == .timer {
-            timerModel.pause()
-        } else {
-            stopwatchModel.pause()
-        }
-        if isRecordingVideo {
-            recorder.pause()
-        }
+    private func pauseTimer() {
+        if mode == .timer { timerModel.pause() } else { stopwatchModel.pause() }
     }
 
-    private func resumeClock() {
+    private func resumeTimer() {
         if mode == .timer {
             timerModel.resume {
                 stopAndSave()
@@ -991,6 +983,18 @@ struct ContentView: View {
         } else {
             stopwatchModel.resume()
         }
+    }
+
+    private func pauseClock() {
+        stopMoment()
+        pauseTimer()
+        if isRecordingVideo {
+            recorder.pause()
+        }
+    }
+
+    private func resumeClock() {
+        resumeTimer()
         if isRecordingVideo && !stoppedWhileAway {
             recorder.resume()
         }
@@ -998,7 +1002,7 @@ struct ContentView: View {
 
     // MARK: - 区間（教科の切り替え・休憩ボタン）
 
-    // いまの区間が休憩か。休憩の間はタイマーを止めるが、撮影は続ける（ポモドーロの休憩はカメラも止める）
+    // いまの区間が休憩か。休憩の間はタイマーを止めるが、撮影は続ける（ポモドーロの休憩も同じ）
     private var isOnBreakSegment: Bool {
         segmentMarks.last?.isBreak == true
     }
@@ -1139,17 +1143,20 @@ struct ContentView: View {
         }
     }
 
-    private func switchSegment(subject: String?, isBreak: Bool) {
-        guard isRecording, !isOnBreak else { return }
-        let wasBreak = isOnBreakSegment
-        let mark = SegmentMark(
+    private func markSegment(subject: String?, isBreak: Bool) {
+        segmentMarks = RecordingSegments.appending(SegmentMark(
             subject: subject,
             isBreak: isBreak,
             startedAt: Date(),
             elapsedAtStart: currentElapsed,
             videoTime: isRecordingVideo && !DemoMode.isActive ? recorder.currentVideoTime() : nil
-        )
-        segmentMarks = RecordingSegments.appending(mark, to: segmentMarks)
+        ), to: segmentMarks)
+    }
+
+    private func switchSegment(subject: String?, isBreak: Bool) {
+        guard isRecording, !isOnBreak else { return }
+        let wasBreak = isOnBreakSegment
+        markSegment(subject: subject, isBreak: isBreak)
         let nowBreak = isOnBreakSegment
         guard nowBreak != wasBreak else { return }
         if nowBreak {
@@ -1193,14 +1200,37 @@ struct ContentView: View {
         }
     }
 
+    // 電池が少ないときと熱いときは、休憩の間だけカメラを止めて休ませる
+    private var recordsPomodoroBreak: Bool {
+        guard isRecordingVideo else { return false }
+        let device = UIDevice.current
+        device.isBatteryMonitoringEnabled = true
+        return PomodoroPlan.recordsBreak(
+            batteryLevel: device.batteryLevel,
+            isCharging: device.batteryState == .charging || device.batteryState == .full,
+            thermalState: ProcessInfo.processInfo.thermalState
+        )
+    }
+
     private func startBreak() {
         focusRound += 1
         let seconds = pomodoro.breakSeconds(after: focusRound)
-        // 離れていた間に休憩になったときは、再開のカードは出さない（休憩のあとに撮影を戻す）
+        // 離れていた間に休憩になったときは、再開のカードは出さない
         showResumeCard = false
-        stoppedWhileAway = false
-        pauseClock()
-        if !DemoMode.isActive && isRecordingVideo { recorder.stopSession() }
+        if recordsPomodoroBreak {
+            // 3.1：勉強中と同じように撮り続けて、休憩の区間として残す
+            stopMoment()
+            pauseTimer()
+            if stoppedWhileAway { recorder.resume(elapsedNow: currentElapsed) }
+            stoppedWhileAway = false
+            markSegment(subject: nil, isBreak: true)
+            recorder.setRecordsBreak(recordsBreak)
+            recorder.setBreakSegment(true)
+        } else {
+            stoppedWhileAway = false
+            pauseClock()
+            if !DemoMode.isActive && isRecordingVideo { recorder.stopSession() }
+        }
         setDimmed(false)
         breakEndsAt = Date().addingTimeInterval(TimeInterval(seconds))
         UINotificationFeedbackGenerator().notificationOccurred(.success)
@@ -1218,8 +1248,16 @@ struct ContentView: View {
         guard isOnBreak else { return }
         breakEndsAt = nil
         focusStartElapsed = currentElapsed
-        if isRecordingVideo { recorder.wakeSession() }
-        resumeClock()
+        if isOnBreakSegment {
+            stopMoment()
+            // 休憩の前の教科に戻る
+            markSegment(subject: segmentMarks.last { !$0.isBreak }?.subject, isBreak: false)
+            recorder.setBreakSegment(false)
+            resumeTimer()
+        } else {
+            if isRecordingVideo { recorder.wakeSession() }
+            resumeClock()
+        }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         if mode == .timer { syncWidgetTimerStateIfNeeded(remainingSeconds: timerModel.remaining) }
         scheduleFocusEnd()
@@ -1249,7 +1287,7 @@ struct ContentView: View {
         let boundaries = RecordingSegments.videoBoundaries(from: segmentMarks)
         reviewSubject = SessionQuickSave.subject(
             material: selectedMaterial,
-            segment: pendingSegments.count == 1 ? pendingSegments.first : nil,
+            segment: pendingSegments.first { $0.subject != nil } ?? pendingSegments.first,
             sessions: sessions,
             subjects: subjectManager.subjects
         )
@@ -1342,13 +1380,29 @@ struct ContentView: View {
         return [extra] + subjects
     }
 
-    // 区切って撮ったときは区間の確認が要るので、これまでどおり保存画面に進む
+    // 撮影中に教科を2つ以上選んだときは区間の確認が要るので、これまでどおり保存画面に進む
     private var canQuickSave: Bool {
-        pendingSegments.count <= 1 && (pendingIsBreak || !reviewSubject.isEmpty)
+        !SessionQuickSave.needsReview(pendingSegments) && (pendingIsBreak || !reviewSubject.isEmpty)
     }
 
     private func quickSave() {
         if !pendingIsBreak { subjectManager.add(reviewSubject) }
+        if pendingSegments.count > 1 {
+            savedSession = SessionQuickSave.saveSegments(
+                pendingSegments,
+                choices: pendingSegments.map { .init(subject: reviewSubject, isBreak: $0.isBreak) },
+                media: pendingMedia,
+                title: ExamDrill.pending?.paperName ?? "",
+                memo: "",
+                tags: [],
+                material: selectedMaterial,
+                existing: sessions,
+                context: modelContext,
+                isPro: storeKit.isProUnlocked
+            )
+            finishSession()
+            return
+        }
         savedSession = SessionQuickSave.save(
             duration: pendingDuration,
             subject: reviewSubject,
@@ -1420,7 +1474,8 @@ struct ContentView: View {
         case .active:
             music.hold(isPaused || !isRecording)
             if stoppedWhileAway && isRecording && !recorder.isInterrupted {
-                showResumeCard = true
+                // ポモドーロの休憩中なら、聞かずに撮影を続ける
+                if isOnBreak { resumeAfterAway() } else { showResumeCard = true }
             }
         default:
             break
@@ -1429,7 +1484,7 @@ struct ContentView: View {
 
     private func stopRecordingWhileAway() {
         stopMoment()
-        guard isRecording, isRecordingVideo, !isPaused, !isOnBreak, !stoppedWhileAway else { return }
+        guard isRecording, isRecordingVideo, !isPaused, !isOnBreak || isOnBreakSegment, !stoppedWhileAway else { return }
         recorder.pause()
         stoppedWhileAway = true
     }
@@ -1437,7 +1492,7 @@ struct ContentView: View {
     private func resumeAfterAway() {
         showResumeCard = false
         stoppedWhileAway = false
-        guard isRecording, isRecordingVideo, !isPaused, !isOnBreak else { return }
+        guard isRecording, isRecordingVideo, !isPaused, !isOnBreak || isOnBreakSegment else { return }
         recorder.resume(elapsedNow: currentElapsed)
     }
 
