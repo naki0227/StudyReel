@@ -352,6 +352,10 @@ enum VideoOverlayRenderer {
 extension UIFont {
     func withSerifDesign() -> UIFont {
         guard let descriptor = fontDescriptor.withDesign(.serif) else { return self }
-        return UIFont(descriptor: descriptor, size: pointSize)
+        // 端末が英語などのとき、日本語の字だけゴシックになるのを防ぐ（日本語・中国語・韓国語の端末は、その言葉の明朝になる）
+        let language = Locale.preferredLanguages.first?.prefix(2) ?? ""
+        guard !["ja", "zh", "ko"].contains(language) else { return UIFont(descriptor: descriptor, size: pointSize) }
+        let mincho = UIFontDescriptor(fontAttributes: [.name: "HiraMinProN-W6"])
+        return UIFont(descriptor: descriptor.addingAttributes([.cascadeList: [mincho]]), size: pointSize)
     }
 }

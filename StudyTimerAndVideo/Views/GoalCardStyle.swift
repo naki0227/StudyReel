@@ -17,8 +17,9 @@ struct GoalTheme {
 
     // テープの3色（主役の色・ピンク・黄色）
     static var tapeBlue: Color { ThemeColor.active.accent.opacity(0.6) }
-    static let tapePink = Color(red: 0.949, green: 0.796, blue: 0.816).opacity(0.85)
-    static let tapeYellow = Color(red: 0.965, green: 0.886, blue: 0.659).opacity(0.85)
+    // 3.1：色は水色（選んだテーマの色）だけにそろえて、濃さで変える
+    static var tapePink: Color { ThemeColor.active.accent.opacity(0.45) }
+    static var tapeYellow: Color { ThemeColor.active.accent.opacity(0.75) }
 }
 
 // 方眼の線
@@ -132,15 +133,15 @@ struct Polaroid: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             ZStack(alignment: .bottomTrailing) {
-                Group {
-                    if let image {
-                        Image(uiImage: image).resizable().scaledToFill()
-                    } else {
-                        LinearGradient(colors: [ReelTheme.accentSoft, ReelTheme.background], startPoint: .topLeading, endPoint: .bottomTrailing)
+                // 縦の写真でも枠は 4:3 のまま（写真の形に引っ張られると、カードの下が切れる）
+                LinearGradient(colors: [ReelTheme.accentSoft, ReelTheme.background], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    .aspectRatio(4 / 3, contentMode: .fit)
+                    .overlay {
+                        if let image {
+                            Image(uiImage: image).resizable().scaledToFill().allowsHitTesting(false)
+                        }
                     }
-                }
-                .aspectRatio(4 / 3, contentMode: .fit)
-                .clipped()
+                    .clipped()
                 if !badge.isEmpty {
                     Text(badge)
                         .font(ReelTheme.sans(10, weight: .medium))
