@@ -145,4 +145,127 @@ final class SaveFlowTests: XCTestCase {
         pause(2)
         XCTAssert(app.buttons["休憩"].firstMatch.waitForExistence(timeout: 5), "勉強に戻りません")
     }
+
+    private func point(_ element: XCUIElement, _ x: Double) -> XCUICoordinate {
+        element.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5))
+    }
+
+    // 撮った動画を、1本の帯で分ける・消す・縮める
+    @MainActor
+    func testEditReview() throws {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-StudyReelDemo", "-StudyReelDemoGoal", "-StudyReelDemoFlow", "-StudyReelDemoOrientation", "portrait",
+            "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"
+        ]
+        app.launch()
+        pause(4)
+        tap(app.buttons["新しい記録"])
+        tap(app.buttons["開始"])
+        pause(2)
+        tap(app.buttons["終了して保存"])
+        let strip = app.descendants(matching: .any)["review.strip"].firstMatch
+        XCTAssert(strip.waitForExistence(timeout: 15), "編集の帯がありません")
+        let length = app.staticTexts["review.length"]
+        pause(4)
+        shot("edit-01-review")
+        XCTAssertEqual(length.label, "0:08")
+
+        // なぞって場所を決めて、2か所で分ける
+        point(strip, 0.12).press(forDuration: 0.1, thenDragTo: point(strip, 0.35), withVelocity: .slow, thenHoldForDuration: 0.3)
+        tap(app.buttons["review.split"])
+        pause(0.6)
+        point(strip, 0.35).press(forDuration: 0.1, thenDragTo: point(strip, 0.65), withVelocity: .slow, thenHoldForDuration: 0.3)
+        tap(app.buttons["review.split"])
+        pause(0.8)
+        shot("edit-02-split")
+        // 真ん中を消す
+        point(strip, 0.5).tap()
+        tap(app.buttons["review.remove"])
+        pause(0.8)
+        shot("edit-03-removed")
+        XCTAssertNotEqual(length.label, "0:08", "消しても長さが変わりません")
+        tap(app.buttons["review.play"])
+        pause(5)
+        // 元に戻してから、モザイクを真ん中だけ外す
+        tap(app.buttons["review.undo"])
+        pause(0.6)
+        XCTAssertEqual(length.label, "0:08")
+        tap(app.buttons["review.tool.mosaic"])
+        pause(1)
+        point(strip, 0.5).tap()
+        tap(app.switches["review.pieceMosaic"].switches.firstMatch)
+        pause(1)
+        shot("edit-04-mosaic")
+        tap(app.buttons["review.tool.filter"])
+        pause(1)
+        tap(app.buttons["Film"].firstMatch)
+        pause(1)
+        shot("edit-05-filter")
+        tap(app.buttons["review.tool.music"])
+        pause(1)
+        shot("edit-06-music")
+        tap(app.buttons["review.tool.music"])
+        // 端を引いて縮める
+        point(strip, 0.99).press(forDuration: 0.1, thenDragTo: point(strip, 0.8), withVelocity: .slow, thenHoldForDuration: 0.3)
+        pause(1)
+        shot("edit-07-trim")
+        XCTAssertNotEqual(length.label, "0:08", "端を引いても長さが変わりません")
+        pause(15)
+    }
+
+    // Vlog は開くとすぐ再生されて、場面の削除・並べ替え・文字がその場で映る
+    @MainActor
+    func testEditVlog() throws {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-StudyReelDemo", "-StudyReelDemoGoal", "-StudyReelDemoFlow", "-StudyReelDemoOrientation", "portrait",
+            "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"
+        ]
+        app.launch()
+        pause(4)
+        tap(app.buttons["film.stack"])
+        let first = app.descendants(matching: .any)["vlog.scene.0"].firstMatch
+        XCTAssert(first.waitForExistence(timeout: 240), "場面が並びません")
+        let preview = app.descendants(matching: .any)["vlog.preview"].firstMatch
+        let length = app.staticTexts["vlog.length"]
+        // オープニングの用意ができると、ひとりでに再生が始まる
+        let deadline = Date().addingTimeInterval(120)
+        while preview.label != "一時停止" && Date() < deadline { pause(0.3) }
+        XCTAssertEqual(preview.label, "一時停止", "再生が始まりません")
+        shot("vlog-01-opening")
+        pause(8)
+        shot("vlog-02-playing")
+
+        // 2つ目の場面を消す
+        let before = length.label
+        app.descendants(matching: .any)["vlog.scene.1"].firstMatch.tap()
+        pause(1)
+        shot("vlog-03-selected")
+        tap(app.buttons["vlog.scene.remove"])
+        pause(1)
+        shot("vlog-04-removed")
+        XCTAssertNotEqual(length.label, before, "消しても長さが変わりません")
+
+        // 1つ目を後ろへ
+        first.press(forDuration: 1.0, thenDragTo: app.descendants(matching: .any)["vlog.scene.2"].firstMatch, withVelocity: .slow, thenHoldForDuration: 0.5)
+        pause(1.5)
+        shot("vlog-05-moved")
+
+        tap(app.buttons["vlog.tool.text"])
+        pause(1)
+        tap(app.buttons["教科"])
+        pause(1)
+        shot("vlog-06-text")
+        tap(app.buttons["教科"])
+        tap(app.buttons["vlog.tool.music"])
+        pause(1)
+        shot("vlog-07-music")
+        tap(app.buttons["vlog.tool.music"])
+        preview.tap()
+        pause(6)
+        shot("vlog-08-play")
+        XCTAssert(app.buttons["vlog.share"].isEnabled)
+        pause(15)
+    }
 }

@@ -136,8 +136,8 @@ final class CommercialTests: XCTestCase {
         // 1週間のVlog
         tap(app.buttons["1週間のVlog"])
         pause(2.5)
-        tap(app.buttons["Vlogを作る"])
-        _ = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "共有する")).firstMatch.waitForExistence(timeout: 90)
+        // 開くとそのまま再生される
+        tap(app.buttons["vlog.tool.text"], timeout: 60)
         pause(6)
     }
 }

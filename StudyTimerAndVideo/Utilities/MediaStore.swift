@@ -83,9 +83,9 @@ enum MediaStore {
     }
 
     // 素の録画から真ん中あたりの1コマを取り出し、顔にモザイクをかけて保存する
-    static func makeThumbnail(from result: RecordingResult, completion: @escaping (String?) -> Void) {
+    static func makeThumbnail(from result: RecordingResult, at time: Double? = nil, completion: @escaping (String?) -> Void) {
         DispatchQueue.global(qos: .userInitiated).async {
-            let name = renderThumbnail(from: result)
+            let name = renderThumbnail(from: result, at: time)
             DispatchQueue.main.async { completion(name) }
         }
     }

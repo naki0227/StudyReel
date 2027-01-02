@@ -1,5 +1,6 @@
 import AVFoundation
 import CoreImage
+import ImageIO
 import UIKit
 
 // Vlogで使う期間（週か月）
@@ -191,6 +192,10 @@ struct WeeklyVlogOptions {
     // 3.0：日を選んで入れるので、合計はクリップからではなく、その期間の記録から数えたものを使う
     var totalStudySeconds: Int? = nil
     var monthStudySeconds: [String: Int]? = nil
+    // 3.1：プレビューは小さく描く。nil なら書き出す大きさ
+    var previewSize: CGSize? = nil
+
+    var canvasSize: CGSize { previewSize ?? orientation.canvasSize }
 }
 
 // Vlog の各クリップの左上に出すもの。選んだものは次回も使う
@@ -341,6 +346,16 @@ enum WeeklyVlogMaker {
         }
     }
 
+    static func allocatedSeconds(clips: [WeeklyVlogClip], length: Double?) async -> [Double] {
+        guard !clips.isEmpty else { return [] }
+        var durations: [Double] = []
+        for clip in clips {
+            let seconds = (try? await AVURLAsset(url: clip.videoURL).load(.duration))?.seconds ?? 0
+            durations.append(seconds.isFinite ? seconds : 0)
+        }
+        return allocate(clips: clips, sourceDurations: durations, length: length)
+    }
+
     // それぞれの動画に使う秒数。勉強時間に比べて長さを配り、1本あたり3秒はとる
     static func allocate(clips: [WeeklyVlogClip], sourceDurations: [Double], length: Double? = nil) -> [Double] {
         let count = Double(clips.count)
@@ -429,10 +444,7 @@ enum WeeklyVlogMaker {
 
         do {
             // はじめの2秒：期間の場面を6つ並べて、期間と合計を出す。最後に1本目が画面いっぱいに広がって本編に入る
-            let totalStudy = options.totalStudySeconds ?? clips.filter { !$0.isBreak }.reduce(0) { $0 + $1.studySeconds }
-            let titleOverlay = !options.showsOpeningText ? nil : textImage(canvasSize: canvasSize, options: options) { rect in
-                drawOpening(period: options.period, title: options.headline, total: compactDuration(totalStudy), font: options.font, in: rect)
-            }
+            let titleOverlay = openingText(clips: clips, options: options).map { CIImage(cgImage: $0) }
             let pictures = await openingPictures(clips: clips, durations: sourceDurations)
             let titleFrames = Int(titleSeconds * Double(frameRate))
             for index in 0..<titleFrames {
@@ -443,35 +455,18 @@ enum WeeklyVlogMaker {
             }
 
             // 1年の Vlog は、月ごとの合計を左上に出す。同じ文字の絵は使い回す（365日ぶん描き直さない）
-            let monthTotals: [String: Int] = options.labelsByMonth
-                ? (options.monthStudySeconds ?? Dictionary(grouping: clips, by: { monthKey($0.date) }).mapValues { $0.reduce(0) { $0 + $1.studySeconds } })
-                : [:]
+            let totals = monthTotals(clips: clips, options: options)
             var overlayCache: [String: CIImage?] = [:]
             for (index, clip) in clips.enumerated() {
                 // 四捨五入する（1コマの素材が 0 コマにならないように）
                 let frames = Int((plan[index] * Double(frameRate)).rounded())
                 guard frames > 0 else { continue }
-                // 日付の札を出すときは日ごと、月の合計だけなら月ごとに、文字の絵を使い回す
-                let key = options.showsDateBadge
-                    ? ReelMaterialPlan.dayKey(clip.date)
-                    : (options.labelsByMonth ? monthKey(clip.date) : "\(index)")
+                let key = clipTextKey(clip, index: index, options: options)
                 let overlay: CIImage?
                 if let cached = overlayCache[key] {
                     overlay = cached
                 } else {
-                    overlay = textImage(canvasSize: canvasSize, options: options) { rect in
-                        if options.labelsByMonth {
-                            drawMonthLabel(date: clip.date, study: monthTotals[monthKey(clip.date)] ?? 0, labels: options.labels, font: options.font, in: rect)
-                        } else {
-                            drawClipLabel(clip, showsTimeOfDay: options.showsTimeOfDay, labels: options.labels, font: options.font, in: rect)
-                        }
-                        if options.showsDateBadge {
-                            drawDateBadge(date: clip.date, font: options.font, in: rect)
-                        }
-                        if let caption = options.caption {
-                            drawCaption(caption, font: options.font, in: rect)
-                        }
-                    }
+                    overlay = clipText(clip, monthTotals: totals, options: options).map { CIImage(cgImage: $0) }
                     overlayCache[key] = overlay
                 }
                 try await writeClip(
@@ -510,9 +505,7 @@ enum WeeklyVlogMaker {
         guard let track = try await asset.loadTracks(withMediaType: .video).first, sourceDuration > 0 else { return }
 
         func compose(_ source: CIImage) -> CIImage {
-            let frame = fillsOtherOrientation && isOtherOrientation(source.extent.size, canvasSize: canvasSize)
-                ? filled(source, canvasSize: canvasSize)
-                : fitted(source, canvasSize: canvasSize)
+            let frame = framed(source, canvasSize: canvasSize, fillsOtherOrientation: fillsOtherOrientation)
             return overlay.map { $0.composited(over: frame) } ?? frame
         }
 
@@ -689,7 +682,7 @@ enum WeeklyVlogMaker {
     // MARK: - 文字
 
     // 背景が透明な、動画と同じサイズの文字の画像。透かしもここで入れる
-    private static func textImage(canvasSize: CGSize, options: WeeklyVlogOptions, draw: (CGRect) -> Void) -> CIImage? {
+    private static func textImage(canvasSize: CGSize, options: WeeklyVlogOptions, draw: (CGRect) -> Void) -> CGImage? {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = false
@@ -700,7 +693,7 @@ enum WeeklyVlogMaker {
                 drawWatermark(in: rect)
             }
         }
-        return image.cgImage.map { CIImage(cgImage: $0) }
+        return image.cgImage
     }
 
     private static func shadow(base: CGFloat) -> NSShadow {
@@ -719,7 +712,7 @@ enum WeeklyVlogMaker {
     }
 
     // オープニングに並べる6枚。1枚目は本編の最初のコマ（広がったときにそのままつながる）
-    private static func openingPictures(clips: [WeeklyVlogClip], durations: [Double]) async -> [CIImage] {
+    private static func openingPictures(clips: [WeeklyVlogClip], durations: [Double], maximumSide: CGFloat = 1920) async -> [CIImage] {
         var result: [CIImage] = []
         for slot in 0..<6 {
             // 記録が6本より多ければ期間全体から均等に、少なければ同じ記録の別の時刻から
@@ -728,7 +721,7 @@ enum WeeklyVlogMaker {
             let time = slot == 0 ? 0 : durations[index] * (round / (round + 1))
             let generator = AVAssetImageGenerator(asset: AVURLAsset(url: clips[index].videoURL))
             generator.appliesPreferredTrackTransform = true
-            generator.maximumSize = CGSize(width: 1920, height: 1920)
+            generator.maximumSize = CGSize(width: maximumSide, height: maximumSide)
             if let image = try? await generator.image(at: CMTime(seconds: time, preferredTimescale: 600)).image {
                 result.append(CIImage(cgImage: image))
             }
@@ -737,7 +730,7 @@ enum WeeklyVlogMaker {
     }
 
     private static func openingFrame(_ pictures: [CIImage], overlay: CIImage?, time: Double, options: WeeklyVlogOptions) -> CIImage {
-        let canvas = options.orientation.canvasSize
+        let canvas = options.canvasSize
         let bounds = CGRect(origin: .zero, size: canvas)
         var frame = CIImage(color: CIColor(red: 0.18, green: 0.23, blue: 0.27)).cropped(to: bounds)
         guard !pictures.isEmpty else { return overlay.map { $0.composited(over: frame) } ?? frame }
@@ -763,7 +756,7 @@ enum WeeklyVlogMaker {
             let rect = CGRect(x: 0, y: canvas.height - height, width: width, height: height)
             frame = filling(pictures[0], rect: rect, zoom: 1 + (drift - 1) * (1 - open), anchorFromBottom: 0.5).composited(over: frame)
         }
-        let textAlpha = 1 - smooth((time - (titleSeconds - 0.6)) / 0.2)
+        let textAlpha = openingTextOpacity(at: time)
         if let overlay, textAlpha > 0 {
             let text = textAlpha >= 1 ? overlay : overlay.applyingFilter("CIColorMatrix", parameters: [
                 "inputAVector": CIVector(x: 0, y: 0, z: 0, w: textAlpha)
@@ -982,6 +975,118 @@ enum WeeklyVlogMaker {
         let size = watermark.size()
         let margin = base * 0.05
         watermark.draw(at: CGPoint(x: rect.width - size.width - margin, y: rect.height - size.height - margin))
+    }
+
+    // MARK: - 場面ごとの絵と文字（書き出しとプレビューで同じものを使う）
+
+    private static func framed(_ source: CIImage, canvasSize: CGSize, fillsOtherOrientation: Bool) -> CIImage {
+        fillsOtherOrientation && isOtherOrientation(source.extent.size, canvasSize: canvasSize)
+            ? filled(source, canvasSize: canvasSize)
+            : fitted(source, canvasSize: canvasSize)
+    }
+
+    static func openingTextOpacity(at time: Double) -> Double {
+        1 - smooth((time - (titleSeconds - 0.6)) / 0.2)
+    }
+
+    static func openingText(clips: [WeeklyVlogClip], options: WeeklyVlogOptions) -> CGImage? {
+        guard options.showsOpeningText else { return nil }
+        let total = options.totalStudySeconds ?? clips.filter { !$0.isBreak }.reduce(0) { $0 + $1.studySeconds }
+        return textImage(canvasSize: options.orientation.canvasSize, options: options) { rect in
+            drawOpening(period: options.period, title: options.headline, total: compactDuration(total), font: options.font, in: rect)
+        }
+    }
+
+    static func monthTotals(clips: [WeeklyVlogClip], options: WeeklyVlogOptions) -> [String: Int] {
+        guard options.labelsByMonth else { return [:] }
+        return options.monthStudySeconds
+            ?? Dictionary(grouping: clips, by: { monthKey($0.date) }).mapValues { $0.reduce(0) { $0 + $1.studySeconds } }
+    }
+
+    // 日付の札を出すときは日ごと、月の合計だけなら月ごとに、文字の絵を使い回す
+    static func clipTextKey(_ clip: WeeklyVlogClip, index: Int, options: WeeklyVlogOptions) -> String {
+        options.showsDateBadge
+            ? ReelMaterialPlan.dayKey(clip.date)
+            : (options.labelsByMonth ? monthKey(clip.date) : "\(index)")
+    }
+
+    static func clipText(_ clip: WeeklyVlogClip, monthTotals: [String: Int], options: WeeklyVlogOptions) -> CGImage? {
+        textImage(canvasSize: options.orientation.canvasSize, options: options) { rect in
+            if options.labelsByMonth {
+                drawMonthLabel(date: clip.date, study: monthTotals[monthKey(clip.date)] ?? 0, labels: options.labels, font: options.font, in: rect)
+            } else {
+                drawClipLabel(clip, showsTimeOfDay: options.showsTimeOfDay, labels: options.labels, font: options.font, in: rect)
+            }
+            if options.showsDateBadge {
+                drawDateBadge(date: clip.date, font: options.font, in: rect)
+            }
+            if let caption = options.caption {
+                drawCaption(caption, font: options.font, in: rect)
+            }
+        }
+    }
+
+    // MARK: - プレビュー
+
+    // オープニングのコマ（文字なし）を小さな JPEG で
+    static func openingPreview(clips: [WeeklyVlogClip], options: WeeklyVlogOptions, frameRate: Double) async -> [Data] {
+        guard !clips.isEmpty else { return [] }
+        var durations: [Double] = []
+        for clip in clips {
+            let seconds = (try? await AVURLAsset(url: clip.videoURL).load(.duration))?.seconds ?? 0
+            durations.append(seconds.isFinite ? seconds : 0)
+        }
+        let pictures = await openingPictures(clips: clips, durations: durations, maximumSide: 960)
+        let context = CIContext()
+        var frames: [Data] = []
+        for index in 0..<Int(titleSeconds * frameRate) {
+            if Task.isCancelled { return [] }
+            autoreleasepool {
+                let frame = openingFrame(pictures, overlay: nil, time: Double(index) / frameRate, options: options)
+                if let data = jpeg(frame, size: options.canvasSize, context: context) { frames.append(data) }
+            }
+        }
+        return frames
+    }
+
+    // 1本の場面を count コマに分けて、indexes の番号のコマを小さな JPEG で渡す
+    static func previewFrames(
+        _ clip: WeeklyVlogClip,
+        seconds: Double,
+        count: Int,
+        indexes: [Int],
+        options: WeeklyVlogOptions,
+        context: CIContext,
+        onFrame: @Sendable (Int, Data) async -> Void
+    ) async {
+        let asset = AVURLAsset(url: clip.videoURL)
+        guard let track = try? await asset.loadTracks(withMediaType: .video).first,
+              let duration = try? await asset.load(.duration).seconds, duration > 0 else { return }
+        // 30倍より速いところは、書き出しでも均等に拾う
+        let moments = duration / max(seconds, 0.01) > 30 ? [] : await realTimeMoments(asset: asset, track: track)
+        let pace = VlogPace(sourceDuration: duration, outputDuration: seconds, moments: moments)
+        let generator = AVAssetImageGenerator(asset: asset)
+        generator.maximumSize = CGSize(width: 960, height: 960)
+        let tolerance = CMTime(seconds: min(duration / Double(count) / 2, 0.1), preferredTimescale: 600)
+        generator.requestedTimeToleranceBefore = tolerance
+        generator.requestedTimeToleranceAfter = tolerance
+        for index in indexes {
+            if Task.isCancelled { return }
+            let time = pace.source(at: (Double(index) + 0.5) / Double(count) * seconds)
+            guard let image = try? await generator.image(at: CMTime(seconds: time, preferredTimescale: 600)).image else { continue }
+            let data = autoreleasepool {
+                jpeg(framed(CIImage(cgImage: image), canvasSize: options.canvasSize, fillsOtherOrientation: options.fillsOtherOrientation), size: options.canvasSize, context: context)
+            }
+            if let data { await onFrame(index, data) }
+        }
+    }
+
+    private static func jpeg(_ image: CIImage, size: CGSize, context: CIContext) -> Data? {
+        context.jpegRepresentation(
+            of: image.cropped(to: CGRect(origin: .zero, size: size)),
+            colorSpace: CGColorSpaceCreateDeviceRGB(),
+            options: [CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): 0.75]
+        )
     }
 
     // MARK: - BGM

@@ -102,4 +102,14 @@ struct VlogPace {
         }
         return last.output
     }
+
+    // 出力の秒に出すのは、元の何秒のコマか
+    func source(at time: Double) -> Double {
+        guard let last = points.last, time < last.output else { return points.last?.source ?? 0 }
+        for (a, b) in zip(points, points.dropFirst()) where time <= b.output {
+            guard b.output > a.output else { continue }
+            return a.source + (b.source - a.source) * max(0, time - a.output) / (b.output - a.output)
+        }
+        return last.source
+    }
 }

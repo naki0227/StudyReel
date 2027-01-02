@@ -102,7 +102,7 @@ final class LandscapeLayoutTests: XCTestCase {
         XCTAssert(app.buttons["review.tool.mosaic"].waitForExistence(timeout: 15))
         // 動画とコマ送りの帯が読み込まれてから確かめる（帯の画像で幅が変わることがあるため）
         pause(8)
-        for tool in ["cut", "filter", "mosaic", "music"] {
+        for tool in ["filter", "mosaic", "music"] {
             tap(app.buttons["review.tool.\(tool)"])
             pause(1.5)
             shot("landscape-review-\(tool)")

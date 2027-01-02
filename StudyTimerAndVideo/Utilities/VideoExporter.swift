@@ -15,6 +15,8 @@ struct VideoExportOptions {
     var trim: ClosedRange<Double>?
     // 全部録画を区間ごとの速さで書き出す（Pro）。nil か等速だけなら、そのままの速さ
     var speed: SpeedPlan?
+    // 3.1：途中で消した部分（素の録画の秒）
+    var removed: [ClosedRange<Double>] = []
 }
 
 // 録画した素の動画に、フィルター・モザイク（またはスタンプ）・中央の時刻・透かし・BGM を重ねて書き出す
@@ -98,7 +100,9 @@ enum VideoExporter {
         let duration = max(trim.upperBound - trim.lowerBound, 0.001)
         // 速さを変えるのは全部録画だけ（タイムラプスはもう間引いてあるので、等速には戻せない）
         let speed = result.track.isRealTime ? options.speed.flatMap { $0.isIdentity ? nil : $0 } : nil
-        let outputDuration = speed.map { max($0.outputTime(at: trim.upperBound, from: trim.lowerBound), 0.001) } ?? duration
+        let timeMap = VideoTimeMap(trim: trim, speed: speed, removed: options.removed)
+        let remapsTime = speed != nil || !options.removed.isEmpty
+        let outputDuration = max(timeMap.outputTime(sourceTime: trim.upperBound), 0.001)
         let canvasSize = result.canvasSize
         let outputURL = FileManager.default.temporaryDirectory.appendingPathComponent("studyreel-export-\(UUID().uuidString).mov")
         let bgmURL = options.bgm == .none ? nil : BGMRenderer.render(options.bgm, duration: outputDuration)
@@ -219,9 +223,10 @@ enum VideoExporter {
                         let sourceTime = CMSampleBufferGetPresentationTimeStamp(sample)
                         let seconds = sourceTime.seconds
                         var outputTime = CMTimeSubtract(sourceTime, start)
-                        if let speed {
-                            let outputSeconds = speed.outputTime(at: seconds, from: trim.lowerBound)
-                            if let lastOutputSeconds, outputSeconds - lastOutputSeconds < minimumFrameGap { return true }
+                        if remapsTime {
+                            if timeMap.isRemoved(seconds) { return true }
+                            let outputSeconds = timeMap.outputTime(sourceTime: seconds)
+                            if speed != nil, let lastOutputSeconds, outputSeconds - lastOutputSeconds < minimumFrameGap { return true }
                             lastOutputSeconds = outputSeconds
                             outputTime = CMTime(seconds: outputSeconds, preferredTimescale: 6000)
                         }

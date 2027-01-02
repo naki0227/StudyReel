@@ -12,7 +12,8 @@ struct VideoReviewView: View {
 
     @StateObject private var player: ReviewPlayer
     @State private var result: RecordingResult
-    @State private var tool: EditTool = DemoMode.reviewTool.flatMap(EditTool.init(rawValue:)) ?? .cut
+    // 開いている道具。閉じていると動画が大きく見える
+    @State private var tool: EditTool? = DemoMode.reviewTool.flatMap(EditTool.init(rawValue:))
     @State private var saveOption: VideoSaveOption = RecordingSettings.autoMosaic ? .hidden : .plain
     @State private var filter: VideoFilter = .none
     @State private var bgm: BGMTrack = .none
@@ -25,13 +26,6 @@ struct VideoReviewView: View {
     @State private var showExportFailed = false
     @State private var showPaywall = false
     @State private var storedVideoName: String?
-    // 時間を選んでモザイクを外すときの、選びはじめの位置
-    @State private var plainMarkStart: Double?
-    // 全部録画の速さ（Pro）
-    @State private var speedPlan = SpeedPlan()
-    @State private var speedMarkStart: Double?
-    @State private var newSegmentRate: Double = 10
-
     // 写真への保存結果（保存できたら true、保存しなかったら nil、失敗したら false）と、アプリ内に残したサムネイル・動画
     // 最後は「メモやタグも書く」を選んだか（3.1）
     let onFinish: (Bool?, SessionMedia, Bool) -> Void
@@ -99,24 +93,26 @@ struct VideoReviewView: View {
                                 videoArea
                                 playbackControls
                             }
-                            ScrollView {
-                                VStack(spacing: 12) {
-                                    subjectRow
-                                    toolPanel
-                                }
+                            if tool != nil {
+                                ScrollView { toolPanel }
+                                    .frame(width: min(300, geometry.size.width * 0.3))
                             }
-                            .frame(width: min(360, geometry.size.width * 0.4))
+                            VStack(spacing: 4) { toolButtons }
+                                .frame(width: 72)
                         }
                     } else {
                         videoArea
-                            .frame(maxHeight: geometry.size.height * 0.42)
                         playbackControls
-                        subjectRow
-                        ScrollView {
+                        if tool == .mosaic {
+                            ScrollView { toolPanel }
+                                .frame(height: showsFaceBox ? min(190, geometry.size.height * 0.27) : 40)
+                        } else if tool != nil {
                             toolPanel
                         }
+                        HStack(spacing: 4) { toolButtons }
                     }
                 }
+                .animation(.snappy(duration: 0.25), value: tool)
                 .padding(16)
                 .disabled(exportProgress != nil)
 
@@ -137,6 +133,10 @@ struct VideoReviewView: View {
         .onChange(of: maskShapeRaw) { refreshLook() }
         .onChange(of: stamp) { refreshLook() }
         .onChange(of: bgm) { player.setBGM(bgm) }
+        .onChange(of: player.cuts.plainRanges) { _, ranges in
+            result.track.plainRanges = ranges
+            refreshLook()
+        }
         .alert(L10n.string("動画を保存できませんでした"), isPresented: $showExportFailed) {
             Button(L10n.string("もう一度保存する")) {
                 startExport()
@@ -164,60 +164,66 @@ struct VideoReviewView: View {
     // MARK: - Header and video
 
     private var header: some View {
-        HStack {
-            Button(L10n.string("保存しない")) {
+        HStack(spacing: 10) {
+            EditIconButton(icon: "xmark", label: L10n.string("保存しない")) {
                 showDiscardConfirm = true
             }
-            .foregroundColor(ReelTheme.secondary)
-            Spacer()
-            Text(L10n.string("プレビュー"))
-                .font(ReelTheme.serif(18))
-                .foregroundColor(ReelTheme.ink)
-            Spacer()
-            Button(L10n.string("保存")) {
-                wantsDetails = false
-                startExport()
-            }
-            .font(ReelTheme.sans(15, weight: .semibold))
-            .foregroundColor(ReelTheme.accentDeep)
-        }
-    }
-
-    @ViewBuilder
-    private var subjectRow: some View {
-        if let subject {
-            HStack(spacing: 8) {
-                Menu {
-                    ForEach(subjects, id: \.self) { item in
-                        Button(item) { subject.wrappedValue = item }
-                    }
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "book.closed")
-                        Text(subject.wrappedValue.isEmpty ? L10n.string("教科") : subject.wrappedValue)
-                            .lineLimit(1)
-                        Image(systemName: "chevron.up.chevron.down").font(.system(size: 9))
-                    }
-                    .font(ReelTheme.sans(13, weight: .medium))
-                    .foregroundColor(ReelTheme.accentDeep)
-                    .padding(.horizontal, 14)
-                    .frame(height: 36)
-                    .background(Capsule().fill(ReelTheme.accentSoft))
-                }
-                .accessibilityIdentifier("review.subject")
-                Spacer(minLength: 0)
+            Spacer(minLength: 0)
+            subjectMenu
+            Spacer(minLength: 0)
+            if subject != nil {
                 Button {
                     wantsDetails = true
                     startExport()
                 } label: {
-                    Label(L10n.string("メモも書いて保存"), systemImage: "square.and.pencil")
-                        .font(ReelTheme.sans(13))
+                    Label(L10n.string("メモ"), systemImage: "square.and.pencil")
+                        .font(ReelTheme.sans(15, weight: .medium))
                         .foregroundColor(ReelTheme.accentDeep)
                         .lineLimit(1)
-                        .frame(height: 36)
+                        .fixedSize()
+                        .frame(height: 42)
                 }
+                .accessibilityLabel(L10n.string("メモも書いて保存"))
                 .accessibilityIdentifier("review.details")
             }
+            Button {
+                wantsDetails = false
+                startExport()
+            } label: {
+                Text(L10n.string("保存"))
+                    .font(ReelTheme.sans(16, weight: .semibold))
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 20)
+                    .frame(height: 42)
+                    .background(Capsule().fill(ReelTheme.accentDeep))
+            }
+            .buttonStyle(PressScaleStyle(scale: 0.95))
+        }
+    }
+
+    @ViewBuilder
+    private var subjectMenu: some View {
+        if let subject {
+            Menu {
+                ForEach(subjects, id: \.self) { item in
+                    Button(item) { subject.wrappedValue = item }
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "book.closed")
+                    Text(subject.wrappedValue.isEmpty ? L10n.string("教科") : subject.wrappedValue)
+                        .lineLimit(1)
+                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 9))
+                }
+                .font(ReelTheme.sans(15, weight: .medium))
+                .foregroundColor(ReelTheme.accentDeep)
+                .padding(.horizontal, 14)
+                .frame(height: 42)
+                .background(Capsule().fill(ReelTheme.accentSoft))
+            }
+            .accessibilityIdentifier("review.subject")
         }
     }
 
@@ -250,47 +256,104 @@ struct VideoReviewView: View {
         }
     }
 
+    private var currentPiece: Int { player.cuts.index(at: player.currentTime) }
+
     private var playbackControls: some View {
         VStack(spacing: 8) {
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 Button {
                     player.togglePlay()
                 } label: {
                     Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                        .font(.system(size: 15))
+                        .font(.system(size: 20))
                         .foregroundColor(ReelTheme.ink)
-                        .frame(width: 32, height: 32)
+                        .frame(width: 42, height: 42)
+                        .contentShape(Rectangle())
                 }
+                .accessibilityLabel(player.isPlaying ? L10n.string("一時停止") : L10n.string("再生"))
+                .accessibilityIdentifier("review.play")
 
-                Slider(
-                    value: Binding(get: { player.currentTime }, set: { player.seek(to: $0) }),
-                    in: player.trimStart...max(player.trimEnd, player.trimStart + 0.1),
-                    onEditingChanged: { editing in
-                        if editing { player.pause() }
-                    }
-                )
-                .tint(ReelTheme.accentDeep)
-
-                Text(timeText(player.trimEnd - player.trimStart))
-                    .font(ReelTheme.sans(11))
-                    .foregroundColor(ReelTheme.secondary)
+                // 書き出したときの長さ
+                Text(verbatim: timeText(timeMap.outputTime(sourceTime: player.cuts.trim.upperBound)))
+                    .font(ReelTheme.sans(17, weight: .medium))
+                    .foregroundColor(ReelTheme.ink)
                     .monospacedDigit()
-            }
+                    .contentTransition(.numericText())
+                    .accessibilityIdentifier("review.length")
 
-            filmstripView(height: 34)
+                Spacer(minLength: 0)
+
+                if player.canUndo {
+                    EditIconButton(icon: "arrow.uturn.backward", label: L10n.string("元に戻す")) { player.undo() }
+                        .accessibilityIdentifier("review.undo")
+                }
+                if player.cuts.items.count > 1 {
+                    let isRemoved = player.cuts.items[currentPiece].isRemoved
+                    cutButton(
+                        isRemoved ? "arrow.up.bin" : "trash",
+                        title: isRemoved ? L10n.string("戻す") : L10n.string("消す"),
+                        isEnabled: isRemoved || player.cuts.canRemove(at: currentPiece)
+                    ) {
+                        let index = currentPiece
+                        player.edit { $0.toggleRemoved(at: index) }
+                    }
+                    .accessibilityIdentifier("review.remove")
+                }
+                cutButton("scissors", title: L10n.string("分ける"), isEnabled: player.cuts.canSplit(at: player.currentTime)) {
+                    let time = player.currentTime
+                    player.edit { $0.split(at: time) }
+                }
+                .accessibilityIdentifier("review.split")
+            }
+            .animation(.snappy(duration: 0.2), value: player.cuts)
+
+            EditStrip(
+                cuts: player.cuts,
+                current: player.currentTime,
+                frames: filmstrip,
+                mark: tool == .speed ? .speed : (tool == .mosaic && showsFaceBox ? .mosaic : .none),
+                onScrub: { time in
+                    player.pause()
+                    player.seek(to: time)
+                },
+                onTrim: { range, isFirst in player.trim(to: range, isFirst: isFirst) }
+            )
+            .frame(height: 72)
+            .accessibilityIdentifier("review.strip")
         }
+    }
+
+    private func cutButton(_ icon: String, title: String, isEnabled: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            action()
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: icon).font(.system(size: 15))
+                Text(title)
+            }
+            .font(ReelTheme.sans(15, weight: .medium))
+            .lineLimit(1)
+            .fixedSize()
+            .foregroundColor(ReelTheme.accentDeep)
+            .padding(.horizontal, 12)
+            .frame(height: 42)
+            .background(Capsule().fill(ReelTheme.accentSoft))
+        }
+        .buttonStyle(PressScaleStyle(scale: 0.95))
+        .disabled(!isEnabled)
+        .opacity(isEnabled ? 1 : 0.4)
     }
 
     // MARK: - Tools
 
     enum EditTool: String, CaseIterable, Identifiable {
-        case cut, speed, filter, mosaic, music
+        case mosaic, filter, music, speed
 
         var id: String { rawValue }
 
         var title: String {
             switch self {
-            case .cut: return L10n.string("カット")
             case .speed: return L10n.string("速さ")
             case .filter: return L10n.string("フィルター")
             case .mosaic: return L10n.string("モザイク")
@@ -300,7 +363,6 @@ struct VideoReviewView: View {
 
         var icon: String {
             switch self {
-            case .cut: return "scissors"
             case .speed: return "speedometer"
             case .filter: return "camera.filters"
             case .mosaic: return "face.dashed"
@@ -314,58 +376,23 @@ struct VideoReviewView: View {
         EditTool.allCases.filter { $0 != .speed || result.track.isRealTime }
     }
 
-    private var toolPanel: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                ForEach(availableTools) { item in
-                    Button {
-                        tool = item
-                    } label: {
-                        VStack(spacing: 5) {
-                            Image(systemName: item.icon)
-                                .font(.system(size: 18, weight: .light))
-                            Text(item.title)
-                                .font(ReelTheme.sans(10))
-                        }
-                        .foregroundColor(tool == item ? ReelTheme.accentDeep : ReelTheme.secondary)
-                        .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("review.tool.\(item.rawValue)")
-                }
+    private var toolButtons: some View {
+        ForEach(availableTools) { item in
+            EditToolButton(icon: item.icon, title: item.title, isSelected: tool == item) {
+                tool = tool == item ? nil : item
             }
-            .padding(.vertical, 6)
-
-            switch tool {
-            case .cut: cutPanel
-            case .speed: speedPanel
-            case .filter: filterPanel
-            case .mosaic: mosaicPanel
-            case .music: musicPanel
-            }
+            .accessibilityIdentifier("review.tool.\(item.rawValue)")
         }
     }
 
-    private var cutPanel: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(L10n.string("使う範囲を選びます"))
-                .font(ReelTheme.sans(12))
-                .foregroundColor(ReelTheme.secondary)
-            TrimBar(
-                duration: player.duration,
-                start: Binding(get: { player.trimStart }, set: { player.setTrim(start: $0, end: player.trimEnd) }),
-                end: Binding(get: { player.trimEnd }, set: { player.setTrim(start: player.trimStart, end: $0) }),
-                frames: filmstrip
-            )
-            .frame(height: 52)
-            HStack {
-                Text(timeText(player.trimStart))
-                Spacer()
-                Text(timeText(player.trimEnd))
-            }
-            .font(ReelTheme.sans(11))
-            .foregroundColor(ReelTheme.secondary)
-            .monospacedDigit()
+    @ViewBuilder
+    private var toolPanel: some View {
+        switch tool {
+        case .speed: speedPanel
+        case .filter: filterPanel
+        case .mosaic: mosaicPanel
+        case .music: musicPanel
+        case nil: EmptyView()
         }
     }
 
@@ -384,14 +411,14 @@ struct VideoReviewView: View {
                                     ReelTheme.accentSoft
                                 }
                             }
-                            .frame(width: 64, height: 44)
+                            .frame(width: 76, height: 56)
                             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 6, style: .continuous)
                                     .stroke(filter == item ? ReelTheme.accentDeep : Color.clear, lineWidth: 2)
                             )
                             Text(item.title)
-                                .font(ReelTheme.sans(11))
+                                .font(ReelTheme.sans(13))
                                 .foregroundColor(filter == item ? ReelTheme.accentDeep : ReelTheme.secondary)
                         }
                     }
@@ -409,35 +436,35 @@ struct VideoReviewView: View {
                 set: { saveOption = $0 ? .hidden : .plain }
             )) {
                 Text(L10n.string("顔にモザイク"))
-                    .font(ReelTheme.sans(14))
+                    .font(ReelTheme.sans(16))
                     .foregroundColor(ReelTheme.ink)
             }
             .tint(ReelTheme.accent)
 
             if showsFaceBox {
-                Toggle(isOn: Binding(
-                    get: { !isCurrentSegmentDisabled },
-                    set: { setCurrentSegment(enabled: $0) }
-                )) {
-                    VStack(alignment: .leading, spacing: 2) {
+                // 分けてあれば、いまの部分だけ外せる
+                if player.cuts.items.count > 1 {
+                    Toggle(isOn: Binding(
+                        get: { !player.cuts.items[currentPiece].isPlain },
+                        set: { isOn in
+                            let index = currentPiece
+                            player.edit { $0.setPlain(!isOn, at: index) }
+                        }
+                    )) {
                         Text(L10n.string("この場面にもモザイク"))
-                            .font(ReelTheme.sans(14))
+                            .font(ReelTheme.sans(16))
                             .foregroundColor(ReelTheme.ink)
-                        Text(L10n.string("再生している場面だけ、モザイクを外せます"))
-                            .font(ReelTheme.sans(11))
-                            .foregroundColor(ReelTheme.secondary)
                     }
+                    .tint(ReelTheme.accent)
+                    .accessibilityIdentifier("review.pieceMosaic")
                 }
-                .tint(ReelTheme.accent)
-
-                plainRangeEditor
 
                 Toggle(isOn: Binding(
                     get: { saveOption == .both },
                     set: { saveOption = $0 ? .both : .hidden }
                 )) {
                     Text(L10n.string("モザイクなしの動画も保存"))
-                        .font(ReelTheme.sans(14))
+                        .font(ReelTheme.sans(16))
                         .foregroundColor(ReelTheme.ink)
                 }
                 .tint(ReelTheme.accent)
@@ -484,215 +511,60 @@ struct VideoReviewView: View {
                         }
                     }
                 }
-
-                Text(L10n.string("ずれていたらドラッグで動かせます。ピンチで大きさも変えられます。"))
-                    .font(ReelTheme.sans(12))
-                    .foregroundColor(ReelTheme.secondary)
             }
         }
     }
 
-    // 時間を選んで、その間だけモザイクを外す
-    private var plainRangeEditor: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(L10n.string("時間を選んでモザイクを外す"))
-                .font(ReelTheme.sans(14))
-                .foregroundColor(ReelTheme.ink)
-            RangeStrip(
-                duration: player.duration,
-                ranges: result.track.plainRanges,
-                pendingStart: plainMarkStart,
-                current: player.currentTime
-            )
-            .frame(height: 14)
-            rangeMarkButtons(markStart: $plainMarkStart, startTitle: L10n.string("ここから外す"), endTitle: L10n.string("ここまで外す")) { range in
-                result.track.plainRanges.append(range)
-                result.track.plainRanges.sort { $0.lowerBound < $1.lowerBound }
-                refreshLook()
-            }
-            ForEach(Array(result.track.plainRanges.enumerated()), id: \.offset) { index, range in
-                rangeRow(title: "\(timeText(range.lowerBound)) 〜 \(timeText(range.upperBound))", detail: L10n.string("モザイクなし")) {
-                    result.track.plainRanges.remove(at: index)
-                    refreshLook()
-                }
-            }
-            Text(L10n.string("再生位置を動かして「ここから」「ここまで」を押します。"))
-                .font(ReelTheme.sans(11))
-                .foregroundColor(ReelTheme.secondary)
-        }
-    }
-
-    // 全部録画を、区間ごとに等速・10倍・60倍…で書き出す（Pro）
+    // 全部録画を、分けた部分ごとに等速・10倍・60倍…で書き出す（Pro）
     private var speedPanel: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if storeKit.isProUnlocked {
-                Text(L10n.string("全体の速さ"))
-                    .font(ReelTheme.sans(14))
-                    .foregroundColor(ReelTheme.ink)
-                Picker(L10n.string("全体の速さ"), selection: $speedPlan.base) {
-                    ForEach(SpeedPlan.rates, id: \.self) { rate in
-                        Text(SpeedPlan.title(for: rate)).tag(rate)
+        EditChipRow {
+            ForEach(SpeedPlan.rates, id: \.self) { rate in
+                EditChip(
+                    title: SpeedPlan.title(for: rate),
+                    isSelected: player.cuts.items[currentPiece].rate == rate,
+                    isLocked: rate != 1 && !storeKit.isProUnlocked
+                ) {
+                    if rate != 1 && !storeKit.isProUnlocked {
+                        showPaywall = true
+                    } else {
+                        let index = currentPiece
+                        player.edit { $0.setRate(rate, at: index) }
                     }
                 }
-                .pickerStyle(.segmented)
-
-                Text(L10n.string("区間ごとの速さ"))
-                    .font(ReelTheme.sans(14))
-                    .foregroundColor(ReelTheme.ink)
-                RangeStrip(
-                    duration: player.duration,
-                    ranges: speedPlan.segments.map(\.range),
-                    pendingStart: speedMarkStart,
-                    current: player.currentTime
-                )
-                .frame(height: 14)
-                Picker(L10n.string("この区間の速さ"), selection: $newSegmentRate) {
-                    ForEach(SpeedPlan.rates, id: \.self) { rate in
-                        Text(SpeedPlan.title(for: rate)).tag(rate)
-                    }
-                }
-                .pickerStyle(.segmented)
-                rangeMarkButtons(markStart: $speedMarkStart, startTitle: L10n.string("ここから"), endTitle: L10n.string("ここまで")) { range in
-                    speedPlan.segments.append(SpeedSegment(range: range, rate: newSegmentRate))
-                }
-                ForEach(speedPlan.segments) { segment in
-                    rangeRow(
-                        title: "\(timeText(segment.range.lowerBound)) 〜 \(timeText(segment.range.upperBound))",
-                        detail: SpeedPlan.title(for: segment.rate)
-                    ) {
-                        speedPlan.segments.removeAll { $0.id == segment.id }
-                    }
-                }
-
-                HStack {
-                    Text(L10n.string("書き出したときの長さ"))
-                    Spacer()
-                    Text(timeText(speedPlan.outputTime(at: player.trimEnd, from: player.trimStart)))
-                        .monospacedDigit()
-                }
-                .font(ReelTheme.sans(13, weight: .medium))
-                .foregroundColor(ReelTheme.ink)
-                Text(L10n.string("プレビューは等速のままです。保存すると、選んだ速さで書き出します。"))
-                    .font(ReelTheme.sans(11))
-                    .foregroundColor(ReelTheme.secondary)
-            } else {
-                Text(L10n.string("全部録画を、区間ごとに等速や60倍などの速さで書き出せます。"))
-                    .font(ReelTheme.sans(13))
-                    .foregroundColor(ReelTheme.ink)
-                Button(L10n.string("Pro で使う")) { showPaywall = true }
-                    .font(ReelTheme.sans(14, weight: .semibold))
-                    .foregroundColor(ReelTheme.accentDeep)
             }
         }
-    }
-
-    // 「ここから」を押すと始まりを覚え、「ここまで」で範囲を確定する
-    private func rangeMarkButtons(
-        markStart: Binding<Double?>,
-        startTitle: String,
-        endTitle: String,
-        onAdd: @escaping (ClosedRange<Double>) -> Void
-    ) -> some View {
-        HStack(spacing: 10) {
-            if let start = markStart.wrappedValue {
-                Button {
-                    let end = player.currentTime
-                    let range = min(start, end)...max(start, end)
-                    if range.upperBound - range.lowerBound >= 0.5 { onAdd(range) }
-                    markStart.wrappedValue = nil
-                } label: {
-                    Text(verbatim: "\(endTitle)（\(timeText(start)) 〜）")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                Button(L10n.string("やめる")) { markStart.wrappedValue = nil }
-                    .buttonStyle(.bordered)
-            } else {
-                Button {
-                    player.pause()
-                    markStart.wrappedValue = player.currentTime
-                } label: {
-                    Text(startTitle).frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-            }
-        }
-        .font(ReelTheme.sans(13, weight: .medium))
-        .tint(ReelTheme.accentDeep)
-    }
-
-    private func rangeRow(title: String, detail: String, onDelete: @escaping () -> Void) -> some View {
-        HStack {
-            Text(title).monospacedDigit()
-            Text(detail).foregroundColor(ReelTheme.secondary)
-            Spacer()
-            Button(action: onDelete) {
-                Image(systemName: "trash").foregroundColor(ReelTheme.secondary)
-            }
-            .buttonStyle(.plain)
-        }
-        .font(ReelTheme.sans(13))
-        .foregroundColor(ReelTheme.ink)
     }
 
     private var musicPanel: some View {
-        VStack(spacing: 0) {
+        EditChipRow {
             ForEach(BGMTrack.allCases) { track in
-                Button {
-                    if track.isPro && !storeKit.isProUnlocked {
+                let isLocked = track.isPro && !storeKit.isProUnlocked
+                EditChip(
+                    title: track.title,
+                    icon: track == .none ? "speaker.slash" : "music.note",
+                    isSelected: bgm == track,
+                    isLocked: isLocked
+                ) {
+                    if isLocked {
                         showPaywall = true
                     } else {
                         bgm = track
                     }
-                } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: track == .none ? "speaker.slash" : "play.fill")
-                            .font(.system(size: 12))
-                            .foregroundColor(ReelTheme.secondary)
-                            .frame(width: 20)
-                        Text(track.title)
-                            .font(ReelTheme.sans(14))
-                            .foregroundColor(ReelTheme.ink)
-                        Spacer()
-                        if track.isPro && !storeKit.isProUnlocked {
-                            Text("Pro")
-                                .font(ReelTheme.sans(11, weight: .semibold))
-                                .foregroundColor(ReelTheme.accentDeep)
-                        } else if bgm == track {
-                            Image(systemName: "checkmark")
-                                .foregroundColor(ReelTheme.accentDeep)
-                        }
-                    }
-                    .padding(.horizontal, 14)
-                    .frame(height: 44)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                if track != BGMTrack.allCases.last {
-                    Rectangle().fill(ReelTheme.line).frame(height: 1).padding(.leading, 46)
                 }
             }
         }
-        .background(RoundedRectangle(cornerRadius: ReelTheme.cornerRadius, style: .continuous).fill(ReelTheme.card))
-    }
-
-    private func filmstripView(height: CGFloat) -> some View {
-        HStack(spacing: 0) {
-            // 画像の大きさで列の幅が広がらないよう、枠を先に決めてから画像を重ねる
-            ForEach(Array(filmstrip.enumerated()), id: \.offset) { _, image in
-                Color.clear
-                    .frame(maxWidth: .infinity)
-                    .frame(height: height)
-                    .overlay(Image(uiImage: image).resizable().scaledToFill())
-                    .clipped()
-            }
-        }
-        .frame(height: height)
-        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-        .opacity(filmstrip.isEmpty ? 0 : 1)
     }
 
     // MARK: - Helpers
+
+    private var timeMap: VideoTimeMap {
+        let plan = player.cuts.speedPlan
+        return VideoTimeMap(
+            trim: player.cuts.trim,
+            speed: result.track.isRealTime && !plan.isIdentity ? plan : nil,
+            removed: player.cuts.removedRanges
+        )
+    }
 
     private func refreshLook() {
         player.applyLook(result: result, options: previewOptions)
@@ -708,8 +580,9 @@ struct VideoReviewView: View {
             generator.maximumSize = CGSize(width: 240, height: 240)
 
             var frames: [UIImage] = []
-            for index in 0..<8 {
-                let time = CMTime(seconds: duration * (Double(index) + 0.5) / 8, preferredTimescale: 600)
+            let count = 12
+            for index in 0..<count {
+                let time = CMTime(seconds: duration * (Double(index) + 0.5) / Double(count), preferredTimescale: 600)
                 if let image = try? generator.copyCGImage(at: time, actualTime: nil) {
                     frames.append(UIImage(cgImage: image))
                 }
@@ -783,21 +656,6 @@ struct VideoReviewView: View {
         return drag.simultaneously(with: pinch)
     }
 
-    private var isCurrentSegmentDisabled: Bool {
-        guard let segment = result.track.segment(at: player.currentTime) else { return false }
-        return result.track.disabledSegments.contains(segment)
-    }
-
-    private func setCurrentSegment(enabled: Bool) {
-        guard let segment = result.track.segment(at: player.currentTime) else { return }
-        if enabled {
-            result.track.disabledSegments.remove(segment)
-        } else {
-            result.track.disabledSegments.insert(segment)
-        }
-        refreshLook()
-    }
-
     private func commitAdjustment(offset: CGSize, scale: CGFloat) {
         guard let segment = result.track.segment(at: player.currentTime) else { return }
         var adjustment = result.track.adjustments[segment] ?? FaceAdjustment()
@@ -832,8 +690,9 @@ struct VideoReviewView: View {
         var base = previewOptions
         base.hidesFaces = true
         base.bgm = bgm
-        base.trim = player.trimStart...player.trimEnd
-        base.speed = speedPlan
+        base.trim = player.cuts.trim
+        base.speed = player.cuts.speedPlan
+        base.removed = player.cuts.removedRanges
 
         var jobs: [VideoExportOptions] = []
         if saveOption != .plain { jobs.append(base) }
@@ -901,10 +760,11 @@ struct VideoReviewView: View {
     // 2.3：撮影中に区切っていたら、アプリ内の動画を区間ごとに切り分ける（素の録画を消す前に、区間ごとのサムネイルも作る）
     private func finish(outcome: Bool?) {
         player.stopAll()
-        MediaStore.makeThumbnail(from: result) { thumbnail in
+        let timeMap = timeMap
+        // サムネイルは、使う部分の真ん中から
+        let middle = timeMap.sourceMidpoint(boundaries: [], index: 0, sourceDuration: player.cuts.duration)
+        MediaStore.makeThumbnail(from: result, at: middle) { thumbnail in
             Task { @MainActor in
-                let speed = result.track.isRealTime && !speedPlan.isIdentity ? speedPlan : nil
-                let timeMap = VideoTimeMap(trim: player.trimStart...max(player.trimEnd, player.trimStart), speed: speed)
                 let segments = await MediaStore.makeSegmentMedia(result: result, storedVideoName: storedVideoName, timeMap: timeMap)
                 try? FileManager.default.removeItem(at: result.url)
                 // 保存し終えたので、落ちたとき用の控えも片付ける
@@ -934,127 +794,16 @@ struct VideoReviewView: View {
     }
 }
 
-// MARK: - 選んだ範囲を見せる細いバー
-
-private struct RangeStrip: View {
-    let duration: Double
-    let ranges: [ClosedRange<Double>]
-    let pendingStart: Double?
-    let current: Double
-
-    var body: some View {
-        GeometryReader { geometry in
-            let width = geometry.size.width
-            let safeDuration = max(duration, 0.1)
-            let x = { (seconds: Double) in CGFloat(min(max(seconds / safeDuration, 0), 1)) * width }
-            ZStack(alignment: .leading) {
-                Capsule().fill(ReelTheme.line)
-                ForEach(Array(ranges.enumerated()), id: \.offset) { _, range in
-                    Rectangle()
-                        .fill(ReelTheme.accentDeep)
-                        .frame(width: max(x(range.upperBound) - x(range.lowerBound), 2))
-                        .offset(x: x(range.lowerBound))
-                }
-                if let pendingStart {
-                    Rectangle()
-                        .fill(ReelTheme.accent.opacity(0.6))
-                        .frame(width: max(abs(x(current) - x(pendingStart)), 2))
-                        .offset(x: min(x(current), x(pendingStart)))
-                }
-                Rectangle()
-                    .fill(ReelTheme.ink)
-                    .frame(width: 2)
-                    .offset(x: x(current) - 1)
-            }
-            .clipShape(Capsule())
-        }
-    }
-}
-
-// MARK: - カットの範囲を選ぶバー
-
-private struct TrimBar: View {
-    let duration: Double
-    @Binding var start: Double
-    @Binding var end: Double
-    let frames: [UIImage]
-
-    private let handleWidth: CGFloat = 14
-    private let minimumLength = 1.0
-
-    var body: some View {
-        GeometryReader { geometry in
-            let width = max(geometry.size.width - handleWidth * 2, 1)
-            let safeDuration = max(duration, 0.1)
-            let startX = CGFloat(start / safeDuration) * width
-            let endX = CGFloat(end / safeDuration) * width
-
-            ZStack(alignment: .leading) {
-                HStack(spacing: 0) {
-                    ForEach(Array(frames.enumerated()), id: \.offset) { _, image in
-                        Color.clear
-                            .frame(maxWidth: .infinity)
-                            .frame(height: geometry.size.height)
-                            .overlay(Image(uiImage: image).resizable().scaledToFill())
-                            .clipped()
-                    }
-                }
-                .padding(.horizontal, handleWidth)
-                .frame(width: geometry.size.width, height: geometry.size.height)
-                .background(ReelTheme.accentSoft)
-
-                // 使わない部分は白くかぶせる
-                Rectangle()
-                    .fill(Color.white.opacity(0.7))
-                    .frame(width: startX + handleWidth)
-                Rectangle()
-                    .fill(Color.white.opacity(0.7))
-                    .frame(width: width - endX + handleWidth)
-                    .offset(x: endX + handleWidth)
-
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .stroke(ReelTheme.accentDeep, lineWidth: 2)
-                    .frame(width: endX - startX + handleWidth * 2)
-                    .offset(x: startX)
-
-                handle
-                    .offset(x: startX)
-                    .gesture(DragGesture(coordinateSpace: .named("trim")).onChanged { value in
-                        let seconds = Double((value.location.x - handleWidth / 2) / width) * safeDuration
-                        start = min(max(0, seconds), end - minimumLength)
-                    })
-                handle
-                    .offset(x: endX + handleWidth)
-                    .gesture(DragGesture(coordinateSpace: .named("trim")).onChanged { value in
-                        let seconds = Double((value.location.x - handleWidth * 1.5) / width) * safeDuration
-                        end = max(min(safeDuration, seconds), start + minimumLength)
-                    })
-            }
-            .coordinateSpace(name: "trim")
-            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-        }
-    }
-
-    private var handle: some View {
-        RoundedRectangle(cornerRadius: 4, style: .continuous)
-            .fill(ReelTheme.accentDeep)
-            .frame(width: handleWidth)
-            .overlay(
-                Capsule().fill(Color.white).frame(width: 2, height: 16)
-            )
-            .contentShape(Rectangle().inset(by: -10))
-    }
-}
-
 // MARK: - 再生
 
 final class ReviewPlayer: ObservableObject {
     let player: AVPlayer
     @Published private(set) var currentTime: Double = 0
-    @Published private(set) var duration: Double = 0
     @Published private(set) var isPlaying = false
-    @Published private(set) var trimStart: Double = 0
-    @Published private(set) var trimEnd: Double = 0
+    @Published private(set) var cuts = EditPieces(duration: 0)
+    private var history: [EditPieces] = []
+    private var beforeTrim: EditPieces?
+    private var isSkipping = false
 
     private var timeObserver: Any?
     private var audioPlayer: AVAudioPlayer?
@@ -1067,17 +816,20 @@ final class ReviewPlayer: ObservableObject {
 
         let seconds = asset.duration.seconds
         if seconds.isFinite, seconds > 0 {
-            duration = seconds
-            trimEnd = seconds
+            cuts = EditPieces(duration: seconds)
         }
 
         timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 30), queue: .main) { [weak self] time in
             guard let self else { return }
+            guard !self.isSkipping else { return }
             self.currentTime = time.seconds
-            // カットした範囲の終わりまで来たら止める
-            if self.isPlaying, time.seconds >= self.trimEnd - 0.02 {
+            guard self.isPlaying else { return }
+            // 使う範囲の終わりまで来たら止める。消した部分は飛ばす
+            if time.seconds >= (self.cuts.keptRanges.last?.upperBound ?? 0) - 0.02 {
                 self.pause()
-                self.seek(to: self.trimStart)
+                self.seek(to: self.startTime)
+            } else if let removed = self.cuts.removedRanges.first(where: { $0.lowerBound <= time.seconds && time.seconds < $0.upperBound - 0.01 }) {
+                self.skip(to: removed.upperBound)
             }
         }
     }
@@ -1110,17 +862,44 @@ final class ReviewPlayer: ObservableObject {
         if isPlaying { audio.play() }
     }
 
-    func setTrim(start: Double, end: Double) {
-        trimStart = start
-        trimEnd = end
-        if currentTime < start || currentTime > end {
-            seek(to: start)
-        }
+    private var startTime: Double { cuts.keptRanges.first?.lowerBound ?? cuts.trim.lowerBound }
+    var canUndo: Bool { !history.isEmpty }
+
+    func edit(_ change: (inout EditPieces) -> Void) {
+        var next = cuts
+        change(&next)
+        guard next != cuts else { return }
+        history.append(cuts)
+        cuts = next
+    }
+
+    func undo() {
+        guard let last = history.popLast() else { return }
+        cuts = last
+        keepInsideTrim()
+    }
+
+    // つまみを引いている間は1回の編集として数え、動かしている端のコマを見せる
+    func trim(to range: ClosedRange<Double>, isFirst: Bool) {
+        pause()
+        if isFirst { beforeTrim = cuts }
+        let old = cuts.trim
+        var next = cuts
+        next.setTrim(range)
+        guard next.trim != old else { return }
+        if let beforeTrim { history.append(beforeTrim) }
+        beforeTrim = nil
+        cuts = next
+        seek(to: cuts.trim.lowerBound != old.lowerBound ? cuts.trim.lowerBound : cuts.trim.upperBound)
+    }
+
+    private func keepInsideTrim() {
+        if !cuts.trim.contains(currentTime) { seek(to: startTime) }
     }
 
     func play() {
-        if currentTime < trimStart || currentTime >= trimEnd - 0.05 {
-            seek(to: trimStart)
+        if currentTime < cuts.trim.lowerBound || currentTime >= (cuts.keptRanges.last?.upperBound ?? 0) - 0.05 {
+            seek(to: startTime)
         }
         player.play()
         syncAudio()
@@ -1143,6 +922,15 @@ final class ReviewPlayer: ObservableObject {
         isPlaying ? pause() : play()
     }
 
+    // 再生を続けたまま先へ飛ぶ（音楽は止めない）
+    private func skip(to seconds: Double) {
+        isSkipping = true
+        currentTime = seconds
+        player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+            DispatchQueue.main.async { self?.isSkipping = false }
+        }
+    }
+
     func seek(to seconds: Double) {
         currentTime = seconds
         player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
@@ -1152,7 +940,7 @@ final class ReviewPlayer: ObservableObject {
     // BGM は、カットした範囲の頭から鳴り始めるように位置を合わせる
     private func syncAudio() {
         guard let audio = audioPlayer, audio.duration > 0 else { return }
-        let offset = max(0, currentTime - trimStart)
+        let offset = VideoTimeMap(trim: cuts.trim, speed: nil, removed: cuts.removedRanges).outputTime(sourceTime: currentTime)
         audio.currentTime = offset.truncatingRemainder(dividingBy: audio.duration)
     }
 }

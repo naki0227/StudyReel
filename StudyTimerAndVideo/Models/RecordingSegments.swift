@@ -86,13 +86,30 @@ struct VideoTimeMap {
     var trim: ClosedRange<Double>
     // 全部録画で速さを変えたときだけ
     var speed: SpeedPlan?
+    // 3.1：途中で消した部分（順番どおりで、重ならない）
+    var removed: [ClosedRange<Double>] = []
+
+    var keptRanges: [ClosedRange<Double>] {
+        var result: [ClosedRange<Double>] = []
+        var start = trim.lowerBound
+        for range in removed where range.upperBound > start && range.lowerBound < trim.upperBound {
+            if range.lowerBound > start { result.append(start...range.lowerBound) }
+            start = range.upperBound
+        }
+        if start < trim.upperBound || (result.isEmpty && removed.isEmpty) { result.append(start...trim.upperBound) }
+        return result
+    }
+
+    func isRemoved(_ time: Double) -> Bool {
+        removed.contains { $0.lowerBound <= time && time < $0.upperBound }
+    }
 
     func outputTime(sourceTime: Double) -> Double {
-        let time = min(max(sourceTime, trim.lowerBound), trim.upperBound)
-        if let speed {
-            return speed.outputTime(at: time, from: trim.lowerBound)
+        keptRanges.reduce(0) { total, range in
+            let end = min(sourceTime, range.upperBound)
+            guard end > range.lowerBound else { return total }
+            return total + (speed?.outputTime(at: end, from: range.lowerBound) ?? end - range.lowerBound)
         }
-        return time - trim.lowerBound
     }
 
     // 区間の境目（素の録画の秒）から、書き出した動画を切る範囲を作る。長さのない区間は nil
@@ -111,10 +128,14 @@ struct VideoTimeMap {
         let starts = [0] + boundaries
         let ends = boundaries + [sourceDuration]
         guard index < starts.count else { return nil }
-        let start = max(starts[index], trim.lowerBound)
-        let end = min(ends[index], trim.upperBound)
-        guard end - start > 0.1 else { return nil }
-        return (start + end) / 2
+        // 消した部分は避けて、残ったところのいちばん長い部分から
+        let parts = keptRanges.compactMap { range -> ClosedRange<Double>? in
+            let start = max(starts[index], range.lowerBound)
+            let end = min(ends[index], range.upperBound)
+            return end - start > 0.1 ? start...end : nil
+        }
+        guard let part = parts.max(by: { $0.upperBound - $0.lowerBound < $1.upperBound - $1.lowerBound }) else { return nil }
+        return (part.lowerBound + part.upperBound) / 2
     }
 }
 
