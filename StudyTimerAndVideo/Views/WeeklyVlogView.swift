@@ -206,38 +206,7 @@ struct WeeklyVlogView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    if goal != nil {
-                        Picker(L10n.string("期間"), selection: $goalRange) {
-                            ForEach(GoalVlogRange.allCases) { item in
-                                Text(item.title).tag(item)
-                            }
-                        }
-                        .pickerStyle(.segmented)
-                    } else {
-                        Picker(L10n.string("週"), selection: $week) {
-                            ForEach(WeeklyVlogWeek.allCases) { item in
-                                Text(item.title).tag(item)
-                            }
-                        }
-                        .pickerStyle(.segmented)
-                    }
-
-                    if weekSessions.isEmpty {
-                        emptyState
-                    } else {
-                        editor
-                    }
-
-                    // 3.1：ホームから移した。今年の何日分がたまっているか
-                    if goal == nil, week != .thisYear {
-                        HomeYearReelRow(sessions: sessions) { week = .thisYear }
-                    }
-                }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 12)
-            }
+            observed
             .background(ReelTheme.background.ignoresSafeArea())
             .navigationTitle(goal?.title ?? "Vlog")
             .navigationBarTitleDisplayMode(.inline)
@@ -284,30 +253,6 @@ struct WeeklyVlogView: View {
                 preview.setBGM(playableBGM)
                 open()
             }
-            .onChange(of: week) {
-                userPickedOrientation = false
-                open()
-            }
-            .onChange(of: goalRange) {
-                userPickedOrientation = false
-                open()
-            }
-            .onChange(of: goalSubjects) { before, _ in if before != nil { open() } }
-            .onChange(of: words) {
-                resetOutput()
-                preview.update(options: makeOptions())
-            }
-            .onChange(of: orientation) { prepare(keepsEdits: true) }
-            .onChange(of: length) { prepare(keepsEdits: true) }
-            .onChange(of: bgm) {
-                resetOutput()
-                preview.setBGM(playableBGM)
-            }
-            .onChange(of: textSettings) {
-                resetOutput()
-                preview.update(options: makeOptions())
-            }
-            .onChange(of: preview.scenes) { resetOutput() }
             .onDisappear {
                 CloudBackup.markChanged()
                 prepareTask?.cancel()
@@ -319,7 +264,83 @@ struct WeeklyVlogView: View {
         .tint(ReelTheme.accentDeep)
     }
 
+    // 期間を変えたら、場面を組み直す（型の推論が重くなるので、body から分けておく）
+    private var page: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                periodPicker
+
+                if weekSessions.isEmpty {
+                    emptyState
+                } else {
+                    editor
+                }
+
+                // 3.1：ホームから移した。今年の何日分がたまっているか
+                if goal == nil, week != .thisYear {
+                    HomeYearReelRow(sessions: sessions) { week = .thisYear }
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+        }
+        .onChange(of: week) {
+            userPickedOrientation = false
+            open()
+        }
+        .onChange(of: goalRange) {
+            userPickedOrientation = false
+            open()
+        }
+        .onChange(of: goalSubjects) { before, _ in if before != nil { open() } }
+        .onChange(of: words) {
+            resetOutput()
+            preview.update(options: makeOptions())
+        }
+    }
+
+    private var observed: some View {
+        page
+            .onChange(of: orientation) { prepare(keepsEdits: true) }
+            .onChange(of: length) { prepare(keepsEdits: true) }
+            .onChange(of: bgm) {
+                resetOutput()
+                preview.setBGM(playableBGM)
+            }
+            .onChange(of: textSettings) {
+                resetOutput()
+                preview.update(options: makeOptions())
+            }
+            .onChange(of: preview.scenes) { resetOutput() }
+    }
+
+    @ViewBuilder
+    private var periodPicker: some View {
+        if goal != nil {
+            Picker(L10n.string("期間"), selection: $goalRange) {
+                ForEach(GoalVlogRange.allCases) { item in
+                    Text(item.title).tag(item)
+                }
+            }
+            .pickerStyle(.segmented)
+        } else {
+            Picker(L10n.string("週"), selection: $week) {
+                ForEach(WeeklyVlogWeek.allCases) { item in
+                    Text(item.title).tag(item)
+                }
+            }
+            .pickerStyle(.segmented)
+        }
+    }
+
     // MARK: - 編集
+
+    private var partLengths: [Double] {
+        var lengths = [WeeklyVlogMaker.titleSeconds]
+        lengths += preview.scenes.map(\.seconds)
+        if goalCard != nil { lengths.append(WeeklyVlogMaker.endingSeconds) }
+        return lengths
+    }
 
     private var editor: some View {
         VStack(spacing: 14) {
@@ -345,7 +366,7 @@ struct WeeklyVlogView: View {
             HStack(spacing: 12) {
                 VlogSeekBar(
                     clock: preview.clock,
-                    lengths: [WeeklyVlogMaker.titleSeconds] + preview.scenes.map(\.seconds) + (goalCard == nil ? [] : [WeeklyVlogMaker.endingSeconds]),
+                    lengths: partLengths,
                     onSeek: { time in
                         preview.pause()
                         preview.seek(to: time)
