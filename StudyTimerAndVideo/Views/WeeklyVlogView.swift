@@ -261,6 +261,7 @@ struct WeeklyVlogView: View {
                 }
             }
             .frame(height: 42)
+            .opacity(preview.scenes.isEmpty ? 0 : 1)
 
             sceneStrip
 
@@ -571,8 +572,8 @@ struct WeeklyVlogView: View {
                 let keys = Set(sourcesByDay.keys).union(originalsByDay.keys).sorted()
                 var days: [ReelDay] = []
                 for (index, key) in keys.enumerated() {
-                    // 素材を集める（作ってある日はすぐ。足りない日だけ作る）
-                    let material = await ReelMaterialStore.shared.material(tier, day: key, sources: sourcesByDay[key] ?? [])
+                    // 作ってある素材を集める。まだない日は、作るのを待たずに元の動画から見せる
+                    let material = await ReelMaterialStore.shared.readyMaterial(tier, day: key, sources: sourcesByDay[key] ?? [])
                     guard !Task.isCancelled else { return }
                     let originals = originalsByDay[key] ?? []
                     days.append(ReelDay(

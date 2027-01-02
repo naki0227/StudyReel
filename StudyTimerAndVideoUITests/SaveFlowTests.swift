@@ -226,7 +226,12 @@ final class SaveFlowTests: XCTestCase {
         pause(4)
         tap(app.buttons["film.stack"])
         let first = app.descendants(matching: .any)["vlog.scene.0"].firstMatch
-        XCTAssert(first.waitForExistence(timeout: 240), "場面が並びません")
+        // 週のはじめは今週の記録が少ないので、先週で試す
+        if first.waitForExistence(timeout: 60), !app.descendants(matching: .any)["vlog.scene.2"].firstMatch.exists {
+            tap(app.buttons["先週"])
+            pause(2)
+        }
+        XCTAssert(first.waitForExistence(timeout: 60), "場面が並びません")
         let preview = app.descendants(matching: .any)["vlog.preview"].firstMatch
         let length = app.staticTexts["vlog.length"]
         // オープニングの用意ができると、ひとりでに再生が始まる

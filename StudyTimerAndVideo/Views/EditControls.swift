@@ -242,7 +242,10 @@ struct EditStrip: View {
                     .minimumScaleFactor(0.6)
             }
             if isCurrent {
-                Rectangle().strokeBorder(ReelTheme.accentDeep, lineWidth: 3)
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .strokeBorder(Color.white, lineWidth: 3)
+                    .padding(.horizontal, 2)
+                    .padding(.vertical, 3)
             }
         }
     }

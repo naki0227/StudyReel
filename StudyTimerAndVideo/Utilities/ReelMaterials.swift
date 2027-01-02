@@ -275,6 +275,18 @@ actor ReelMaterialStore {
         }
     }
 
+    // 3.1：待たせずに使える素材だけを返す。まだ作っていなくても、元の動画が残っていれば nil（元の動画から見せればよい）
+    func readyMaterial(_ tier: ReelTier, day: String, sources: [ReelSource]) async -> ReelMaterialDay? {
+        let usable = sources.filter { MediaStore.videoURL(named: $0.videoFileName) != nil }
+        if !usable.isEmpty, usable.count == sources.count {
+            guard let existing = Self.stored(tier, day: day),
+                  existing.revision == ReelMaterialPlan.revision(usable, recipe: tier.recipe),
+                  existing.allFilesExist(tier: tier) else { return nil }
+            return existing
+        }
+        return await material(tier, day: day, sources: sources)
+    }
+
     // 記録を消したときは、その記録の素材も消す（顔が映っているかもしれない映像を残さない）
     func forget(sessionID: UUID, date: Date) {
         let day = ReelMaterialPlan.dayKey(date)
